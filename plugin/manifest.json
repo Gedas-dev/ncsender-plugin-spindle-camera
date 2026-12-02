@@ -1,0 +1,30 @@
+{
+  "id": "community.spindle-camera",
+  "name": "Spindle Camera",
+  "version": "0.1.0-beta.1",
+  "minAppVersion": "2.0.0",
+  "platforms": {
+    "v2": "2.0.225",
+    "pro-v2": "2.0.316"
+  },
+  "author": "Gedas-dev",
+  "repository": "https://github.com/Gedas-dev/ncsender-plugin-spindle-camera",
+  "description": "A WiFi camera on the spindle: live view with a crosshair under Tools, set X/Y zero at the point you see, and measure distances, angles and circles by jogging the crosshair.",
+  "category": "utility",
+  "icon": "icon.svg",
+  "priority": 90,
+  "commands": "commands.js",
+  "configUi": "config.html",
+  "events": [
+    "background"
+  ],
+  "permissions": [],
+  "toolMenu": [
+    {
+      "id": "open-spindle-camera",
+      "label": "Spindle Camera",
+      "icon": "icon.svg",
+      "clientOnly": true
+    }
+  ]
+}

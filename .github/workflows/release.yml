@@ -1,0 +1,103 @@
+name: Build and Release Plugin
+
+# Publishes the plugin zip as a GitHub release.
+# The version comes from plugin/manifest.json: bump it, edit latest_release.md,
+# push to main, and release v<version> is created with the zip attached.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugin/**'
+      - 'latest_release.md'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+    inputs:
+      announce:
+        description: 'Post this version to Discord again'
+        type: boolean
+        default: false
+
+jobs:
+  release:
+    name: Create Plugin Release
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      # Optional. A Discord channel webhook; set it under
+      # Settings -> Secrets and variables -> Actions. Without it nothing is posted.
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check plugin
+        run: |
+          node --check plugin/commands.js
+          jq -e '.id and .name and .version' plugin/manifest.json > /dev/null
+          # pluginContext.log() crashes the packaged ncSender app. Keep it out.
+          if grep -n 'pluginContext\.log(' plugin/commands.js; then
+            echo "plugin/commands.js must not call pluginContext.log()"
+            exit 1
+          fi
+
+      - name: Run tests
+        run: |
+          npm ci --ignore-scripts
+          node tests/commands.test.cjs
+
+      - name: Get plugin info
+        id: info
+        run: |
+          echo "ID=$(jq -r '.id' plugin/manifest.json)" >> "$GITHUB_OUTPUT"
+          echo "NAME=$(jq -r '.name' plugin/manifest.json)" >> "$GITHUB_OUTPUT"
+          echo "TAG=v$(jq -r '.version' plugin/manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Create plugin package
+        run: |
+          ID="${{ steps.info.outputs.ID }}"
+          TAG="${{ steps.info.outputs.TAG }}"
+          mkdir -p dist "tmp/$ID"
+          cp -r plugin/. "tmp/$ID/"
+          (cd tmp && zip -r "../dist/${ID}_${TAG}.zip" "$ID")
+          ls -lh dist/
+
+      - name: Create or update release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NAME="${{ steps.info.outputs.NAME }}"
+          TAG="${{ steps.info.outputs.TAG }}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "NEW=false" >> "$GITHUB_OUTPUT"
+            gh release upload "$TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --title "$NAME $TAG" --notes-file latest_release.md --repo "$GITHUB_REPOSITORY"
+          else
+            # A version like 0.1.0-beta.1 is published as a pre-release, so
+            # GitHub's "latest" (what ncSender installs and updates from)
+            # stays on the last stable version.
+            echo "NEW=true" >> "$GITHUB_OUTPUT"
+            PRERELEASE=""
+            case "$TAG" in *-*) PRERELEASE="--prerelease" ;; esac
+            gh release create "$TAG" $PRERELEASE --target "$GITHUB_SHA" --title "$NAME $TAG" \
+              --notes-file latest_release.md --repo "$GITHUB_REPOSITORY" dist/*
+          fi
+
+      # Posts once per new version (not when an existing release is refreshed).
+      # A pre-release is never announced.
+      - name: Announce on Discord
+        if: success() && env.DISCORD_WEBHOOK_URL != '' && (steps.release.outputs.NEW == 'true' || inputs.announce)
+        env:
+          NAME: ${{ steps.info.outputs.NAME }}
+          TAG: ${{ steps.info.outputs.TAG }}
+        run: |
+          case "$TAG" in *-*) echo "Pre-release: not announced."; exit 0 ;; esac
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          SUBTITLE="$(grep -m1 '^- ' latest_release.md | sed -E 's/^- //; s/\*\*//g; s/[:.] .*$//; s/[:.]$//' | cut -c1-120)"
+          DESC="A new version of the $NAME plugin is now available."
+          [ -n "$SUBTITLE" ] && DESC="$SUBTITLE. $DESC"
+          jq -n --arg title "🔌 $NAME $TAG Released!" --arg desc "$DESC" --arg url "$URL" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: 1941124,
+              fields: [{name: "Download", value: "[View Release](\($url))"}]}]}' |
+            curl -fsS -H "Content-Type: application/json" -d @- "$DISCORD_WEBHOOK_URL"

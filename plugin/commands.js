@@ -1,0 +1,267 @@
+/*
+ * Spindle Camera - ncSender plugin (server side).
+ *
+ * Runs inside ncSender's embedded JS engine. It keeps the camera settings and
+ * the camera-to-tool offset, reports the machine position to the camera
+ * window, and sets the X/Y work zero when the user asks for it.
+ *
+ * It sends exactly two kinds of line to the controller, and each only when
+ * the user pressed its button in the camera window, the machine is connected
+ * and idle, and no job is running or paused:
+ *   - one G10 L20 (set work zero, X and Y only), and
+ *   - one X/Y jog by the camera offset, to put the tool where the crosshair
+ *     was, or the camera where the tool was.
+ * It never moves Z, never starts the spindle, and never acts on a timer.
+ *
+ * It does not hook the G-code or the command pipeline, so a fault here cannot
+ * block machine commands.
+ */
+
+var SC_VERSION = '0.1.0-beta.1';
+var SC_MAX_POINTS = 12;
+var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
+var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
+var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
+var SC_MOVE_FEED = 1500;       // mm/min for the X/Y move
+var SC_MAX_MOVE_MM = 400;      // a camera offset is never larger than this
+var SC_CROSSHAIRS = ['both', 'cross', 'circle', 'off'];
+var SC_COLORS = ['green', 'red', 'yellow', 'cyan', 'white'];
+
+var SC = {
+  cfg: null,
+  lastZero: null,              // { at, target, x, y, command }
+  lastZeroAt: 0,
+  lastMove: null,              // { at, target, dx, dy, command }
+  lastMoveAt: 0
+};
+
+function scNum(v, fallback, min, max) {
+  var n = typeof v === 'number' ? v : parseFloat(v);
+  if (!isFinite(n)) return fallback;
+  if (n < min) return min;
+  if (n > max) return max;
+  return n;
+}
+
+// A coordinate in mm: a finite number inside the sane range, or null.
+function scCoord(v) {
+  if (typeof v !== 'number' || !isFinite(v)) return null;
+  if (v < -SC_MAX_MM || v > SC_MAX_MM) return null;
+  return Math.round(v * 1000) / 1000;
+}
+
+function scXY(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  var x = scCoord(raw.x), y = scCoord(raw.y);
+  if (x === null || y === null) return null;
+  return { x: x, y: y };
+}
+
+function scXYZ(raw) {
+  var p = scXY(raw);
+  if (!p) return null;
+  var z = scCoord(raw.z);
+  p.z = z === null ? 0 : z;
+  return p;
+}
+
+// The camera offset: how far the machine moves from "tool on the mark" to
+// "crosshair on the mark". Saved by the camera window after calibration.
+function scOffset(raw) {
+  var p = scXY(raw);
+  if (!p) return null;
+  var z = scCoord(raw.z);
+  return {
+    x: p.x,
+    y: p.y,
+    z: z,                                                     // machine Z during calibration, for the user's reference
+    at: typeof raw.at === 'number' && isFinite(raw.at) && raw.at > 0 ? raw.at : 0
+  };
+}
+
+function buildInitialConfig(raw) {
+  raw = raw || {};
+  var camera = typeof raw.camera === 'string' ? raw.camera.replace(/^\s+|\s+$/g, '') : '';
+  if (camera.length > 200) camera = camera.substring(0, 200);
+  var rotate = parseInt(raw.rotate, 10);
+  if (rotate !== 90 && rotate !== 180 && rotate !== 270) rotate = 0;
+  var points = [];
+  if (raw.points && typeof raw.points.length === 'number') {
+    for (var i = 0; i < raw.points.length && points.length < SC_MAX_POINTS; i++) {
+      var p = scXY(raw.points[i]);
+      if (p) points.push(p);
+    }
+  }
+  var cfg = {
+    camera: camera || 'cnc-cam.local',
+    rotate: rotate,
+    flipH: raw.flipH === true,
+    flipV: raw.flipV === true,
+    crosshair: SC_CROSSHAIRS.indexOf(raw.crosshair) >= 0 ? raw.crosshair : 'both',
+    color: SC_COLORS.indexOf(raw.color) >= 0 ? raw.color : 'green',
+    circle: Math.round(scNum(raw.circle, 20, 2, 95)),         // circle diameter, % of the picture height
+    zoom: Math.round(scNum(raw.zoom, 1, 1, 8) * 10) / 10,
+    offset: scOffset(raw.offset),                             // null until the camera is calibrated
+    toolMark: scXYZ(raw.toolMark),                            // step 1 of calibration, kept across a restart
+    points: points                                            // saved crosshair positions (machine X/Y)
+  };
+  SC.cfg = cfg;
+  return cfg;
+}
+
+// What the machine is doing now, from ncSender's last status report.
+function scMachine() {
+  var s = null;
+  try { s = pluginContext.getServerState(); } catch (e) { s = null; }
+  s = s || {};
+  var connected = s.connected === true;
+  var mpos = connected ? scXYZ(s.mpos) : null;
+  var wco = connected ? scXYZ(s.wco) : null;
+  return {
+    connected: connected,
+    status: typeof s.machineStatus === 'string' ? s.machineStatus : '',
+    job: typeof s.jobStatus === 'string' ? s.jobStatus : '',
+    mpos: mpos,
+    wco: wco
+  };
+}
+
+// Why the position cannot be trusted or the zero cannot be set right now.
+// '' when the machine is connected, idle and not in a job.
+function scBlocked(m) {
+  if (!m.connected) return 'The machine is not connected.';
+  if (m.job === 'running' || m.job === 'paused') return 'A job is running or paused.';
+  if (m.status.indexOf('Idle') !== 0) return 'The machine must be idle. It is now: ' + (m.status || 'unknown') + '.';
+  if (!m.mpos) return 'The machine position is not known.';
+  return '';
+}
+
+function scFmt(v) {
+  var s = (Math.round(v * 1000) / 1000).toFixed(3);
+  return s === '-0.000' ? '0.000' : s;
+}
+
+// One G10 L20 word that means the same in mm mode (G21) and inch mode (G20).
+// #<_metric> is 1 in G21 and 0 in G20, so the divisor is 1 or 25.4. The
+// units mode itself is left alone. A controller without expressions rejects
+// the whole line, and then nothing is changed.
+function scWord(axis, mm) {
+  // Written as 0+v or 0-v so the expression needs no signed number.
+  return axis + '[0' + (mm < 0 ? '-' : '+') + scFmt(Math.abs(mm)) + '/[25.4-24.4*#<_metric>]]';
+}
+
+// The work coordinates the TOOL has right now, if X/Y zero is to be at the
+// point the camera saw. Returns { x, y } or { error }.
+//   crosshair: the point is under the crosshair now.
+//   point:     the crosshair was on it when the machine was at "point".
+function scZeroValues(target, point, m) {
+  var cfg = SC.cfg;
+  if (!cfg || !cfg.offset) return { error: 'Calibrate the camera first.' };
+  var x, y;
+  if (target === 'crosshair') {
+    x = cfg.offset.x;
+    y = cfg.offset.y;
+  } else if (target === 'point') {
+    var p = scXY(point);
+    if (!p) return { error: 'That point is not valid.' };
+    if (!m.mpos) return { error: 'The machine position is not known.' };
+    x = m.mpos.x - p.x + cfg.offset.x;
+    y = m.mpos.y - p.y + cfg.offset.y;
+  } else {
+    return { error: 'Unknown request.' };
+  }
+  x = scCoord(x);
+  y = scCoord(y);
+  if (x === null || y === null) return { error: 'The result is outside the machine. Nothing was changed.' };
+  return { x: x, y: y };
+}
+
+function scSetZero(payload, now) {
+  var m = scMachine();
+  var why = scBlocked(m);
+  if (why) return { ok: false, error: why + ' Nothing was changed.' };
+  if (SC.lastZeroAt && now - SC.lastZeroAt < SC_ZERO_GAP_MS && now >= SC.lastZeroAt) {
+    return { ok: false, error: 'Zero was set a moment ago. Nothing was changed.' };
+  }
+  var target = payload && payload.target;
+  var v = scZeroValues(target, payload && payload.point, m);
+  if (v.error) return { ok: false, error: v.error };
+
+  var line = 'G10 L20 P0 ' + scWord('X', v.x) + ' ' + scWord('Y', v.y);
+  var shown = 'G10 L20 P0 X' + scFmt(v.x) + ' Y' + scFmt(v.y) + ' (Spindle Camera: X/Y zero at ' +
+    (target === 'crosshair' ? 'crosshair' : 'saved point') + ')';
+  pluginContext.sendCommand(line, shown);
+  SC.lastZeroAt = now;
+  SC.lastZero = { at: now, target: target, x: v.x, y: v.y, command: shown };
+  return { ok: true, x: v.x, y: v.y, command: shown };
+}
+
+// The X/Y distance to jog so that
+//   'tool':   the tool comes to the point that is under the crosshair now;
+//   'camera': the crosshair comes to the point the tool is over now.
+// Returns { dx, dy } or { error }.
+function scMoveValues(target) {
+  var cfg = SC.cfg;
+  if (!cfg || !cfg.offset) return { error: 'Calibrate the camera first.' };
+  var sign;
+  if (target === 'tool') sign = -1;
+  else if (target === 'camera') sign = 1;
+  else return { error: 'Unknown request.' };
+  var dx = scCoord(sign * cfg.offset.x), dy = scCoord(sign * cfg.offset.y);
+  if (dx === null || dy === null) return { error: 'The camera offset is not valid.' };
+  if (Math.abs(dx) > SC_MAX_MOVE_MM || Math.abs(dy) > SC_MAX_MOVE_MM) {
+    return { error: 'The camera offset is larger than ' + SC_MAX_MOVE_MM + ' mm, so the move was refused. Calibrate again.' };
+  }
+  return { dx: dx, dy: dy };
+}
+
+// Jogs X and Y only. A jog carries its own G91 and G21, so it does not change
+// the controller's distance or units mode, obeys the soft limits, and can be
+// cancelled like any other jog.
+function scMove(payload, now) {
+  var m = scMachine();
+  var why = scBlocked(m);
+  if (why) return { ok: false, error: why + ' The machine was not moved.' };
+  if (SC.lastMoveAt && now - SC.lastMoveAt < SC_MOVE_GAP_MS && now >= SC.lastMoveAt) {
+    return { ok: false, error: 'A move was sent a moment ago. Nothing more was sent.' };
+  }
+  var target = payload && payload.target;
+  var v = scMoveValues(target);
+  if (v.error) return { ok: false, error: v.error };
+  if (v.dx === 0 && v.dy === 0) return { ok: false, error: 'The camera offset is zero, so there is nothing to move.' };
+
+  var line = '$J=G91 G21 X' + scFmt(v.dx) + ' Y' + scFmt(v.dy) + ' F' + SC_MOVE_FEED;
+  var shown = line + ' (Spindle Camera: ' + (target === 'tool' ? 'tool to crosshair point' : 'camera to tool point') + ')';
+  pluginContext.sendCommand(line, shown);
+  SC.lastMoveAt = now;
+  SC.lastMove = { at: now, target: target, dx: v.dx, dy: v.dy, command: shown };
+  return { ok: true, dx: v.dx, dy: v.dy, command: shown };
+}
+
+// Called by ncSender for POST /api/plugins/community.spindle-camera/request
+function onRequest(payload) {
+  var now = Date.now();
+  var action = payload && payload.action;
+  if (action === 'zero') {
+    try { return scSetZero(payload, now); }
+    catch (e) { return { ok: false, error: 'Could not set zero: ' + String(e && e.message ? e.message : e) }; }
+  }
+  if (action === 'move') {
+    try { return scMove(payload, now); }
+    catch (e2) { return { ok: false, error: 'Could not move: ' + String(e2 && e2.message ? e2.message : e2) }; }
+  }
+  var m = scMachine();
+  return {
+    ok: true,
+    version: SC_VERSION,
+    machine: m,
+    blocked: scBlocked(m),
+    calibrated: !!(SC.cfg && SC.cfg.offset),
+    lastZero: SC.lastZero,
+    lastMove: SC.lastMove,
+    cfg: SC.cfg
+  };
+}
+
+// Note: the host's log function is deliberately not used anywhere in this file.
+// Calling it crashes the packaged (native) ncSender build.

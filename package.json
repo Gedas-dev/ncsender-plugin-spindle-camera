@@ -1,0 +1,14 @@
+{
+  "name": "ncsender-plugin-spindle-camera",
+  "private": true,
+  "description": "Development tools for the Spindle Camera ncSender plugin. The plugin itself is the plugin/ folder and needs none of this.",
+  "scripts": {
+    "test": "node tests/commands.test.cjs",
+    "test:page": "node tests/page.test.mjs",
+    "demo": "node tests/make-demo.mjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "puppeteer-core": "^24.0.0"
+  }
+}

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>How the Spindle Camera plugin finds X/Y zero</title>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker></defs>
+  <rect width="1200" height="400" rx="18" fill="#0d1217"/>
+  <g transform="translate(24,24)">
+    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
+    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">1</text>
+    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Tool on a mark</text>
+    <clipPath id="c0"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
+    <g clip-path="url(#c0)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><path d="M137 150H163M150 137V163" stroke="#3b2a18" stroke-width="2.5"/><circle cx="150" cy="150" r="4" fill="#1d1309"/>
+    <rect x="104" y="104" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
+    <circle cx="150" cy="150" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="150" cy="150" r="5" fill="#f5b83d"/>
+    <circle cx="220" cy="185" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="220" cy="185" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
+    <path d="M196 185H216M224 185H244M220 161V181M220 189V209" stroke="#39ff6a" stroke-width="2"/><text x="150" y="200" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8edf2">tool</text><text x="220" y="224" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8edf2">camera</text></g>
+    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Touch a mark with the tool. Press the button.</text>
+  </g>
+  <g transform="translate(416,24)">
+    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
+    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">2</text>
+    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Crosshair on the mark</text>
+    <clipPath id="c1"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
+    <g clip-path="url(#c1)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><path d="M137 150H163M150 137V163" stroke="#3b2a18" stroke-width="2.5"/><circle cx="150" cy="150" r="4" fill="#1d1309"/>
+    <rect x="34" y="69" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
+    <circle cx="80" cy="115" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="80" cy="115" r="5" fill="#f5b83d"/>
+    <circle cx="150" cy="150" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="150" cy="150" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
+    <path d="M126 150H146M154 150H174M150 126V146M150 154V174" stroke="#39ff6a" stroke-width="2"/>
+    <path d="M88.0 119.0L125.9 137.9" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
+    <rect x="186" y="80" width="150" height="26" rx="13" fill="#0d1217" fill-opacity=".85"/><text x="261" y="98" text-anchor="middle" font-size="14" font-weight="600" fill="#ffffff">camera offset</text></g>
+    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Jog the crosshair onto it. Now the offset is known.</text>
+  </g>
+  <g transform="translate(808,24)">
+    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
+    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">3</text>
+    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Zero where you look</text>
+    <clipPath id="c2"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
+    <g clip-path="url(#c2)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><rect x="190" y="40" width="200" height="140" fill="#d9b684" stroke="#3b2a18" stroke-width="2.5"/>
+    <rect x="74" y="99" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
+    <circle cx="120" cy="145" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="120" cy="145" r="5" fill="#f5b83d"/>
+    <circle cx="190" cy="180" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
+    <circle cx="190" cy="180" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
+    <path d="M166 180H186M194 180H214M190 156V176M190 184V204" stroke="#39ff6a" stroke-width="2"/>
+    <rect x="212" y="246" width="96" height="28" rx="14" fill="#1abc9c"/><text x="260" y="265" text-anchor="middle" font-size="15" font-weight="700" fill="#0d1217">X0 Y0</text>
+    <path d="M250 246L202 194" stroke="#1abc9c" stroke-width="2.5"/></g>
+    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Crosshair on a corner, one press: X0 Y0 is there.</text>
+  </g>
+</svg>

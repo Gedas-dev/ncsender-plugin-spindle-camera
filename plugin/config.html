@@ -1,0 +1,706 @@
+<style>
+  .sc-root { width: min(1180px, 94vw); padding: 14px 16px 16px; color: var(--color-text-primary, #e8edf2); font-family: inherit; box-sizing: border-box; }
+  .sc-root * { box-sizing: border-box; }
+  .sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .sc-grid { grid-template-columns: 1fr; } }
+  .sc-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--color-border, #3a4652); }
+  .sc-stage img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; }
+  .sc-stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .sc-nopic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px; color: #c9d4de; background: rgba(0, 0, 0, 0.78); font-size: 0.9rem; line-height: 1.45; }
+  .sc-stage.sc-off img, .sc-stage.sc-off svg { visibility: hidden; }
+  .sc-nopic b { font-size: 1.05rem; color: #fff; }
+  .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 0.86rem; }
+  .sc-pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--color-border, #3a4652); font-weight: 700; white-space: nowrap; }
+  .sc-dot { width: 9px; height: 9px; border-radius: 50%; background: #7d8a96; flex: none; }
+  .sc-dot.sc-ok { background: #3fb950; } .sc-dot.sc-warn { background: #f5b83d; } .sc-dot.sc-bad { background: #e5484d; }
+  .sc-pos { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sc-pos span { color: var(--color-text-secondary, #9aa7b3); margin-right: 3px; }
+  .sc-pos b { font-weight: 600; margin-right: 10px; }
+  .sc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-border, #3a4652); margin-bottom: 12px; }
+  .sc-tab { padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
+  .sc-pane { display: none; }
+  .sc-pane.sc-on { display: block; }
+  .sc-root h4 { margin: 14px 0 8px; font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  .sc-root h4:first-child { margin-top: 0; }
+  .sc-root #sc-two h4, .sc-root #sc-three h4 { margin-top: 16px; }
+  .sc-row { display: grid; grid-template-columns: 1fr 150px; gap: 10px; align-items: center; margin-top: 8px; }
+  .sc-row label { font-size: 0.9rem; }
+  .sc-row.sc-wide { grid-template-columns: 1fr; }
+  .sc-root input[type="text"], .sc-root select { width: 100%; padding: 7px 9px; border-radius: var(--radius-small, 6px); border: 1px solid var(--color-border, #3a4652); background: var(--color-surface-muted, #1c252e); color: inherit; font: inherit; font-size: 0.9rem; }
+  .sc-root input[type="range"] { width: 100%; }
+  .sc-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.9rem; }
+  .sc-btn { padding: 8px 12px; border-radius: var(--radius-small, 6px); border: 1px solid var(--color-border, #3a4652); background: transparent; color: inherit; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+  .sc-btn:hover:not(:disabled) { border-color: var(--color-accent, #1abc9c); }
+  .sc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .sc-btn.sc-primary { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
+  .sc-btn.sc-block { display: block; width: 100%; margin-top: 8px; }
+  .sc-btn.sc-small { padding: 3px 8px; font-size: 0.78rem; }
+  .sc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sc-note { margin-top: 8px; font-size: 0.8rem; color: var(--color-text-secondary, #9aa7b3); line-height: 1.45; }
+  .sc-warnbox { margin-top: 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #8a6d1a; background: rgba(245, 184, 61, 0.12); font-size: 0.82rem; line-height: 1.45; }
+  .sc-confirm { margin-top: 10px; padding: 10px; border-radius: 6px; border: 1px solid var(--color-accent, #1abc9c); font-size: 0.86rem; line-height: 1.45; }
+  .sc-msg { margin-top: 10px; min-height: 1.3em; font-size: 0.84rem; }
+  .sc-msg.sc-good { color: #3fb950; } .sc-msg.sc-err { color: #ff7b72; }
+  .sc-steps { margin: 0; padding: 0; list-style: none; counter-reset: sc; }
+  .sc-steps li { counter-increment: sc; position: relative; padding: 0 0 12px 30px; font-size: 0.86rem; line-height: 1.45; }
+  .sc-steps li::before { content: counter(sc); position: absolute; left: 0; top: 0; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--color-border, #3a4652); font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .sc-steps li.sc-done::before { content: "\2713"; background: #3fb950; border-color: #3fb950; color: #08130c; }
+  .sc-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .sc-table th { text-align: left; font-weight: 600; color: var(--color-text-secondary, #9aa7b3); padding: 3px 6px 3px 0; }
+  .sc-table td { padding: 4px 6px 4px 0; border-top: 1px solid var(--color-border, #3a4652); vertical-align: middle; }
+  .sc-table td:last-child, .sc-table th:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+  .sc-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 0.84rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .sc-kv span { color: var(--color-text-secondary, #9aa7b3); }
+</style>
+
+<div class="sc-root" id="sc-root">
+  <div class="sc-grid">
+    <div>
+      <div class="sc-stage" id="sc-stage">
+        <img id="sc-img" alt="Live camera picture">
+        <svg id="sc-cross" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="sc-nopic" id="sc-nopic"><b>Connecting to the camera</b><span id="sc-nopic-text"></span></div>
+      </div>
+      <div class="sc-bar">
+        <span class="sc-pill"><span class="sc-dot" id="sc-cam-dot"></span><span id="sc-cam-text">Camera</span></span>
+        <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
+        <span class="sc-pos" id="sc-pos" title="Machine position"></span>
+      </div>
+    </div>
+
+    <div>
+      <div class="sc-tabs" role="tablist" aria-label="Spindle camera">
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-view" data-pane="view" aria-selected="true">View</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-zero" data-pane="zero" aria-selected="false">Zero</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-measure" data-pane="measure" aria-selected="false">Measure</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-setup" data-pane="setup" aria-selected="false">Setup</button>
+      </div>
+
+      <div class="sc-pane sc-on" id="sc-pane-view" role="tabpanel" aria-labelledby="sc-tab-view">
+        <h4>Crosshair</h4>
+        <div class="sc-row">
+          <label for="sc-crosshair">Shape</label>
+          <select id="sc-crosshair">
+            <option value="both">Cross and circle</option>
+            <option value="cross">Cross</option>
+            <option value="circle">Circle</option>
+            <option value="off">Off</option>
+          </select>
+        </div>
+        <div class="sc-row">
+          <label for="sc-color">Colour</label>
+          <select id="sc-color">
+            <option value="green">Green</option>
+            <option value="red">Red</option>
+            <option value="yellow">Yellow</option>
+            <option value="cyan">Cyan</option>
+            <option value="white">White</option>
+          </select>
+        </div>
+        <div class="sc-row">
+          <label for="sc-circle">Circle size</label>
+          <input id="sc-circle" type="range" min="2" max="95" step="1">
+        </div>
+        <h4>Picture</h4>
+        <div class="sc-row">
+          <label for="sc-zoom">Zoom <span id="sc-zoom-text"></span></label>
+          <input id="sc-zoom" type="range" min="1" max="8" step="0.5">
+        </div>
+        <div class="sc-row">
+          <label for="sc-rotate">Turn the picture</label>
+          <select id="sc-rotate">
+            <option value="0">0&deg;</option>
+            <option value="90">90&deg;</option>
+            <option value="180">180&deg;</option>
+            <option value="270">270&deg;</option>
+          </select>
+        </div>
+        <label class="sc-check"><input id="sc-fliph" type="checkbox"> Mirror left to right</label>
+        <label class="sc-check"><input id="sc-flipv" type="checkbox"> Mirror top to bottom</label>
+        <div class="sc-note">Turn and mirror the picture until jogging X+ moves the work to the left in the picture and jogging Y+ moves it down. Then the picture matches the machine.</div>
+        <div class="sc-actions">
+          <a class="sc-btn" id="sc-snap" target="_blank" rel="noopener">Open a snapshot</a>
+        </div>
+        <div class="sc-note">Tilt the camera to watch a job. Point it straight down to set zero or measure.</div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-zero" role="tabpanel" aria-labelledby="sc-tab-zero">
+        <h4>Work zero</h4>
+        <div class="sc-note" style="margin-top:0">Jog until the crosshair is on the point that should be X0 Y0, then set zero. Z is not changed.</div>
+        <button class="sc-btn sc-primary sc-block" id="sc-zero-cross" type="button">Set X/Y zero at the crosshair</button>
+        <h4>Check the calibration</h4>
+        <div class="sc-note" style="margin-top:0">These move the machine in X and Y by the camera offset. Raise Z first so the tool is clear of the work and the clamps.</div>
+        <button class="sc-btn sc-block" id="sc-move-tool" type="button">Move the tool over the crosshair point</button>
+        <button class="sc-btn sc-block" id="sc-move-cam" type="button">Move the camera over the tool point</button>
+        <div class="sc-note" id="sc-zero-why"></div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-measure" role="tabpanel" aria-labelledby="sc-tab-measure">
+        <h4>Points</h4>
+        <div class="sc-note" style="margin-top:0">Jog the crosshair onto a mark, a corner or an edge and save it. Measuring works without calibration. Points are machine positions: clear them after the machine was switched off, unless it homes.</div>
+        <div class="sc-actions">
+          <button class="sc-btn sc-primary" id="sc-point-add" type="button">Save this point</button>
+          <button class="sc-btn" id="sc-point-clear" type="button">Clear all</button>
+        </div>
+        <table class="sc-table" id="sc-points" aria-label="Saved points"></table>
+        <div id="sc-two"></div>
+        <div id="sc-three"></div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-setup" role="tabpanel" aria-labelledby="sc-tab-setup">
+        <h4>Camera</h4>
+        <div class="sc-row sc-wide">
+          <label for="sc-camera">Camera address</label>
+          <input id="sc-camera" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="cnc-cam.local">
+        </div>
+        <div class="sc-actions">
+          <button class="sc-btn sc-primary" id="sc-camera-save" type="button">Save address</button>
+          <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
+        </div>
+        <div class="sc-note">The name or IP address of the camera, for example cnc-cam.local or 192.168.1.60. For another kind of camera, type its full MJPEG stream address.</div>
+
+        <h4>Camera offset</h4>
+        <ol class="sc-steps">
+          <li id="sc-step1">Point the camera straight down. Make a small mark with the tool, such as a V-bit touch or a shallow drilled hole, and leave the tool on the mark.
+            <button class="sc-btn sc-block" id="sc-cal-tool" type="button">The tool is on the mark</button></li>
+          <li id="sc-step2">Raise Z. Jog X and Y until the crosshair is exactly on the mark.
+            <button class="sc-btn sc-block" id="sc-cal-cam" type="button">The crosshair is on the mark</button></li>
+        </ol>
+        <div class="sc-kv" id="sc-cal-info"></div>
+        <div class="sc-actions">
+          <button class="sc-btn" id="sc-cal-clear" type="button">Clear the calibration</button>
+        </div>
+        <div class="sc-warnbox">Calibrate again after you move or tilt the camera bracket. Set zero and measure with the camera at the same height above the work as during calibration.</div>
+      </div>
+
+      <div class="sc-confirm" id="sc-confirm" hidden>
+        <div id="sc-confirm-text"></div>
+        <div class="sc-actions">
+          <button class="sc-btn sc-primary" id="sc-confirm-yes" type="button">Yes</button>
+          <button class="sc-btn" id="sc-confirm-no" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="sc-msg" id="sc-msg" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var PLUGIN_ID = 'community.spindle-camera';
+  var POLL_MS = 400;
+  var MAX_POINTS = 12;
+  var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de8ff', white: '#ffffff' };
+  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [] };
+
+  var root = document.getElementById('sc-root');
+  function $(id) { return document.getElementById(id); }
+
+  function apiBase() {
+    try {
+      if (window.ncSender && typeof window.ncSender.getApiBaseUrl === 'function') return window.ncSender.getApiBaseUrl(null) || '';
+    } catch (e) {}
+    try {
+      if (window.parent && window.parent.ncSender && typeof window.parent.ncSender.getApiBaseUrl === 'function') return window.parent.ncSender.getApiBaseUrl(null) || '';
+    } catch (e) {}
+    return '';
+  }
+  var PLUGIN = apiBase() + '/api/plugins/' + PLUGIN_ID;
+
+  // ---- state ---------------------------------------------------------------
+  var cfg = copy(DEFAULTS);     // the settings as this window wants them
+  var st = null;                // last answer from the plugin script
+  var stAt = 0;
+  var loaded = false;           // settings have been read once
+  var unsaved = false;          // a change is waiting to be saved
+  var saveTimer = null;
+  var holdUntil = 0;            // do not take settings from the script before this time (it restarts after a save)
+  var timer = null;
+  var cam = { url: null, live: false, retryAt: 0, tries: 0 };
+  var pending = null;           // the action waiting in the confirm box
+  var closed = false;
+
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function fmt(v) { var s = (Math.round(v * 1000) / 1000).toFixed(3); return s === '-0.000' ? '0.000' : s; }
+  function signed(v) { var s = fmt(v); return (v >= 0 && s !== '0.000' ? '+' : '') + s; }
+  var sayTimer = null;
+  function say(text, kind) {
+    var el = $('sc-msg');
+    if (!el) return;                       // the window was closed
+    el.textContent = text || '';
+    el.className = 'sc-msg' + (kind === 'good' ? ' sc-good' : kind === 'err' ? ' sc-err' : '');
+    // A "done" message goes away by itself, so it is not read as the present state.
+    if (sayTimer) { clearTimeout(sayTimer); sayTimer = null; }
+    if (text && kind === 'good') sayTimer = setTimeout(function () { sayTimer = null; if (!closed) say(''); }, 9000);
+  }
+
+  // ---- camera address --------------------------------------------------------
+  // "cnc-cam.local" or "192.168.1.60" means this project's camera firmware:
+  // stream on port 81, snapshot and web page on port 80. An address with a
+  // path is taken as the full MJPEG stream address of some other camera.
+  function cameraUrls(address) {
+    var a = String(address || '').replace(/^\s+|\s+$/g, '');
+    if (!a) return null;
+    if (!/^https?:\/\//i.test(a)) a = 'http://' + a;
+    var m = /^(https?:)\/\/([^\/:?#\s]+)(:\d+)?(\/[^\s]*)?$/i.exec(a);
+    if (!m) return null;
+    var origin = m[1] + '//' + m[2] + (m[3] || '');
+    if (m[4] && m[4] !== '/') return { stream: a, snapshot: null, page: origin + '/' };
+    return { stream: m[1] + '//' + m[2] + ':81/stream', snapshot: origin + '/api/capture_image?source=0', page: origin + '/' };
+  }
+
+  // ---- talking to ncSender ---------------------------------------------------
+  function ask(body) {
+    return fetch(PLUGIN + '/request', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store'
+    }).then(function (res) {
+      if (!res.ok) throw new Error('ncSender answered HTTP ' + res.status);
+      return res.json();
+    });
+  }
+
+  function saveSoon() {
+    unsaved = true;
+    holdUntil = Date.now() + 60000;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 450);
+  }
+
+  function saveNow() {
+    saveTimer = null;
+    var sent = copy(cfg);
+    return fetch(PLUGIN + '/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent)
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (same(sent, cfg)) unsaved = false;
+      holdUntil = Date.now() + 1500;       // the plugin script restarts after a save
+    }).catch(function () {
+      holdUntil = Date.now() + 1500;
+      say('Could not save the settings.', 'err');
+    });
+  }
+
+  // The plugin script has the same calibration this window shows.
+  function inStep() {
+    return !!st && !!st.cfg && !unsaved && same(st.cfg.offset || null, cfg.offset || null);
+  }
+
+  // ---- picture ---------------------------------------------------------------
+  function startCamera() {
+    var urls = cameraUrls(cfg.camera);
+    var img = $('sc-img');
+    cam.live = false;
+    cam.url = urls ? urls.stream : null;
+    $('sc-snap').style.display = urls && urls.snapshot ? '' : 'none';
+    if (urls) {
+      if (urls.snapshot) $('sc-snap').href = urls.snapshot;
+      $('sc-camera-open').href = urls.page;
+    }
+    img.removeAttribute('src');
+    if (!urls) { noPicture('The camera address is not valid. Change it under Setup.'); return; }
+    noPicture('Trying ' + cfg.camera + ' …', 'Connecting to the camera');
+    img.src = urls.stream;
+  }
+
+  function noPicture(text, title) {
+    $('sc-nopic').style.display = '';
+    $('sc-stage').classList.add('sc-off');
+    $('sc-nopic').firstChild.textContent = title || 'No picture';
+    $('sc-nopic-text').textContent = text;
+    $('sc-cam-dot').className = 'sc-dot sc-bad';
+    $('sc-cam-text').textContent = 'No picture';
+  }
+
+  $('sc-img').addEventListener('load', function () {
+    cam.live = true;
+    cam.tries = 0;
+    $('sc-nopic').style.display = 'none';
+    $('sc-stage').classList.remove('sc-off');
+    $('sc-cam-dot').className = 'sc-dot sc-ok';
+    $('sc-cam-text').textContent = 'Camera live';
+  });
+  $('sc-img').addEventListener('error', function () {
+    if (closed || !cam.url) return;
+    cam.live = false;
+    cam.tries++;
+    cam.retryAt = Date.now() + 3000;
+    noPicture('No answer from ' + cfg.camera + '. Check that the camera has power and is on the same network. Trying again every few seconds.');
+  });
+
+  function applyView() {
+    var img = $('sc-img');
+    var quarter = cfg.rotate === 90 || cfg.rotate === 270;
+    var stage = $('sc-stage');
+    // A picture turned a quarter is as wide as the stage is high.
+    var fit = quarter && stage.clientWidth ? stage.clientHeight / stage.clientWidth : 1;
+    var s = fit * cfg.zoom;
+    img.style.transform = 'rotate(' + cfg.rotate + 'deg) scale(' + (cfg.flipH ? -s : s) + ',' + (cfg.flipV ? -s : s) + ')';
+    drawCrosshair();
+  }
+
+  function drawCrosshair() {
+    var svg = $('sc-cross');
+    var c = COLORS[cfg.color] || COLORS.green;
+    var parts = [];
+    function line(x1, y1, x2, y2) {
+      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-opacity="0.55" stroke-width="4" vector-effect="non-scaling-stroke"/>');
+      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + c + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>');
+    }
+    var cross = cfg.crosshair === 'both' || cfg.crosshair === 'cross';
+    var circle = cfg.crosshair === 'both' || cfg.crosshair === 'circle';
+    if (cross) {
+      // A gap at the centre keeps the exact point visible.
+      line(0, 450, 786, 450); line(814, 450, 1600, 450);
+      line(800, 0, 800, 436); line(800, 464, 800, 900);
+    }
+    if (circle) {
+      var r = Math.max(4, cfg.circle * 900 / 200);
+      parts.push('<circle cx="800" cy="450" r="' + r + '" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="4" vector-effect="non-scaling-stroke"/>');
+      parts.push('<circle cx="800" cy="450" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="1.5" vector-effect="non-scaling-stroke"/>');
+    }
+    if (cross || circle) parts.push('<circle cx="800" cy="450" r="2.2" fill="' + c + '" stroke="#000" stroke-opacity="0.6" stroke-width="1" vector-effect="non-scaling-stroke"/>');
+    svg.innerHTML = parts.join('');
+  }
+
+  // ---- forms -----------------------------------------------------------------
+  function fillView() {
+    $('sc-crosshair').value = cfg.crosshair;
+    $('sc-color').value = cfg.color;
+    $('sc-circle').value = cfg.circle;
+    $('sc-zoom').value = cfg.zoom;
+    $('sc-zoom-text').textContent = cfg.zoom + '×';
+    $('sc-rotate').value = String(cfg.rotate);
+    $('sc-fliph').checked = cfg.flipH;
+    $('sc-flipv').checked = cfg.flipV;
+    if (document.activeElement !== $('sc-camera')) $('sc-camera').value = cfg.camera;
+  }
+
+  function viewChanged() {
+    cfg.crosshair = $('sc-crosshair').value;
+    cfg.color = $('sc-color').value;
+    cfg.circle = parseInt($('sc-circle').value, 10) || 20;
+    cfg.zoom = parseFloat($('sc-zoom').value) || 1;
+    cfg.rotate = parseInt($('sc-rotate').value, 10) || 0;
+    cfg.flipH = $('sc-fliph').checked;
+    cfg.flipV = $('sc-flipv').checked;
+    $('sc-zoom-text').textContent = cfg.zoom + '×';
+    applyView();
+    saveSoon();
+  }
+  ['sc-crosshair', 'sc-color', 'sc-rotate', 'sc-fliph', 'sc-flipv'].forEach(function (id) { $(id).addEventListener('change', viewChanged); });
+  ['sc-circle', 'sc-zoom'].forEach(function (id) { $(id).addEventListener('input', viewChanged); });
+
+  // ---- machine ---------------------------------------------------------------
+  // The position can be used: fresh, connected, idle, no job.
+  function steady() {
+    if (!st || Date.now() - stAt > 2000) return { ok: false, why: 'No answer from ncSender.' };
+    if (st.blocked) return { ok: false, why: st.blocked };
+    if (!st.machine || !st.machine.mpos) return { ok: false, why: 'The machine position is not known.' };
+    return { ok: true, why: '', mpos: st.machine.mpos };
+  }
+
+  function renderMachine() {
+    var dot = $('sc-mach-dot'), text = $('sc-mach-text'), pos = $('sc-pos');
+    var fresh = st && Date.now() - stAt <= 2000;
+    if (!fresh) { dot.className = 'sc-dot sc-bad'; text.textContent = 'ncSender not answering'; pos.textContent = ''; return; }
+    var m = st.machine || {};
+    if (!m.connected) { dot.className = 'sc-dot'; text.textContent = 'Machine not connected'; pos.textContent = ''; return; }
+    var job = m.job === 'running' ? ' · job running' : m.job === 'paused' ? ' · job paused' : '';
+    dot.className = 'sc-dot ' + (st.blocked ? 'sc-warn' : 'sc-ok');
+    text.textContent = (m.status || 'Unknown') + job;
+    if (m.mpos) pos.innerHTML = '<span>X</span><b>' + fmt(m.mpos.x) + '</b><span>Y</span><b>' + fmt(m.mpos.y) + '</b><span>Z</span><b>' + fmt(m.mpos.z) + '</b>';
+    else pos.textContent = '';
+  }
+
+  // ---- calibration -----------------------------------------------------------
+  function renderSetup() {
+    var s = steady();
+    var hasMark = !!cfg.toolMark, hasOffset = !!cfg.offset;
+    $('sc-step1').className = hasMark || hasOffset ? 'sc-done' : '';
+    $('sc-step2').className = hasOffset && !hasMark ? 'sc-done' : '';
+    $('sc-cal-tool').disabled = !s.ok;
+    $('sc-cal-cam').disabled = !s.ok || !hasMark;
+    $('sc-cal-clear').disabled = !hasMark && !hasOffset;
+    var rows = [];
+    if (hasMark) rows.push(['Tool mark', 'X ' + fmt(cfg.toolMark.x) + '  Y ' + fmt(cfg.toolMark.y)]);
+    if (hasOffset) {
+      rows.push(['Camera offset', 'X ' + signed(cfg.offset.x) + ' mm  Y ' + signed(cfg.offset.y) + ' mm']);
+      if (cfg.offset.z !== null && cfg.offset.z !== undefined) rows.push(['Machine Z then', fmt(cfg.offset.z) + ' mm']);
+      if (cfg.offset.at) rows.push(['Calibrated', new Date(cfg.offset.at).toLocaleString()]);
+    } else if (!hasMark) {
+      rows.push(['Camera offset', 'Not calibrated yet']);
+    }
+    $('sc-cal-info').innerHTML = rows.map(function (r) { return '<span>' + r[0] + '</span><b></b>'; }).join('');
+    var cells = $('sc-cal-info').getElementsByTagName('b');
+    for (var i = 0; i < rows.length; i++) cells[i].textContent = rows[i][1];
+  }
+
+  $('sc-cal-tool').addEventListener('click', function () {
+    var s = steady();
+    if (!s.ok) { say(s.why, 'err'); return; }
+    cfg.toolMark = { x: s.mpos.x, y: s.mpos.y, z: s.mpos.z };
+    saveSoon(); renderAll();
+    say('Tool position saved. Now raise Z and jog the crosshair onto the mark.', 'good');
+  });
+
+  $('sc-cal-cam').addEventListener('click', function () {
+    var s = steady();
+    if (!s.ok) { say(s.why, 'err'); return; }
+    if (!cfg.toolMark) { say('Save the tool position first.', 'err'); return; }
+    var dx = s.mpos.x - cfg.toolMark.x, dy = s.mpos.y - cfg.toolMark.y;
+    if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) { say('The machine has not moved since the tool position was saved. Jog the crosshair onto the mark first.', 'err'); return; }
+    cfg.offset = { x: Math.round(dx * 1000) / 1000, y: Math.round(dy * 1000) / 1000, z: s.mpos.z, at: Date.now() };
+    cfg.toolMark = null;
+    saveSoon(); renderAll();
+    say('Camera calibrated: X ' + signed(cfg.offset.x) + ' mm, Y ' + signed(cfg.offset.y) + ' mm. Check it under Zero.', 'good');
+  });
+
+  $('sc-cal-clear').addEventListener('click', function () {
+    confirmBox('Clear the camera calibration? Setting zero will not work until you calibrate again.', 'Clear it', function () {
+      cfg.offset = null; cfg.toolMark = null;
+      saveSoon(); renderAll();
+      say('Calibration cleared.');
+    });
+  });
+
+  $('sc-camera-save').addEventListener('click', function () {
+    var v = $('sc-camera').value.replace(/^\s+|\s+$/g, '');
+    if (!cameraUrls(v)) { say('That camera address is not valid.', 'err'); return; }
+    cfg.camera = v;
+    saveSoon();
+    startCamera();
+    say('Camera address saved.', 'good');
+  });
+
+  // ---- zero and moves --------------------------------------------------------
+  function confirmBox(text, yes, run) {
+    pending = run;
+    $('sc-confirm-text').textContent = text;
+    $('sc-confirm-yes').textContent = yes;
+    $('sc-confirm').hidden = false;
+    say('');
+  }
+  function closeConfirm() { pending = null; $('sc-confirm').hidden = true; }
+  $('sc-confirm-no').addEventListener('click', closeConfirm);
+  $('sc-confirm-yes').addEventListener('click', function () { var run = pending; closeConfirm(); if (run) run(); });
+
+  function canAct() {
+    var s = steady();
+    if (!s.ok) return s.why;
+    if (!cfg.offset) return 'Calibrate the camera first, under Setup.';
+    if (!inStep()) return 'Saving the calibration …';
+    return '';
+  }
+
+  function renderZero() {
+    var why = canAct();
+    $('sc-zero-cross').disabled = !!why;
+    $('sc-move-tool').disabled = !!why;
+    $('sc-move-cam').disabled = !!why;
+    $('sc-zero-why').textContent = why;
+  }
+
+  function send(body, done) {
+    say('Sending …');
+    ask(body).then(function (res) {
+      if (res && res.ok) say(done(res), 'good');
+      else say(res && res.error ? res.error : 'ncSender refused the request.', 'err');
+    }).catch(function () { say('Cannot reach ncSender. Nothing was sent.', 'err'); });
+  }
+
+  $('sc-zero-cross').addEventListener('click', function () {
+    var why = canAct();
+    if (why) { say(why, 'err'); return; }
+    confirmBox('Set work X0 Y0 at the point under the crosshair? The machine does not move and Z is not changed.', 'Set zero', function () {
+      send({ action: 'zero', target: 'crosshair' }, function () { return 'X/Y zero is set at the crosshair point.'; });
+    });
+  });
+
+  function moveClick(target, text) {
+    return function () {
+      var why = canAct();
+      if (why) { say(why, 'err'); return; }
+      var dx = (target === 'tool' ? -1 : 1) * cfg.offset.x, dy = (target === 'tool' ? -1 : 1) * cfg.offset.y;
+      confirmBox(text + ' The machine will move X ' + signed(dx) + ' mm and Y ' + signed(dy) + ' mm. Z does not move: check that the tool is clear.', 'Move', function () {
+        send({ action: 'move', target: target }, function () { return 'Move sent: X ' + signed(dx) + ' mm, Y ' + signed(dy) + ' mm.'; });
+      });
+    };
+  }
+  $('sc-move-tool').addEventListener('click', moveClick('tool', 'Move the tool over the point that is under the crosshair now?'));
+  $('sc-move-cam').addEventListener('click', moveClick('camera', 'Move the camera over the point the tool is over now?'));
+
+  // ---- points and measuring --------------------------------------------------
+  // The circle through three points: { x, y, d } or null when they are in a line.
+  function circleOf(a, b, c) {
+    var d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    var span = Math.max(Math.abs(a.x - b.x) + Math.abs(a.y - b.y), Math.abs(a.x - c.x) + Math.abs(a.y - c.y));
+    if (Math.abs(d) < 1e-6 * Math.max(1, span * span)) return null;
+    var a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
+    var x = (a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d;
+    var y = (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d;
+    var r = Math.sqrt((a.x - x) * (a.x - x) + (a.y - y) * (a.y - y));
+    return { x: x, y: y, d: 2 * r };
+  }
+
+  function kv(rows) {
+    return '<div class="sc-kv">' + rows.map(function (r) { return '<span>' + r[0] + '</span><b>' + r[1] + '</b>'; }).join('') + '</div>';
+  }
+
+  function renderMeasure() {
+    var pts = cfg.points || [];
+    var s = steady();
+    var zeroWhy = canAct();
+    $('sc-point-add').disabled = !s.ok || pts.length >= MAX_POINTS;
+    $('sc-point-clear').disabled = !pts.length;
+    var html = '';
+    if (pts.length) {
+      html = '<tr><th>Point</th><th>Machine X</th><th>Machine Y</th><th></th></tr>';
+      pts.forEach(function (p, i) {
+        html += '<tr><td>P' + (i + 1) + '</td><td>' + fmt(p.x) + '</td><td>' + fmt(p.y) + '</td><td>' +
+          '<button class="sc-btn sc-small" type="button" data-zero="' + i + '"' + (zeroWhy ? ' disabled' : '') + ' title="Set X/Y zero at this point">Zero here</button> ' +
+          '<button class="sc-btn sc-small" type="button" data-del="' + i + '" aria-label="Delete point ' + (i + 1) + '">×</button></td></tr>';
+      });
+    }
+    $('sc-points').innerHTML = html;
+
+    var two = '';
+    if (pts.length >= 2) {
+      var a = pts[pts.length - 2], b = pts[pts.length - 1];
+      var dx = b.x - a.x, dy = b.y - a.y, dist = Math.sqrt(dx * dx + dy * dy);
+      var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      var off = ang - Math.round(ang / 90) * 90;
+      two = '<h4>P' + (pts.length - 1) + ' to P' + pts.length + '</h4>' + kv([
+        ['Distance', fmt(dist) + ' mm'],
+        ['X / Y', signed(dx) + ' / ' + signed(dy) + ' mm'],
+        ['Angle from X+', (Math.round(ang * 100) / 100).toFixed(2) + '°'],
+        ['Off square by', (Math.round(off * 100) / 100).toFixed(2) + '°']
+      ]);
+    }
+    $('sc-two').innerHTML = two;
+
+    var three = '';
+    if (pts.length >= 3) {
+      var c = circleOf(pts[pts.length - 3], pts[pts.length - 2], pts[pts.length - 1]);
+      three = '<h4>Circle through the last three</h4>';
+      if (c) {
+        three += kv([['Diameter', fmt(c.d) + ' mm'], ['Centre', 'X ' + fmt(c.x) + '  Y ' + fmt(c.y)]]) +
+          '<button class="sc-btn sc-block" type="button" id="sc-zero-centre"' + (zeroWhy ? ' disabled' : '') + '>Set X/Y zero at the centre</button>';
+      } else {
+        three += '<div class="sc-note">These three points are in a line, so they do not make a circle.</div>';
+      }
+    }
+    $('sc-three').innerHTML = three;
+    var zc = $('sc-zero-centre');
+    if (zc) zc.addEventListener('click', function () { zeroAt(circleOf(pts[pts.length - 3], pts[pts.length - 2], pts[pts.length - 1]), 'the circle centre'); });
+  }
+
+  function zeroAt(p, name) {
+    var why = canAct();
+    if (why) { say(why, 'err'); return; }
+    if (!p) return;
+    confirmBox('Set work X0 Y0 at ' + name + '? The machine does not move and Z is not changed.', 'Set zero', function () {
+      send({ action: 'zero', target: 'point', point: { x: p.x, y: p.y } }, function () { return 'X/Y zero is set at ' + name + '.'; });
+    });
+  }
+
+  $('sc-points').addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.getAttribute) return;
+    var z = t.getAttribute('data-zero'), d = t.getAttribute('data-del');
+    if (z !== null) { var i = parseInt(z, 10); zeroAt(cfg.points[i], 'point P' + (i + 1)); }
+    else if (d !== null) { cfg.points.splice(parseInt(d, 10), 1); saveSoon(); renderAll(); }
+  });
+
+  $('sc-point-add').addEventListener('click', function () {
+    var s = steady();
+    if (!s.ok) { say(s.why, 'err'); return; }
+    if (cfg.points.length >= MAX_POINTS) { say('Twelve points at most. Delete one first.', 'err'); return; }
+    cfg.points.push({ x: s.mpos.x, y: s.mpos.y });
+    saveSoon(); renderAll();
+    say('Point P' + cfg.points.length + ' saved.', 'good');
+  });
+
+  $('sc-point-clear').addEventListener('click', function () {
+    cfg.points = [];
+    saveSoon(); renderAll();
+    say('Points cleared.');
+  });
+
+  // ---- tabs ------------------------------------------------------------------
+  var tabs = root.querySelectorAll('.sc-tab');
+  Array.prototype.forEach.call(tabs, function (tab) {
+    tab.addEventListener('click', function () {
+      Array.prototype.forEach.call(tabs, function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        $('sc-pane-' + t.getAttribute('data-pane')).className = 'sc-pane' + (on ? ' sc-on' : '');
+      });
+      closeConfirm();
+      say('');
+    });
+  });
+
+  // ---- main loop -------------------------------------------------------------
+  function renderAll() {
+    renderMachine();
+    renderSetup();
+    renderZero();
+    renderMeasure();
+  }
+
+  function shutdown() {
+    closed = true;
+    if (timer) { clearInterval(timer); timer = null; }
+    if (saveTimer) { clearTimeout(saveTimer); saveNow(); }
+    if (sayTimer) { clearTimeout(sayTimer); sayTimer = null; }
+    // Close the video connection: the camera serves only a few viewers.
+    // (The window is already out of the page here, so the picture is found from the kept root.)
+    try { var pic = root.querySelector('#sc-img'); if (pic) pic.removeAttribute('src'); } catch (e) {}
+    cam.url = null;
+    window.removeEventListener('resize', applyView);
+  }
+
+  var busy = false;
+  function tick() {
+    if (!document.body.contains(root)) { shutdown(); return; }   // the window was closed
+    var now = Date.now();
+    if (cam.url && !cam.live && cam.retryAt && now >= cam.retryAt) {
+      cam.retryAt = 0;
+      var img = $('sc-img');
+      img.removeAttribute('src');
+      img.src = cam.url;
+    }
+    if (busy) { renderMachine(); return; }
+    busy = true;
+    ask({ action: 'status' }).then(function (res) {
+      busy = false;
+      if (closed) return;
+      st = res; stAt = Date.now();
+      // Take the saved settings from the plugin script, unless this window has
+      // changes that are not saved yet or the script is restarting after a save.
+      if (res && res.cfg && !unsaved && Date.now() >= holdUntil && !same(res.cfg, cfg)) {
+        var cameraChanged = res.cfg.camera !== cfg.camera;
+        cfg = copy(res.cfg);
+        fillView(); applyView();
+        if (cameraChanged || !loaded) startCamera();
+      }
+      if (!loaded && res && res.cfg) { loaded = true; if (!cam.url) startCamera(); }
+      renderAll();
+    }).catch(function () {
+      busy = false;
+      if (closed) return;
+      renderAll();
+    });
+  }
+
+  fillView();
+  applyView();
+  renderAll();
+  window.addEventListener('resize', applyView);
+  timer = setInterval(tick, POLL_MS);
+  tick();
+})();
+</script>
