@@ -19,6 +19,8 @@
 
 var SC_VERSION = '0.1.0-beta.2';
 var SC_MAX_POINTS = 12;
+// ncSender's job states in which no job is active ('' = no job loaded or no state).
+var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
 var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
 var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
@@ -47,7 +49,9 @@ var SC = {
 };
 
 function scNum(v, fallback, min, max) {
-  var n = typeof v === 'number' ? v : parseFloat(v);
+  // Only a number or a number written as text counts. (Anything else, such as a
+  // list or an object, could even throw when it is turned into a number.)
+  var n = typeof v === 'number' ? v : (typeof v === 'string' ? parseFloat(v) : NaN);
   if (!isFinite(n)) return fallback;
   if (n < min) return min;
   if (n > max) return max;
@@ -91,14 +95,16 @@ function scOffset(raw) {
 }
 
 function buildInitialConfig(raw) {
-  raw = raw || {};
+  if (!raw || typeof raw !== 'object') raw = {};
   var camera = typeof raw.camera === 'string' ? raw.camera.replace(/^\s+|\s+$/g, '') : '';
   if (camera.length > 200) camera = camera.substring(0, 200);
-  var rotate = parseInt(raw.rotate, 10);
+  var rotate = typeof raw.rotate === 'number' || typeof raw.rotate === 'string' ? parseInt(raw.rotate, 10) : 0;
   if (rotate !== 90 && rotate !== 180 && rotate !== 270) rotate = 0;
   var points = [];
   if (raw.points && typeof raw.points.length === 'number') {
-    for (var i = 0; i < raw.points.length && points.length < SC_MAX_POINTS; i++) {
+    // Never walk further than a real list of points can be, whatever "length" says.
+    var count = Math.min(raw.points.length, SC_MAX_POINTS * 4);
+    for (var i = 0; i < count && points.length < SC_MAX_POINTS; i++) {
       var p = scXY(raw.points[i]);
       if (p) points.push(p);
     }
@@ -133,7 +139,8 @@ function scMachine() {
   return {
     connected: connected,
     status: typeof s.machineStatus === 'string' ? s.machineStatus : '',
-    job: typeof s.jobStatus === 'string' ? s.jobStatus : '',
+    // No job state at all means no job. A state that is not text is not understood.
+    job: s.jobStatus === null || s.jobStatus === undefined ? '' : (typeof s.jobStatus === 'string' ? s.jobStatus : '?'),
     mpos: mpos,
     wco: wco
   };
@@ -144,6 +151,8 @@ function scMachine() {
 function scBlocked(m) {
   if (!m.connected) return 'The machine is not connected.';
   if (m.job === 'running' || m.job === 'paused') return 'A job is running or paused.';
+  // Only the job states known to mean "no job is active" let anything through.
+  if (SC_JOB_OVER.indexOf(m.job) < 0) return 'The job state is not known (' + m.job + '), so nothing is sent.';
   if (m.status.indexOf('Idle') !== 0) return 'The machine must be idle. It is now: ' + (m.status || 'unknown') + '.';
   if (!m.mpos) return 'The machine position is not known.';
   return '';

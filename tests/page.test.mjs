@@ -471,6 +471,128 @@ await page.click('#sc-pic-reset');
 await waitText('sc-msg', /back to its own picture/);
 check('back to the camera\'s own picture', [sim.picture.red, sim.picture.blue, sim.picture.exposure, sim.picture.brightness, sim.picture.saved], [1000, 1000, 80, 0, { red: 1000, blue: 1000, brightness: 0, exposure: 80 }]);
 check('none of this sends anything to the machine', sim.sent.length, sentBeforeColour);
+
+// ---- Bug hunt: answers a camera should never give, late answers, a camera that goes quiet ------
+const reopenView = async () => {
+  await page.evaluate(() => window.closePlugin()); await sleep(300);
+  await page.evaluate(() => window.openPlugin()); await waitText('sc-cam-text', /Camera live/); await tab('view');
+};
+const answers = (body, code = 200) => async (url, res, cors) => {
+  res.writeHead(code, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(typeof body === 'string' ? body : JSON.stringify(body)); return true;
+};
+const good = { ok: true, firmware: '0.2', red: 1000, blue: 1000, brightness: 0, exposure: 80, saved: null };
+const picState = async () => [await disabled('sc-pic-white'), await disabled('sc-pic-red'), await disabled('sc-pic-exposure'), await disabled('sc-pic-reset'),
+  await text('sc-pic-red-text') + await text('sc-pic-blue-text') + await text('sc-pic-exposure-text') + await text('sc-pic-brightness-text'), await text('sc-pic-note')];
+const notUnderstood = 'The camera gave an answer about its colour settings that this plugin does not understand. Update the camera with the camera flasher.';
+for (const [name, body] of [
+  ['blue is missing', { ok: true, red: 1000, exposure: 80, brightness: 0 }],
+  ['a number is text', Object.assign({}, good, { exposure: '80' })],
+  ['a gain far outside what the camera can do', Object.assign({}, good, { red: 1e9 })],
+  ['a number below the camera\'s lowest', Object.assign({}, good, { exposure: 0 })],
+  ['a number with a fraction', Object.assign({}, good, { brightness: 0.5 })],
+  ['nothing where a number belongs', Object.assign({}, good, { blue: null })],
+  ['"ok" is not true', Object.assign({}, good, { ok: 'yes' })],
+  ['a list', [1, 2, 3]], ['only the word null', 'null'], ['an empty answer', ''], ['a web page', '<html><body>Please sign in</body></html>']
+]) {
+  sim.pictureHook = answers(body);
+  await reopenView();
+  await waitText('sc-pic-note', /not understand|no colour settings|did not answer/);
+  check('bug hunt, camera answer with ' + name + ': the controls stay off and no number is shown', await picState(), [true, true, true, true, '', notUnderstood]);
+}
+sim.pictureHook = answers({ error: 'broken' }, 500);
+await reopenView();
+await waitText('sc-pic-note', /not understand|no colour settings|did not answer/);
+check('bug hunt, camera answers with an error code: the controls stay off', (await picState()).slice(0, 5), [true, true, true, true, '']);
+
+// A camera that takes the question and never answers: first "asking", then, after 6 s, "did not answer". Never "update the firmware".
+const held = [];
+sim.pictureHook = async (url, res) => { held.push(res); return true; };
+await reopenView();
+await sleep(900);
+check('bug hunt, slow camera: while waiting the note says it is asking', await picState(), [true, true, true, true, '', 'Asking the camera for its colour settings …']);
+await waitText('sc-pic-note', /did not answer/, 8000);
+check('bug hunt, slow camera: after 6 s it says the camera did not answer', await picState(), [true, true, true, true, '', 'The camera did not answer about its colour settings. Close this window and open it again to ask once more.']);
+held.splice(0).forEach((res) => res.destroy());
+
+// A browser that says "loaded" for every video frame must not ask the camera again and again.
+let asked = 0;
+sim.pictureHook = async () => { asked++; return false; };
+sim.picture.firmware = false;
+await reopenView();
+await waitText('sc-pic-note', /firmware 0\.2/);
+const askedOnce = asked;
+for (let i = 0; i < 25; i++) { await page.$eval('#sc-img', (e) => e.dispatchEvent(new Event('load'))); await sleep(100); }
+check('bug hunt, "loaded" for every video frame: the camera is not asked again on every frame', [askedOnce <= 2, asked - askedOnce], [true, 0]);
+sim.picture.firmware = true;
+
+// An older answer that arrives after a newer one does not put the slider back.
+sim.pictureHook = async (url, res, cors) => {
+  if (url.searchParams.get('exposure') !== '100') return false;
+  await sleep(900);
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(JSON.stringify(Object.assign({}, good, { exposure: 100 }))); return true;
+};
+await reopenView();
+await page.waitForFunction(() => !document.getElementById('sc-pic-white').disabled, { timeout: 6000 });
+const nudge = (id, v) => page.$eval('#' + id, (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+await nudge('sc-pic-exposure', 100);
+await sleep(300);
+await nudge('sc-pic-exposure', 150);
+const heldPlace = [];
+for (let i = 0; i < 6; i++) { await sleep(100); heldPlace.push(await page.$eval('#sc-pic-exposure', (e) => e.value)); }
+check('bug hunt, a slider moved by touch (no focus) keeps its place while the window refreshes', heldPlace, ['150', '150', '150', '150', '150', '150']);
+await sleep(1000);
+check('bug hunt, an old answer arriving late: the slider keeps the newest value', [await page.$eval('#sc-pic-exposure', (e) => e.value), await text('sc-pic-exposure-text'), sim.picture.exposure], ['150', '150', 150]);
+
+// The camera says it could not store the value: the user is told.
+sim.pictureHook = async (url, res, cors) => {
+  if (url.searchParams.get('save') !== '1') return false;
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(JSON.stringify(Object.assign({}, good, { exposure: 90, saved: false }))); return true;
+};
+await sleep(9200);
+await slide('sc-pic-exposure', 90);
+await waitText('sc-msg', /did not store/);
+check('bug hunt, the camera could not store a setting: it says so', await text('sc-msg'), 'The camera did not store this setting.');
+sim.pictureHook = null;
+await page.click('#sc-pic-reset');
+await waitText('sc-msg', /back to its own picture/);
+
+// The camera goes quiet in the middle of the white balance: it ends with a message and the controls come back.
+let quiet = false;
+sim.pictureHook = async (url, res) => { if (quiet && url.searchParams.has('red')) { held.push(res); return true; } return false; };
+await sleep(9200);
+await page.click('#sc-pic-white');
+await sleep(500);
+quiet = true;
+await waitText('sc-msg', /not finished/, 12000);
+await sleep(300);
+check('bug hunt, the camera goes quiet during the white balance: it stops, says so, and the controls work again', [await text('sc-msg'), await disabled('sc-pic-white'), await disabled('sc-pic-red')], ['The camera did not answer. The white balance was not finished.', false, false]);
+held.splice(0).forEach((res) => res.destroy());
+quiet = false; sim.pictureHook = null;
+
+// The camera address is changed in the middle of the white balance: nothing worked out for the old camera is sent to the new one.
+await page.click('#sc-pic-reset');
+await waitText('sc-msg', /back to its own picture/);
+await sleep(9200);
+await page.click('#sc-pic-white');
+await sleep(1000);
+await tab('setup');
+await page.$eval('#sc-camera', (e) => { e.value = 'localhost'; });      // the same simulated camera under another name
+await page.click('#sc-camera-save');
+await waitText('sc-msg', /address changed/, 8000);
+const callsAtChange = sim.picture.calls.length, saidAtChange = await text('sc-msg');
+await sleep(3000);
+await tab('view');
+check('bug hunt, camera address changed during the white balance: it stops and sends nothing more', [saidAtChange, sim.picture.calls.length - callsAtChange, await disabled('sc-pic-white')], ['The camera address changed. The white balance was not finished.', 0, false]);
+await tab('setup');
+await page.$eval('#sc-camera', (e) => { e.value = '127.0.0.1'; });
+await page.click('#sc-camera-save');
+await waitText('sc-cam-text', /Camera live/);
+await tab('view');
+await page.waitForFunction(() => !document.getElementById('sc-pic-white').disabled, { timeout: 6000 });
+await page.click('#sc-pic-reset');
+await waitText('sc-msg', /back to its own picture/);
+check('bug hunt: none of this sends anything to the machine', sim.sent.length, sentBeforeColour);
+
 // The first camera firmware has no /api/picture.
 sim.picture.firmware = false;
 await page.evaluate(() => window.closePlugin());
@@ -529,6 +651,101 @@ await page.waitForFunction(() => !document.getElementById('floating-panel'), { t
 check('its hide button: switched off, saved, and taken off the screen', [sim.settings.float, sim.overlay.shown], [false, false]);
 await sleep(800);
 check('and the camera has no viewer left', sim.streams, 0);
+// ---- Bug hunt: the floating window when ncSender cannot be read or does not answer ------------
+const WHOLE = { camera: '127.0.0.1', offset: { x: 40, y: -20 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: 30, y: 40 }], float: true, floatSize: 400, zoom: 2 };
+sim.settings = JSON.parse(JSON.stringify(WHOLE));
+host.restart();
+const panel2 = await (await page.waitForSelector('#floating-panel', { timeout: 6000 })).contentFrame();
+await panel2.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 8000 });
+const floatState = () => panel2.evaluate(() => [document.getElementById('cam').style.display !== 'none', document.getElementById('cam').style.width, document.getElementById('warn').textContent]);
+const couldNotSave = 'Could not save: ncSender did not answer. Nothing was changed.';
+const refuse = (which, code, body) => async (kind, req, res) => { if (kind !== which) return false; res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(body); return true; };
+// ncSender replaces all saved settings with what is sent: a save built on settings that could not be read would wipe the calibration.
+sim.hook = refuse('settings-get', 500, '{"error":"x"}');
+await panel2.click('#b-size');
+await sleep(1500);
+check('bug hunt, floating window: the saved settings cannot be read, so nothing is saved and the calibration is kept', [sim.settings, await floatState()], [WHOLE, [true, '400px', couldNotSave]]);
+sim.hook = refuse('settings-get', 200, '{}');
+await sleep(6200);
+await panel2.click('#b-hide');
+await sleep(1500);
+check('bug hunt, floating window: the saved settings read as empty, so Hide saves nothing and the window stays', [sim.settings, await floatState()], [WHOLE, [true, '400px', couldNotSave]]);
+sim.hook = refuse('settings-put', 500, '{"error":"x"}');
+await sleep(6200);
+await panel2.click('#b-size');
+await sleep(1500);
+check('bug hunt, floating window: ncSender refuses the save, so the size goes back and it says so', [sim.settings, await floatState()], [WHOLE, [true, '400px', couldNotSave]]);
+await sleep(6200);
+check('bug hunt, floating window: the message goes away by itself', (await floatState())[2], '');
+// A status request that never gets an answer must not stop the floating window for good.
+const stuck = [];
+sim.hook = async (kind, req, res) => { if (kind !== 'request') return false; stuck.push(res); return true; };
+await panel2.waitForFunction(() => document.getElementById('note').textContent === 'Cannot reach ncSender.' && document.getElementById('cam').className === 'off', { timeout: 20000 });
+sim.hook = null;
+await panel2.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 12000 });
+check('bug hunt, floating window: ncSender goes quiet and comes back, and the picture comes back by itself', [await panel2.$eval('#cam', (e) => e.className), stuck.length >= 1], ['', true]);
+stuck.splice(0).forEach((res) => res.destroy());
+// Answers that are not a status: the window keeps what it has.
+for (const [name, body] of [['the word null', 'null'], ['an empty object', '{}'], ['settings that are nonsense', JSON.stringify({ ok: true, windowOpen: 'no', cfg: { camera: 5, float: 'yes', floatSize: 'big', rotate: 'x' } })]]) {
+  sim.hook = refuse('request', 200, body);
+  await sleep(1000);                      // one or two answers; after three in a row it says "Cannot reach ncSender."
+  check('bug hunt, floating window: ncSender answers with ' + name + ', and the picture and size stay as they are', [await panel2.$eval('#img', (e) => e.getAttribute('src')), (await floatState()).slice(0, 2)], ['http://127.0.0.1:81/stream', [true, '400px']]);
+  sim.hook = null;
+  await sleep(900);
+}
+check('bug hunt, floating window: none of this sends anything to the machine', sim.sent.length, sentBeforeFloat);
+
+// ---- Bug hunt: the camera window when ncSender gives answers it should never give ------------
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await waitText('sc-mach-text', /^Idle$/);
+await sleep(600);
+const goodStatus = await (await fetch(host.url + 'api/plugins/community.spindle-camera/request', { method: 'POST', body: JSON.stringify({ action: 'status' }) })).json();
+const windowState = async () => [await text('sc-mach-text'), await text('sc-pos'), await text('sc-ro'), await disabled('sc-zero-cross'), await disabled('sc-point-add')];
+check('bug hunt: before the bad answers the window is live, with positions and working buttons', [(await windowState())[0], /Crosshair, work/.test(await text('sc-ro')), await disabled('sc-zero-cross'), await disabled('sc-point-add')], ['Idle', true, false, false]);
+const quietWindow = ['ncSender not answering', '', 'No machine position.', true, true];
+const noPosition = ['Idle', '', 'No machine position.', true, true];
+const withMachine = (m) => JSON.stringify(Object.assign({}, goodStatus, { machine: Object.assign({}, goodStatus.machine, m) }));
+for (const [name, body, code, want] of [
+  ['the word null', 'null', 200, quietWindow], ['a list', '[1]', 200, quietWindow], ['a number', '5', 200, quietWindow], ['an empty object', '{}', 200, quietWindow],
+  ['only "ok"', '{"ok":true}', 200, quietWindow], ['a web page', '<html>', 200, quietWindow], ['nothing', '', 200, quietWindow],
+  ['an error code', '{"error":"x"}', 500, quietWindow], ['"not found"', '{"error":"not found"}', 404, quietWindow],
+  ['a reason that is not text', JSON.stringify(Object.assign({}, goodStatus, { blocked: {} })), 200, quietWindow],
+  ['settings that are text', JSON.stringify(Object.assign({}, goodStatus, { cfg: 'x' })), 200, quietWindow],
+  ['settings full of nonsense', JSON.stringify(Object.assign({}, goodStatus, { cfg: { camera: 5, rotate: 'x', offset: 'bad', toolMark: 7, points: 'x', zoom: {}, circle: [], color: 9, crosshair: null, float: 'yes', floatSize: 'big' } })), 200, quietWindow],
+  ['saved points that are nonsense', JSON.stringify(Object.assign({}, goodStatus, { cfg: Object.assign({}, goodStatus.cfg, { points: [null, 5, { x: 'a' }, {}] }) })), 200, quietWindow],
+  ['a machine position that is text', withMachine({ mpos: 'a', wco: 5 }), 200, noPosition],
+  ['a machine position with text for numbers', withMachine({ mpos: { x: 'a', y: null }, wco: { x: {}, y: [] } }), 200, noPosition]
+]) {
+  sim.hook = refuse('request', code, body);
+  await sleep(2600);
+  for (const t of ['zero', 'measure', 'setup', 'view']) await tab(t);
+  check('bug hunt, ncSender answers with ' + name + ': no made-up position, buttons off', await windowState(), want);
+  sim.hook = null;
+  await waitText('sc-ro', /Crosshair, work/);
+}
+// A status request that never gets an answer: the window says so, and carries on when ncSender is back.
+sim.hook = async (kind, req, res) => { if (kind !== 'request') return false; stuck.push(res); return true; };
+await sleep(3000);
+check('bug hunt, ncSender takes the question and never answers: no old position stays on the screen, buttons off', await windowState(), quietWindow);
+sim.hook = null;
+await waitText('sc-ro', /Crosshair, work/, 8000);
+check('bug hunt, and when ncSender answers again the window carries on by itself', [(await windowState())[0], stuck.length >= 1], ['Idle', true]);
+stuck.splice(0).forEach((res) => res.destroy());
+// A zero request that gets no answer: the window does not claim that nothing was sent.
+await tab('zero');
+sim.hook = async (kind, req, res, asked) => { if (kind !== 'request' || !/"zero"/.test(asked)) return false; stuck.push(res); return true; };
+await page.click('#sc-zero-cross');
+await page.click('#sc-confirm-yes');
+await waitText('sc-msg', /did not answer in time/, 8000);
+check('bug hunt, a zero request with no answer: it says to look at the machine, not that nothing was sent', [await text('sc-msg'), sim.sent.length], ['ncSender did not answer in time. Look at the machine position before trying again.', sentBeforeFloat]);
+sim.hook = null;
+stuck.splice(0).forEach((res) => res.destroy());
+await page.evaluate(() => window.closePlugin());
+await sleep(300);
+await (await (await page.waitForSelector('#floating-panel', { timeout: 6000 })).contentFrame()).click('#b-hide');
+await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
+
 // An ncSender without the floating panel.
 sim.hasOverlay = false;
 host.restart();

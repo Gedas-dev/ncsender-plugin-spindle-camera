@@ -522,13 +522,53 @@
   }
 
   // ---- talking to ncSender ---------------------------------------------------
+  var ASK_WAIT_MS = 4000;                 // ncSender is on this computer or this network: no answer by then is no answer
   function ask(body) {
-    return fetch(PLUGIN + '/request', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store'
-    }).then(function (res) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    var wait = new Promise(function (resolve, reject) {
+      setTimeout(function () { var e = new Error('no answer in time'); e.slow = true; reject(e); if (ctl) ctl.abort(); }, ASK_WAIT_MS);
+    });
+    return Promise.race([fetch(PLUGIN + '/request', opts), wait]).then(function (res) {
       if (!res.ok) throw new Error('ncSender answered HTTP ' + res.status);
       return res.json();
     });
+  }
+
+  // What the plugin script answers to "status". Only an answer in the expected shape is used:
+  // anything else counts as no answer, so no number on the screen is ever made from nonsense.
+  function finite(v) { return typeof v === 'number' && isFinite(v); }
+  function cleanPoint(p, withZ) {
+    return p && typeof p === 'object' && finite(p.x) && finite(p.y) && (!withZ || finite(p.z)) ? p : null;
+  }
+  function cleanCfg(c) {
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
+    if (typeof c.camera !== 'string' || [0, 90, 180, 270].indexOf(c.rotate) < 0 || typeof c.flipH !== 'boolean' || typeof c.flipV !== 'boolean') return null;
+    if (typeof c.crosshair !== 'string' || typeof c.color !== 'string' || !finite(c.circle) || !finite(c.zoom)) return null;
+    if (c.offset !== null && !cleanPoint(c.offset)) return null;
+    if (c.toolMark !== null && !cleanPoint(c.toolMark)) return null;
+    if (!Array.isArray(c.points) || !c.points.every(function (p) { return !!cleanPoint(p); })) return null;
+    if (typeof c.float !== 'boolean' || !finite(c.floatSize)) return null;
+    return c;
+  }
+  function cleanStatus(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r) || r.ok !== true || typeof r.blocked !== 'string') return null;
+    var m = r.machine && typeof r.machine === 'object' ? r.machine : {};
+    var c = cleanCfg(r.cfg);
+    if (!c) return null;
+    return {
+      overlay: r.overlay !== false,
+      blocked: r.blocked,
+      machine: {
+        connected: m.connected === true,
+        status: typeof m.status === 'string' ? m.status : '',
+        job: typeof m.job === 'string' ? m.job : '',
+        mpos: cleanPoint(m.mpos, true),
+        wco: cleanPoint(m.wco, true)
+      },
+      cfg: c
+    };
   }
 
   function saveSoon() {
@@ -594,6 +634,7 @@
   }
 
   $('sc-img').addEventListener('load', function () {
+    var first = !cam.live;                 // some browsers say "loaded" for every video frame
     cam.live = true;
     cam.tries = 0;
     $('sc-nopic').style.display = 'none';
@@ -601,7 +642,7 @@
     $('sc-cam-dot').className = 'sc-dot sc-ok';
     $('sc-cam-text').textContent = 'Camera live';
     applyView();                           // the picture's shape is known now
-    if (typeof pic !== 'undefined' && !pic.have) pic.asked = '';   // the camera answers now: ask for its colour settings again
+    if (first && typeof pic !== 'undefined' && !pic.have && !pic.asking) pic.asked = '';   // the camera answers now: ask for its colour settings again
   });
   $('sc-img').addEventListener('error', function () {
     if (closed || !cam.url) return;
@@ -778,6 +819,7 @@
     cfg.camera = v;
     saveSoon();
     startCamera();
+    picLoad();                              // the colour controls belong to the new camera from this moment
     say('Camera address saved.', 'good');
   });
 
@@ -815,8 +857,11 @@
     say('Sending …');
     ask(body).then(function (res) {
       if (res && res.ok) { say(done(res), 'good'); if (after) after(); }
-      else say(res && res.error ? res.error : 'ncSender refused the request.', 'err');
-    }).catch(function () { say('Cannot reach ncSender. Nothing was sent.', 'err'); });
+      else say(res && typeof res.error === 'string' && res.error ? res.error : 'ncSender refused the request.', 'err');
+    }).catch(function (e) {
+      // After a wait with no answer the request may still have reached the machine: say so, do not guess.
+      say(e && e.slow ? 'ncSender did not answer in time. Look at the machine position before trying again.' : 'Cannot reach ncSender. Look at the machine position before trying again.', 'err');
+    });
   }
 
   $('sc-zero-cross').addEventListener('click', function () {
@@ -966,23 +1011,53 @@
   // Camera firmware 0.2 and newer answers at /api/picture. The first firmware
   // has no such settings; then these controls are off and a note says why.
   var PIC = ['red', 'blue', 'exposure', 'brightness'];
-  var pic = { base: null, have: false, asked: '', vals: null, timer: null, busy: false, problem: '' };
+  // What the camera firmware allows (GAIN_MIN .. EXPOSURE_MAX in firmware/main/cam_picture.c); the sliders have the same ends.
+  var PIC_RANGE = { red: [300, 3999], blue: [300, 3999], exposure: [2, 235], brightness: [-100, 100] };
+  var PIC_WAIT_MS = 6000;                 // a camera that has not answered by then counts as not answering
+  var pic = { base: null, have: false, asked: '', asking: false, odd: false, slow: false, vals: null, want: {}, timer: null, busy: false, problem: '', seq: 0 };
 
   function picBase() {
     var u = cameraUrls(cfg.camera);
     return u && u.snapshot ? u.page + 'api/picture' : null;      // only this project's camera
   }
+  // fetch with a time limit: a camera that keeps the connection open and says nothing must not hang the controls
+  function picFetch(url) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var wait = new Promise(function (resolve, reject) {
+      setTimeout(function () { var e = new Error('no answer in time'); e.slow = true; reject(e); if (ctl) ctl.abort(); }, PIC_WAIT_MS);
+    });
+    return Promise.race([fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' }), wait]);
+  }
+  // Ask the camera. The answer counts only while this is still the camera in the window and no newer question is out:
+  // an older answer arriving late must not put the sliders back. Such an answer ends as an error marked "old".
   function picAsk(query) {
-    return fetch(pic.base + (query ? '?' + query : ''), { cache: 'no-store' }).then(function (res) {
+    var base = pic.base, seq = ++pic.seq;
+    function old() { return closed || pic.base !== base || seq !== pic.seq; }
+    return picFetch(base + (query ? '?' + query : '')).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
+      return res.json().catch(function () { var e = new Error('not JSON'); e.odd = true; throw e; });
+    }).then(function (r) {
+      if (old()) { var late = new Error('old answer'); late.old = true; throw late; }
+      return picTake(r);
+    }, function (e) {
+      if (old()) e.old = true;
+      throw e;
     });
   }
+  // Only a full answer with four whole numbers inside the camera's own limits is shown. Anything else is "not understood".
   function picTake(r) {
-    if (!r || r.ok !== true || typeof r.red !== 'number') throw new Error('not a camera answer');
+    var vals = {}, bad = !r || typeof r !== 'object' || r.ok !== true;
+    PIC.forEach(function (k) {
+      var v = bad ? null : r[k];
+      if (typeof v !== 'number' || !isFinite(v) || Math.round(v) !== v || v < PIC_RANGE[k][0] || v > PIC_RANGE[k][1]) bad = true;
+      vals[k] = v;
+    });
+    if (bad) { var e = new Error('not a camera answer'); e.odd = true; throw e; }
     pic.have = true;
-    pic.vals = { red: r.red, blue: r.blue, exposure: r.exposure, brightness: r.brightness };
-    var a = r.applied || {};
+    pic.odd = false;
+    pic.vals = vals;
+    pic.want = {};                          // the camera's own numbers are shown again
+    var a = r.applied && typeof r.applied === 'object' ? r.applied : {};
     pic.problem = a.whiteBalance === false ? 'The camera did not take the white balance.' : a.exposure === false ? 'The camera did not take the exposure.' : a.brightness === false ? 'The camera did not take the brightness.' : '';
     return r;
   }
@@ -990,10 +1065,14 @@
   function picLoad() {
     var base = picBase();
     if (base === pic.asked) return;
-    pic.asked = base; pic.base = base; pic.have = false; pic.vals = null; pic.problem = '';
+    pic.asked = base; pic.base = base; pic.have = false; pic.odd = false; pic.slow = false; pic.vals = null; pic.want = {}; pic.problem = ''; pic.asking = !!base;
+    pic.seq++;                              // answers to questions put to the camera before this are old now
     renderPic();
     if (!base) return;
-    picAsk('').then(picTake).catch(function () { pic.have = false; }).then(function () { if (!closed && pic.base === base) renderPic(); });
+    picAsk('').catch(function (e) {
+      if (e && e.old) return;
+      pic.have = false; pic.vals = null; pic.odd = !!(e && e.odd); pic.slow = !!(e && e.slow);
+    }).then(function () { if (pic.base === base) pic.asking = false; if (!closed && pic.base === base) renderPic(); });
   }
   function picText(k, v) {
     return k === 'red' || k === 'blue' ? (v / 1000).toFixed(2) + '×' : k === 'brightness' ? (v > 0 ? '+' : '') + v : String(v);
@@ -1003,24 +1082,35 @@
     PIC.forEach(function (k) {
       var el = $('sc-pic-' + k);
       el.disabled = !on;
-      if (pic.vals && document.activeElement !== el) el.value = String(pic.vals[k]);
+      // A slider the user has moved keeps that value until the camera answers (this runs several times a second).
+      if (pic.vals && document.activeElement !== el) el.value = String(pic.want[k] !== undefined ? pic.want[k] : pic.vals[k]);
       $('sc-pic-' + k + '-text').textContent = pic.vals ? picText(k, parseInt(el.value, 10)) : '';
     });
     $('sc-pic-white').disabled = !on || !cam.live;
     $('sc-pic-reset').disabled = !on;
     $('sc-pic-note').textContent = !pic.base ? 'These settings are for the camera made with the camera flasher. This camera address is a plain video address.'
-      : !pic.have ? (cam.live ? 'This camera has no colour settings yet. Update it to camera firmware 0.2 with the camera flasher.' : 'Shown when the camera is connected.')
-      : pic.problem;
+      : pic.have ? pic.problem
+      : pic.asking ? 'Asking the camera for its colour settings …'
+      : pic.odd ? 'The camera gave an answer about its colour settings that this plugin does not understand. Update the camera with the camera flasher.'
+      : pic.slow ? 'The camera did not answer about its colour settings. Close this window and open it again to ask once more.'
+      : cam.live ? 'This camera has no colour settings yet. Update it to camera firmware 0.2 with the camera flasher.' : 'Shown when the camera is connected.';
   }
   function picSend(save) {
     if (!pic.have) return;
     var q = PIC.map(function (k) { return k + '=' + parseInt($('sc-pic-' + k).value, 10); }).join('&') + (save ? '&save=1' : '');
-    picAsk(q).then(picTake).catch(function () { say('The camera did not answer.', 'err'); }).then(function () { if (!closed) renderPic(); });
+    picAsk(q).then(function (r) { if (save && r.saved !== true) say('The camera did not store this setting.', 'err'); })
+      .catch(picFailed).then(function () { if (!closed) renderPic(); });
+  }
+  function picFailed(e) {
+    if (e && e.old) return;                 // a newer question is out, or the camera address changed
+    pic.want = {};                          // back to what the camera last said it has
+    say(e && e.odd ? 'The camera gave an answer this plugin does not understand.' : 'The camera did not answer.', 'err');
   }
   PIC.forEach(function (k) {
     // While a slider moves the camera follows; when it is let go the camera stores the value.
     $('sc-pic-' + k).addEventListener('input', function () {
       $('sc-pic-' + k + '-text').textContent = picText(k, parseInt(this.value, 10));
+      pic.want[k] = parseInt(this.value, 10);
       if (pic.timer) return;
       pic.timer = setTimeout(function () { pic.timer = null; if (!closed) picSend(false); }, 150);
     });
@@ -1028,14 +1118,15 @@
   });
   $('sc-pic-reset').addEventListener('click', function () {
     if (!pic.have) return;
-    picAsk('reset=1').then(picTake).then(function () { say('The camera is back to its own picture.', 'good'); })
-      .catch(function () { say('The camera did not answer.', 'err'); }).then(function () { if (!closed) renderPic(); });
+    picAsk('reset=1').then(function (r) { if (r.saved === true) say('The camera is back to its own picture.', 'good'); else say('The camera is back to its own picture for now, but it did not store that.', 'err'); })
+      .catch(picFailed).then(function () { if (!closed) renderPic(); });
   });
 
   // The mean colour of the middle of one snapshot (where the white paper is).
   function picMiddle() {
     var u = cameraUrls(cfg.camera);
-    return fetch(u.snapshot + '&t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+    if (!u || !u.snapshot) return Promise.reject(new Error('no snapshot address'));
+    return picFetch(u.snapshot + '&t=' + Date.now()).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.blob();
     }).then(function (blob) {
@@ -1044,6 +1135,7 @@
         im.onload = function () {
           try {
             var side = Math.round(Math.min(im.naturalWidth, im.naturalHeight) * 0.16), c = document.createElement('canvas');
+            if (!(side >= 1)) throw new Error('empty picture');
             c.width = 48; c.height = 48;
             var g = c.getContext('2d');
             g.drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, 48, 48);
@@ -1069,14 +1161,23 @@
     pic.busy = true;
     renderPic();
     say('Setting the white balance …');
-    var round = 0, red = pic.vals.red, blue = pic.vals.blue;
+    var round = 0, red = pic.vals.red, blue = pic.vals.blue, base = pic.base;
     function finish(text, kind, save) {
-      var done = function () { pic.busy = false; if (!closed) { say(text, kind); renderPic(); } };
-      if (save) picAsk('red=' + red + '&blue=' + blue + '&save=1').then(picTake).catch(function () {}).then(done); else done();
+      var done = function (stored) {
+        pic.busy = false;
+        if (closed) return;
+        if (pic.base !== base) { say('The camera address changed. The white balance was not finished.', 'err'); renderPic(); return; }
+        if (save && !stored) say('The camera did not store the white balance. Try again.', 'err'); else say(text, kind);
+        renderPic();
+      };
+      if (save && pic.base === base) picAsk('red=' + red + '&blue=' + blue + '&save=1').then(function (r) { done(r.saved === true); }, function () { done(false); });
+      else done(false);
     }
     function step() {
       if (closed) { pic.busy = false; return; }
+      if (pic.base !== base) { finish('', 'err', false); return; }      // another camera is in the window now: nothing more is sent
       picMiddle().then(function (m) {
+        if (pic.base !== base) { finish('', 'err', false); return; }
         if (m.burnt > 0.3) { finish('The paper is too bright to read its colour. Lower Exposure and try again.', 'err', round > 0); return; }
         if (m.g < 45) { finish('The picture is too dark to read the colour of the paper. Raise Exposure and try again.', 'err', round > 0); return; }
         var rg = m.r / m.g, bg = m.b / m.g;
@@ -1085,11 +1186,11 @@
         round++;
         red = Math.max(300, Math.min(3999, Math.round(red / Math.pow(Math.max(rg, 0.05), 0.85))));
         blue = Math.max(300, Math.min(3999, Math.round(blue / Math.pow(Math.max(bg, 0.05), 0.85))));
-        return picAsk('red=' + red + '&blue=' + blue).then(picTake).then(function () {
+        return picAsk('red=' + red + '&blue=' + blue).then(function () {
           if (!closed) renderPic();
           setTimeout(step, 700);            // a few frames, so the next snapshot has the new colour
         });
-      }).catch(function () { finish('The camera did not answer. The white balance was not finished.', 'err', false); });
+      }).catch(function (e) { finish(e && e.odd ? 'The camera gave an answer this plugin does not understand. The white balance was not finished.' : 'The camera did not answer. The white balance was not finished.', 'err', false); });
     }
     step();
   });
@@ -1330,11 +1431,13 @@
       img.removeAttribute('src');
       img.src = cam.url;
     }
-    if (busy) { renderMachine(); return; }
+    if (busy) { renderAll(); return; }     // still waiting: buttons and positions follow the age of the last answer
     busy = true;
-    ask({ action: 'status', from: 'window' }).then(function (res) {
+    ask({ action: 'status', from: 'window' }).then(function (raw) {
       busy = false;
       if (closed) return;
+      var res = cleanStatus(raw);
+      if (!res) { renderAll(); return; }    // not an answer this window understands: the last good one stands until it is too old
       st = res; stAt = Date.now();
       // Take the saved settings from the plugin script, unless this window has
       // changes that are not saved yet or the script is restarting after a save.

@@ -70,7 +70,11 @@ const BLOCKED_STATES = [
   ['homing', Object.assign({}, IDLE, { machineStatus: 'Home' }), /must be idle/],
   ['tool change', Object.assign({}, IDLE, { machineStatus: 'Tool' }), /must be idle/],
   ['status unknown', Object.assign({}, IDLE, { machineStatus: '' }), /must be idle/],
-  ['no state from the host', null, /not connected/]
+  ['no state from the host', null, /not connected/],
+  // Found in the bug hunt: only the job states known to mean "no job is active" let anything through.
+  ['a job state this plugin does not know', Object.assign({}, IDLE, { jobStatus: 'resuming' }), /job state is not known \(resuming\)/],
+  ['a job state that is not text', Object.assign({}, IDLE, { jobStatus: {} }), /job state is not known/],
+  ['a job state that is a number', Object.assign({}, IDLE, { jobStatus: 1 }), /job state is not known/]
 ];
 
 const tests = [];
@@ -202,6 +206,76 @@ test('settings saved by this version load unchanged', () => {
     offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], float: true, floatSize: 520 };
   assert.deepStrictEqual(boot(saved).cfg, saved);
   assert.deepStrictEqual(boot(saved).build(boot(saved).cfg), saved, 'loading twice changes nothing');
+});
+
+// ---- found in the bug hunt ----------------------------------------------------------
+
+test('bug hunt: with no job active (none, stopped, completed, error) zero and move work', () => {
+  for (const job of [null, undefined, '', 'stopped', 'completed', 'error']) {
+    const st = Object.assign({}, IDLE); if (job === undefined) delete st.jobStatus; else st.jobStatus = job;
+    const h = boot(CALIBRATED, st);
+    assert.strictEqual(h.ask({ action: 'status' }).blocked, '', String(job));
+    assert.strictEqual(h.ask({ action: 'zero', target: 'crosshair' }).ok, true, String(job));
+    h.now += 5000;
+    assert.strictEqual(h.ask({ action: 'move', target: 'tool' }).ok, true, String(job));
+  }
+});
+
+test('bug hunt: a setting that cannot be turned into a number does not stop the plugin loading', () => {
+  // Such a value made buildInitialConfig throw, and a plugin that fails to load is a broken plugin.
+  const odd = [{ toString: 1 }, { valueOf: 1, toString: 2 }, [[]], { a: { b: 1 } }, [1, 2], true];
+  for (const v of odd) {
+    for (const k of ['rotate', 'circle', 'zoom', 'floatSize']) {
+      const h = boot(Object.assign({}, CALIBRATED, { [k]: v }));
+      assert.deepStrictEqual([h.cfg.rotate, h.cfg.circle, h.cfg.zoom, h.cfg.floatSize], [0, 20, 1, 400], k + ' = ' + JSON.stringify(v));
+      assert.deepStrictEqual(h.cfg.offset, CALIBRATED.offset);
+      assert.strictEqual(h.ask({ action: 'status' }).ok, true);
+    }
+  }
+  for (const whole of [5, 'text', true, [], [1]]) assert.strictEqual(boot(whole).cfg.camera, 'cnc-cam.local', JSON.stringify(whole));
+  assert.deepStrictEqual([boot({ circle: '35' }).cfg.circle, boot({ zoom: ' 2.5 ' }).cfg.zoom, boot({ rotate: '90' }).cfg.rotate], [35, 2.5, 90], 'numbers written as text still count');
+});
+
+test('bug hunt: a points list that lies about its length is not walked to the end', () => {
+  // ncSender runs this script in a slow interpreter: hundreds of millions of empty steps would hang the plugin.
+  const t0 = process.hrtime.bigint();
+  const h = boot({ points: { length: 5e8 } });
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.deepStrictEqual(h.cfg.points, []);
+  assert.ok(ms < 1500, 'took ' + Math.round(ms) + ' ms');
+  const many = []; for (let i = 0; i < 500; i++) many.push({ x: i, y: -i });
+  assert.strictEqual(boot({ points: many }).cfg.points.length, 12);
+  assert.deepStrictEqual(boot({ points: [null, 'x', { x: 1, y: 2 }, {}, { x: 3, y: 4 }] }).cfg.points, [{ x: 1, y: 2 }, { x: 3, y: 4 }], 'bad entries are skipped, good ones kept');
+});
+
+test('bug hunt: nonsense requests in every machine state never throw and never send a line that is not one of the two', () => {
+  const junk = [null, 0, -1, 1e308, 'x', '', true, [], [1], {}, { x: 1 }, { x: 'a', y: null }, { x: 1e9, y: 1e9 }, { length: 1e9 }, '__proto__', { toString: 1 }];
+  const states = [IDLE, null, {}, { connected: 'yes' }, { connected: true, machineStatus: 5, mpos: 'a' }, Object.assign({}, IDLE, { mpos: { x: 'a', y: null, z: [] } }), Object.assign({}, IDLE, { mpos: { x: 1e12, y: 2, z: 3 } }), Object.assign({}, IDLE, { wco: 'x' })];
+  let asked = 0;
+  for (const state of states) {
+    for (const action of ['zero', 'move', 'status', 'nope', null, 5, {}]) for (const target of ['crosshair', 'point', 'tool', 'camera', null, 5, {}, '__proto__']) for (const j of junk) {
+      const h = boot(Object.assign({ points: [{ x: 1, y: 2 }], float: true }, CALIBRATED), state);
+      for (const req of [{ action, target, point: j }, { action, target, index: j, from: j }, j]) {
+        const r = h.ask(req); asked++; h.now += 2000;
+        assert.ok(r && typeof r === 'object', JSON.stringify(req));
+        assert.ok(r.ok === true || typeof r.error === 'string', 'refused without a reason: ' + JSON.stringify(req));
+      }
+      for (const { line } of h.sent) {
+        assert.ok(ZERO_LINE.test(line) || MOVE_LINE.test(line), 'unexpected line: ' + line);
+        assert.ok(state === IDLE || state.wco === 'x', 'sent with the machine in a state that is not understood: ' + JSON.stringify(state));
+      }
+    }
+  }
+  assert.ok(asked > 15000);
+});
+
+test('bug hunt: an hour of the timer changes nothing and calls the floating panel once', () => {
+  for (const saved of [null, { float: true }, { float: false }, { float: true, floatSize: 'x' }]) {
+    const h = boot(saved);
+    for (let i = 0; i < 7200; i++) { h.now += 500; h.tick(); }
+    assert.deepStrictEqual([h.sent.length, h.notices.length], [0, 0]);
+    assert.ok(h.panel.length <= 2, 'the floating panel was called ' + h.panel.length + ' times');
+  }
 });
 
 test('bad settings are replaced by safe ones, never trusted', () => {
@@ -450,6 +524,63 @@ test('whatever is asked, only the two known lines are ever sent, and only when i
       assert.ok(typeof res.error === 'string' && res.error.length > 0);
     }
   }
+});
+
+// ---- words and versions ----------------------------------------------------------
+
+const ROOT = path.join(__dirname, '..');
+const readText = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+test('the version is the same in the manifest, the script, the README and the registry entry', () => {
+  const v = MANIFEST.version;
+  assert.ok(/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(v), v);
+  assert.strictEqual(boot().ask({ action: 'status' }).version, v);
+  const readme = readText('README.md');
+  assert.ok(readme.includes('**Version ' + v + '**'), 'README names version ' + v);
+  assert.ok(readme.includes('`' + MANIFEST.id + '_v' + v + '.zip`'), 'README names the zip of version ' + v);
+  for (const other of readme.match(/\d+\.\d+\.\d+-beta\.\d+/g) || []) assert.strictEqual(other, v, 'README names another test version');
+  assert.strictEqual(JSON.parse(readText('docs/registry-entry.json')).version, v);
+  assert.strictEqual(JSON.parse(readText('docs/registry-entry.json')).id, MANIFEST.id);
+});
+
+test('the release notes are in ncSender\'s own format', () => {
+  const lines = readText('latest_release.md').replace(/\s+$/, '').split('\n');
+  assert.strictEqual(lines[0], "## What's Changed");
+  const sections = ['### New Features', '### Improvements', '### Bug Fixes'];
+  const heads = lines.slice(1).filter((l) => l.charAt(0) === '#');
+  assert.ok(heads.length >= 1, 'at least one section');
+  assert.deepStrictEqual(heads, sections.filter((x) => heads.indexOf(x) >= 0), 'only these sections, each once, in this order');
+  let entries = 0;
+  lines.slice(1).forEach((l, i) => {
+    if (l === '' || l.charAt(0) === '#') return;
+    assert.ok(/^- \*\*[^*:]+\*\*: \S.*\.$/.test(l), 'line ' + (i + 2) + ' is not "- **Topic**: what changed.": ' + l);
+    entries++;
+  });
+  assert.ok(entries >= 1);
+  const all = lines.join('\n');
+  assert.ok(!/`/.test(all), 'no backticks');
+  assert.ok(!/^\s*\|/m.test(all), 'no tables');
+  assert.ok(!/[←-⇿☀-➿⬀-⯿️]|[\uD83C-\uD83E][\uDC00-\uDFFF]/.test(all), 'no emoji');
+  assert.ok(!/install|\.zip/i.test(all), 'no install section');
+  // A test version says so; a stable version names no test version.
+  for (const other of all.match(/\d+\.\d+\.\d+(-beta\.\d+)?/g) || []) assert.ok(other === MANIFEST.version || /^2\.0\.\d+$/.test(other) || /^\d+\.\d+$/.test(other), 'names version ' + other);
+});
+
+test('numbers the README gives are the numbers in the code', () => {
+  const readme = readText('README.md'), page = readText('plugin/config.html');
+  const num = (name) => Number(new RegExp('var ' + name + ' = (\\d+)').exec(RAW_SOURCE)[1]);
+  assert.ok(readme.includes('(at most ' + num('SC_MAX_MOVE_MM') + ' mm)'), 'the longest move');
+  assert.ok(readme.includes('ncSender ' + MANIFEST.platforms.v2 + ' or newer (Pro ' + MANIFEST.platforms['pro-v2'] + ' or newer)'), 'the ncSender versions');
+  assert.strictEqual(Number(/var MAX_POINTS = (\d+)/.exec(page)[1]), num('SC_MAX_POINTS'), 'the window and the script allow the same number of points');
+  assert.ok(num('SC_MAX_POINTS') === 12 && page.includes('Twelve points at most.'), 'the window says how many points');
+  // The colour sliders have the ends the camera firmware has.
+  const fw = readText('firmware/main/cam_picture.c');
+  const def = (name) => Number(new RegExp('#define ' + name + '\\s+\\(?(-?\\d+)').exec(fw)[1]);
+  const ends = (id) => { const m = new RegExp('id="' + id + '" type="range" min="(-?\\d+)" max="(-?\\d+)"').exec(page); return [Number(m[1]), Number(m[2])]; };
+  assert.deepStrictEqual([ends('sc-pic-red'), ends('sc-pic-blue'), ends('sc-pic-exposure'), ends('sc-pic-brightness')],
+    [[def('GAIN_MIN'), def('GAIN_MAX')], [def('GAIN_MIN'), def('GAIN_MAX')], [def('EXPOSURE_MIN'), def('EXPOSURE_MAX')], [def('BRIGHT_MIN'), def('BRIGHT_MAX')]]);
+  assert.ok(page.includes('var PIC_RANGE = { red: [' + def('GAIN_MIN') + ', ' + def('GAIN_MAX') + '], blue: [' + def('GAIN_MIN') + ', ' + def('GAIN_MAX') + '], exposure: [' + def('EXPOSURE_MIN') + ', ' + def('EXPOSURE_MAX') + '], brightness: [' + def('BRIGHT_MIN') + ', ' + def('BRIGHT_MAX') + '] };'), 'the window checks camera answers against the firmware limits');
+  assert.ok(page.includes('camera firmware ' + /#define CAM_PICTURE_FW_VERSION "([\d.]+)"/.exec(readText('firmware/main/cam_picture.h'))[1] + ' '), 'the firmware version the window asks for');
 });
 
 // ---- run ---------------------------------------------------------------------
