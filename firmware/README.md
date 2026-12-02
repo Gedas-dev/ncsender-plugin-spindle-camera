@@ -12,7 +12,7 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 
 ## Flash from your browser
 
-**[Open the CNC Spindle Camera Flasher](https://gedas-dev.github.io/camflasher/)**
+**[Open the CNC Spindle Camera Flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)**
 in Chrome or Edge on a computer.
 
 1. Type your Wi-Fi name and password. A fixed address for the camera is optional.
@@ -97,7 +97,7 @@ Turn the lens to focus at your real tool distance.
 
 | Folder | What it is |
 |---|---|
-| `docs/flasher/` | Web flasher page and the ready-built firmware. This repository is private, so the live page is served from the public [camflasher](https://github.com/Gedas-dev/camflasher) repository: after a change, copy this folder there |
+| `docs/flasher/` | Web flasher page and the ready-built firmware. The `docs/` folder is published with GitHub Pages, so the page is public although the repository is private |
 | `flasher/` | Script flasher (uses the firmware in `docs/flasher/`) |
 | `firmware/` | Firmware source (ESP-IDF project) |
 | `tests/firmware/` | Check that the page, the script and the firmware agree on the settings format |
