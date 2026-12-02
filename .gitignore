@@ -3,3 +3,15 @@ node_modules/
 dist/
 tmp/
 tests/shots/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# ESP-IDF build output and downloaded components
+firmware/build*/
+!firmware/build.sh
+firmware/managed_components/
+firmware/sdkconfig
+firmware/sdkconfig.old

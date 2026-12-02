@@ -1,0 +1,35 @@
+# Waveshare ESP32-P4-Module-DEV-KIT + Raspberry Pi Camera (B) (OV5647, MIPI-CSI)
+
+# Flash on the ESP32-P4-Module is 16 MB.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+
+# Camera sensor: OV5647 only (the example's default is SC2336).
+# CONFIG_CAMERA_SC2336 is not set
+CONFIG_CAMERA_OV5647=y
+CONFIG_CAMERA_OV5647_AUTO_DETECT_MIPI_INTERFACE_SENSOR=y
+# Full HD from the sensor (1920x1080 @ 30 fps). The driver's own default is 800x800.
+CONFIG_CAMERA_OV5647_MIPI_RAW10_1920X1080_30FPS=y
+CONFIG_CAMERA_OV5647_MIPI_DEFAULT_FMT_RAW10_1920X1080_30FPS=y
+
+CONFIG_IDF_EXPERIMENTAL_FEATURES=y
+
+# PSRAM (32 MB in the module); camera buffers live there.
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+
+# Auto exposure / white balance.
+CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER=y
+
+# Board pins: camera control bus on SDA=GPIO7 / SCL=GPIO8, no reset/power-down/XCLK
+# pins (these are the "customized board" defaults of the example).
+CONFIG_EXAMPLE_SELECT_CUSTOMIZED_DEV_BOARD=y
+
+# Reachable as http://cnc-cam.local
+CONFIG_EXAMPLE_MDNS_HOST_NAME="cnc-cam"
+CONFIG_EXAMPLE_MDNS_INSTANCE="cnc-cam"
+
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Chip revision: this file builds for ESP32-P4 chip revision v3.0 and newer.
+# Older chips (v0.x / v1.x) need the separate build that adds sdkconfig.rev1.
+CONFIG_ESP32P4_REV_MIN_300=y

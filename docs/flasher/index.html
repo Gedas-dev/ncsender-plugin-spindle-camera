@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>CNC Spindle Camera Flasher</title>
+<meta name="description" content="Flash the CNC Spindle Camera firmware from your browser. No Arduino or ESP-IDF needed.">
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --text: #17202a; --muted: #5d6b78; --line: #d9dee4;
+    --accent: #1f7a3d; --accent-text: #ffffff; --warn-bg: #fff6dd; --warn-line: #e3b93c;
+    --info-bg: #e9f2fd; --info-line: #6ea3e0; --bad: #c0362c; --log-bg: #10161d; --log-text: #c9d4de;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10161d; --card: #18212b; --text: #eef2f5; --muted: #9aa7b3; --line: #2c3946;
+      --accent: #3fb950; --accent-text: #08130c; --warn-bg: #2f2710; --warn-line: #8a6d1a;
+      --info-bg: #14263a; --info-line: #2f5f93; --bad: #ff7b72; --log-bg: #0a0f14; --log-text: #c9d4de;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; }
+  p { margin: 0 0 12px; }
+  a { color: inherit; }
+  .lead { color: var(--muted); margin-bottom: 20px; }
+  .note { border: 1px solid var(--info-line); background: var(--info-bg); border-radius: 10px; padding: 12px 14px; margin: 12px 0; }
+  .note.warn { border-color: var(--warn-line); background: var(--warn-bg); }
+  .note b:first-child { display: block; margin-bottom: 2px; }
+  ol { padding-left: 22px; margin: 0 0 12px; }
+  li { margin-bottom: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 14px 0; }
+  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-text); }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  button { font: inherit; font-weight: 700; padding: 11px 20px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 16px 0 0; font-size: 15px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  #status.bad { color: var(--bad); font-weight: 700; }
+  #status.good { color: var(--accent); font-weight: 700; }
+  .bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 16px 0 4px; }
+  .bar span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+  #progress-text { font-size: 14px; color: var(--muted); }
+  #done { display: none; }
+  pre { background: var(--log-bg); color: var(--log-text); border-radius: 10px; padding: 12px; margin: 14px 0 0; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; height: 170px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 14px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .field .opt { font-weight: 400; color: var(--muted); }
+  .field small, .hint { display: block; color: var(--muted); font-size: 14px; margin-top: 5px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; margin: 8px 0 12px; }
+  th, td { text-align: left; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .choices { display: grid; gap: 12px; margin: 14px 0; }
+  .choice { display: block; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 14px 16px; cursor: pointer; }
+  .choice:has(input:checked) { border-color: var(--accent); }
+  .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .choice input { position: absolute; opacity: 0; }
+  .choice .top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .choice .name { font-weight: 700; font-size: 18px; }
+  .choice .ver { font-weight: 700; color: var(--muted); }
+  .choice small { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+  details { margin: 16px 0 0; }
+  details summary { cursor: pointer; font-weight: 700; }
+  details .inner { margin-top: 12px; }
+  .field input { width: 100%; font: inherit; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .field .row { display: flex; gap: 8px; }
+  .field .row input { flex: 1; min-width: 0; }
+  .field .row button { font-weight: 400; padding: 10px 14px; }
+  .problem { color: var(--bad); font-weight: 700; margin-bottom: 10px; }
+  code { white-space: nowrap; font: 14px ui-monospace, Menlo, Consolas, monospace; background: var(--line); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>CNC Spindle Camera Flasher</h1>
+  <p class="lead">Put the camera firmware on your board from this page, with a USB cable. You do not need Arduino or ESP-IDF.</p>
+
+  <div class="note warn" id="no-serial" hidden>
+    <b>This browser cannot flash</b>
+    Open this page in <a href="https://www.google.com/chrome/">Chrome</a> or <a href="https://www.microsoft.com/edge">Edge</a> on a computer (Windows, Mac or Linux). Phones, tablets, Safari and Firefox do not work.
+  </div>
+
+  <h2>1. Firmware</h2>
+  <div class="choices" id="choices" role="radiogroup" aria-label="Firmware"></div>
+
+  <h2>2. WiFi settings</h2>
+  <div class="card">
+    <div class="field">
+      <label for="ssid">WiFi name</label>
+      <input id="ssid" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <small>Exactly as on your router, capital letters included. The network must be 2.4 GHz.</small>
+    </div>
+    <div class="field">
+      <label for="pass">WiFi password</label>
+      <div class="row">
+        <input id="pass" type="password" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button id="show-pass" type="button" aria-pressed="false">Show</button>
+      </div>
+    </div>
+    <div class="field">
+      <label for="ip">Fixed address <span class="opt">(optional)</span></label>
+      <input id="ip" type="text" inputmode="decimal" maxlength="15" placeholder="192.168.1.60" autocomplete="off" spellcheck="false">
+      <small>The camera always uses this address. Pick one that no other device uses. Leave empty and the router chooses.</small>
+    </div>
+    <div id="settings-problem" class="problem" role="alert" hidden></div>
+    <small class="hint">The settings are written to the board with the firmware. They stay in your browser and are not sent anywhere else.</small>
+  </div>
+
+  <h2>3. Flash</h2>
+  <div class="card">
+    <div class="buttons">
+      <button id="connect" type="button" class="primary">Connect</button>
+      <button id="flash" type="button" disabled>Flash firmware</button>
+    </div>
+    <dl class="facts">
+      <dt>Status</dt><dd id="status">Disconnected</dd>
+      <dt>Chip</dt><dd id="chip">&mdash;</dd>
+      <dt>Build</dt><dd id="build">&mdash;</dd>
+      <dt>MAC</dt><dd id="mac">&mdash;</dd>
+    </dl>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <div id="progress-text" role="status" aria-live="polite">Not started</div>
+    <pre id="log" aria-label="Flasher log"></pre>
+  </div>
+  <ol>
+    <li>Connect the board's USB-C port marked <b>UART</b> to this computer with a USB <b>data</b> cable.</li>
+    <li>Click <b>Connect</b> and pick the board's port in the list. The page shows which chip it found.</li>
+    <li>Click <b>Flash firmware</b> and wait about three minutes. Do not unplug the board while it runs.</li>
+  </ol>
+  <p>Does it not connect? Try another cable, many only charge. Or hold the board's <b>BOOT</b> button, tap <b>RESET</b>, release BOOT, and click Connect again.</p>
+
+  <div id="done" class="note">
+    <b>Flashing finished</b>
+    <span id="done-text"></span>
+  </div>
+
+  <h2>Good to know</h2>
+  <details>
+    <summary>Where to see the camera</summary>
+    <div class="inner">
+      <table>
+        <tr><td>Web page with live view</td><td><code>http://cnc-cam.local/</code></td></tr>
+        <tr><td>Live video stream (MJPEG)</td><td><code>http://cnc-cam.local:81/stream</code></td></tr>
+        <tr><td>One snapshot (JPEG)</td><td><code>http://cnc-cam.local/api/capture_image?source=0</code></td></tr>
+      </table>
+      <p>With a fixed address, use that address in place of <code>cnc-cam.local</code>.</p>
+    </div>
+  </details>
+  <details>
+    <summary>I left the WiFi empty, or it was wrong</summary>
+    <div class="inner">
+      <p>With no WiFi name, the camera starts its own WiFi network named <code>CNC-CAM-SETUP</code> (password <code>cnccam1234</code>). Join it and open <code>http://192.168.4.1/</code> to see the picture.</p>
+      <p>The camera has no phone setup. To put it on your WiFi, or to fix a wrong name or password, flash it again with the right WiFi.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Which board this is for</summary>
+    <div class="inner">
+      <p>The Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B), OV5647. The page reads the chip revision and picks the matching build: older (before v3.0) and newer ESP32-P4 chips need different firmware.</p>
+    </div>
+  </details>
+  <details>
+    <summary>Updating a board that already works</summary>
+    <div class="inner">
+      <p>Flash again and type the WiFi again. The settings are written fresh each time.</p>
+    </div>
+  </details>
+
+  <footer>
+    Part of <a href="https://github.com/Gedas-dev/cnc-spindle-cam">cnc-spindle-cam</a>. Flashing uses <a href="https://github.com/espressif/esptool-js">esptool-js</a> by Espressif (Apache-2.0).
+  </footer>
+</main>
+
+<script type="module">
+import { ESPLoader, Transport } from './esptool-js-0.7.1.js';
+import { checkSettings, buildCameraBlock, variantForRevision } from './settings-block.js';
+
+const $ = (id) => document.getElementById(id);
+const BAUD = 115200;          // works on every USB chip
+let transport = null, loader = null, manifest = null, busy = false;
+let chip = null;              // chip family of the connected board, e.g. "ESP32-P4"
+let revision = null;          // chip revision as a number, e.g. 301 for v3.1
+let firmware = null;          // the firmware chosen in step 1
+
+function log(line) {
+  const el = $('log');
+  el.textContent += line + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+const terminal = {
+  clean() { $('log').textContent = ''; },
+  writeLine(data) { log(data); },
+  write(data) { const el = $('log'); el.textContent += data; el.scrollTop = el.scrollHeight; }
+};
+function status(text, kind) {
+  $('status').textContent = text;
+  $('status').className = kind || '';
+}
+function progress(pct, text) {
+  $('bar').style.width = Math.max(0, Math.min(100, pct)) + '%';
+  $('progress-text').textContent = text;
+}
+
+// ----- step 1: firmware -----
+function fillChoices() {
+  manifest.firmwares.forEach((f, i) => {
+    const label = document.createElement('label');
+    label.className = 'choice';
+    label.innerHTML = '<input type="radio" name="fw"><span class="top"><span class="name"></span><span class="ver"></span><span class="tag">Latest</span></span><small></small>';
+    label.querySelector('input').value = f.id;
+    label.querySelector('input').checked = i === 0;
+    if (i > 0) label.querySelector('.tag').remove();   // only the first one is the latest
+    label.querySelector('.name').textContent = f.name;
+    label.querySelector('.ver').textContent = 'v' + f.version;
+    label.querySelector('small').textContent = f.description;
+    label.querySelector('input').addEventListener('change', chooseFirmware);
+    $('choices').appendChild(label);
+  });
+  chooseFirmware();
+}
+function chooseFirmware() {
+  const id = document.querySelector('input[name="fw"]:checked').value;
+  firmware = manifest.firmwares.find((f) => f.id === id);
+  checkChip();
+  setButtons();
+}
+
+// ----- step 2: settings -----
+function show(id, problem) {
+  $(id).textContent = problem;
+  $(id).hidden = !problem;
+  return problem;
+}
+function problems() {
+  if (!firmware) return 'loading';
+  return show('settings-problem', checkSettings($('ssid').value, $('pass').value, $('ip').value.trim()));
+}
+
+// The build of the chosen firmware that fits the connected chip and its revision.
+function variant() {
+  if (!firmware || !chip || revision === null || !firmware.builds[chip]) return null;
+  return variantForRevision(firmware.builds[chip], revision);
+}
+
+// Does the connected chip fit the chosen firmware?
+function checkChip() {
+  $('build').textContent = '—';
+  if (!loader || !chip || !firmware) return true;
+  if (!firmware.builds[chip]) {
+    status('This board (' + chip + ') does not fit the ' + firmware.name + ' firmware' + (firmware.device ? ', which is for the ' + firmware.device : '') + '.', 'bad');
+    return false;
+  }
+  const v = variant();
+  if (!v) {
+    status('This ' + chip + ' chip revision is not supported by the ' + firmware.name + ' firmware.', 'bad');
+    return false;
+  }
+  $('build').textContent = 'for ' + v.label;
+  status('Connected: ' + chip + ' board found', 'good');
+  return true;
+}
+
+function setButtons() {
+  $('connect').disabled = busy || !('serial' in navigator);
+  $('connect').textContent = loader ? 'Disconnect' : 'Connect';
+  $('connect').className = loader ? '' : 'primary';
+  const fits = !!variant();
+  const problem = problems();
+  $('flash').disabled = busy || !loader || !fits || !!problem;
+  $('flash').className = loader && fits ? 'primary' : '';
+  for (const id of ['ssid', 'pass', 'ip']) $(id).disabled = busy;
+  for (const el of document.querySelectorAll('input[name="fw"]')) el.disabled = busy;
+}
+
+async function disconnect() {
+  try { if (transport) await transport.disconnect(); } catch (e) { /* port already gone */ }
+  transport = null; loader = null;
+}
+
+async function connect() {
+  busy = true; setButtons();
+  $('done').style.display = 'none';
+  try {
+    const port = await navigator.serial.requestPort();
+    status('Connecting…');
+    transport = new Transport(port, false);
+    loader = new ESPLoader({ transport, baudrate: BAUD, terminal });
+    const description = await loader.main();
+    chip = loader.chip && loader.chip.CHIP_NAME;
+    revision = null;
+    try { revision = await loader.chip.getChipRevision(loader); } catch (e) { log('Could not read the chip revision.'); }
+    $('chip').textContent = description;
+    try { $('mac').textContent = await loader.chip.readMac(loader); } catch (e) { $('mac').textContent = 'unknown'; }
+    const known = manifest.firmwares.some((f) => f.builds[chip]);
+    if (!known) {
+      status('This board is not supported: ' + chip + '.', 'bad');
+      chip = null;
+      await disconnect();
+    } else if (checkChip()) {
+      progress(0, 'Ready to flash');
+    }
+  } catch (e) {
+    await disconnect();
+    if (e && e.name === 'NotFoundError') status('Disconnected');           // user closed the port list
+    else { status('Could not connect: ' + (e && e.message ? e.message : e), 'bad'); log('Tip: hold the board’s BOOT button, tap RESET, release BOOT, then click Connect again.'); }
+  }
+  busy = false; setButtons();
+}
+
+async function flash() {
+  busy = true; setButtons();
+  $('done').style.display = 'none';
+  try {
+    const build = firmware.builds[chip];
+    const v = variant();
+    status('Downloading firmware…');
+    progress(0, 'Preparing… 0%');
+    const files = [];
+    for (const part of v.parts) {
+      const res = await fetch(part.path, { cache: 'no-cache' });
+      if (!res.ok) throw new Error('Could not download ' + part.path + ' (HTTP ' + res.status + ')');
+      files.push({ data: new Uint8Array(await res.arrayBuffer()), address: part.address });
+    }
+    // The settings from step 2 go into their own small block after the firmware.
+    const ssid = $('ssid').value, pass = $('pass').value, ip = $('ip').value.trim();
+    files.push({ data: buildCameraBlock(ssid, pass, ip), address: build.settingsAddress });
+    log(firmware.name + ' v' + firmware.version + ' for ' + chip + ' (' + v.label + ').');
+    log(ssid ? 'WiFi settings for "' + ssid + '" will be written with the firmware.' : 'No WiFi typed: the camera will start its own network CNC-CAM-SETUP.');
+    const sizes = files.map((f) => f.data.length);
+    const total = sizes.reduce((a, b) => a + b, 0);
+    status('Flashing… do not unplug');
+    await loader.writeFlash({
+      fileArray: files, flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep',
+      eraseAll: false, compress: true,
+      reportProgress(index, written, partTotal) {
+        // "written" counts compressed bytes of this part; scale it to the part's real size
+        let before = 0; for (let i = 0; i < index; i++) before += sizes[i];
+        const pct = (before + sizes[index] * (partTotal ? written / partTotal : 1)) / total * 100;
+        progress(pct, 'Flashing… ' + Math.floor(pct) + '%');
+      }
+    });
+    progress(100, 'Done. 100%');
+    await loader.after('hard_reset');
+    await disconnect();
+    status('Finished. The board has restarted', 'good');
+    $('done-text').textContent = ssid
+      ? 'The camera has restarted and joins your WiFi. Wait about 20 seconds, then open http://' + (ip || 'cnc-cam.local') + '/ in a browser. If nothing happens, press the board’s RESET button.'
+      : 'The camera has restarted with its own WiFi network CNC-CAM-SETUP (password cnccam1234). Join it and open http://192.168.4.1/.';
+    $('done').style.display = 'block';
+  } catch (e) {
+    await disconnect();
+    status('Flashing failed: ' + (e && e.message ? e.message : e), 'bad');
+    log('The board is not damaged. Hold BOOT, tap RESET, release BOOT, click Connect and try again.');
+  }
+  busy = false; setButtons();
+}
+
+$('connect').addEventListener('click', () => { if (loader) { busy = true; disconnect().then(() => { busy = false; status('Disconnected'); $('build').textContent = '—'; setButtons(); }); } else connect(); });
+$('flash').addEventListener('click', flash);
+for (const id of ['ssid', 'pass', 'ip']) $(id).addEventListener('input', setButtons);
+$('show-pass').addEventListener('click', () => {
+  const on = $('pass').type === 'password';
+  $('pass').type = on ? 'text' : 'password';
+  $('show-pass').textContent = on ? 'Hide' : 'Show';
+  $('show-pass').setAttribute('aria-pressed', String(on));
+});
+
+if (!('serial' in navigator)) { $('no-serial').hidden = false; status('This browser cannot flash', 'bad'); }
+else navigator.serial.addEventListener('disconnect', () => { if (!busy && loader) { disconnect().then(() => { status('Disconnected'); $('build').textContent = '—'; setButtons(); }); } });
+
+fetch('manifest.json', { cache: 'no-cache' })
+  .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  .then((m) => { manifest = m; fillChoices(); })
+  .catch((e) => { status('Could not load the firmware list: ' + e.message, 'bad'); });
+setButtons();
+</script>
+</body>
+</html>
