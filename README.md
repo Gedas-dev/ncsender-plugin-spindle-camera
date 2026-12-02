@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.1.0-beta.2 (test version)** · [Camera flasher](https://gedas-dev.github.io/camflasher/)
+**Version 0.1.0-beta.2 (test version)** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
 
@@ -28,7 +28,7 @@ Put white paper under the crosshair and press **Set white balance from white pap
 
 ## Install
 
-1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/camflasher/). Another MJPEG camera works too.
+1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
 2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.1.0-beta.2.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Setup**, type the camera address and do the two calibration steps with the camera pointing straight down.
 
@@ -51,6 +51,6 @@ With the machine idle and no job loaded:
 
 - `plugin/`: the ncSender plugin.
 - `firmware/`: the camera firmware, with its own [README](firmware/README.md) for flashing and building.
-- `docs/flasher/` and `flasher/`: the web flasher and the script flasher. The live web flasher is at [gedas-dev.github.io/camflasher](https://gedas-dev.github.io/camflasher/).
+- `docs/flasher/` and `flasher/`: the web flasher and the script flasher. This repo is private, but the `docs/` folder is published as a web page, so the [web flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/) works for anyone with the link.
 
 GPL-3.0. See [LICENSE](LICENSE). Tests: `npm install`, `npm test`, `npm run test:page`, `tests/firmware/run.sh`; `npm run demo` records the animations.
