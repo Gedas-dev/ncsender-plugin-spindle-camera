@@ -1,51 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <title>How the Spindle Camera plugin finds X/Y zero</title>
-  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffffff"/></marker></defs>
-  <rect width="1200" height="400" rx="18" fill="#0d1217"/>
-  <g transform="translate(24,24)">
-    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
-    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">1</text>
-    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Tool on a mark</text>
-    <clipPath id="c0"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
-    <g clip-path="url(#c0)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><path d="M137 150H163M150 137V163" stroke="#3b2a18" stroke-width="2.5"/><circle cx="150" cy="150" r="4" fill="#1d1309"/>
-    <rect x="104" y="104" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
-    <circle cx="150" cy="150" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="150" cy="150" r="5" fill="#f5b83d"/>
-    <circle cx="220" cy="185" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="220" cy="185" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
-    <path d="M196 185H216M224 185H244M220 161V181M220 189V209" stroke="#39ff6a" stroke-width="2"/><text x="150" y="200" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8edf2">tool</text><text x="220" y="224" text-anchor="middle" font-size="12.5" font-weight="600" fill="#e8edf2">camera</text></g>
-    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Touch a mark with the tool. Press the button.</text>
-  </g>
-  <g transform="translate(416,24)">
-    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
-    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">2</text>
-    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Crosshair on the mark</text>
-    <clipPath id="c1"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
-    <g clip-path="url(#c1)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><path d="M137 150H163M150 137V163" stroke="#3b2a18" stroke-width="2.5"/><circle cx="150" cy="150" r="4" fill="#1d1309"/>
-    <rect x="34" y="69" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
-    <circle cx="80" cy="115" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="80" cy="115" r="5" fill="#f5b83d"/>
-    <circle cx="150" cy="150" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="150" cy="150" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
-    <path d="M126 150H146M154 150H174M150 126V146M150 154V174" stroke="#39ff6a" stroke-width="2"/>
-    <path d="M88.0 119.0L125.9 137.9" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="5 4" marker-end="url(#a)"/>
-    <rect x="186" y="80" width="150" height="26" rx="13" fill="#0d1217" fill-opacity=".85"/><text x="261" y="98" text-anchor="middle" font-size="14" font-weight="600" fill="#ffffff">camera offset</text></g>
-    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Jog the crosshair onto it. Now the offset is known.</text>
-  </g>
-  <g transform="translate(808,24)">
-    <rect width="368" height="352" rx="14" fill="#161d24" stroke="#3a4652"/>
-    <circle cx="30" cy="32" r="15" fill="#1abc9c"/><text x="30" y="38" text-anchor="middle" font-size="17" font-weight="700" fill="#0d1217">3</text>
-    <text x="56" y="38" font-size="18" font-weight="700" fill="#e8edf2">Zero where you look</text>
-    <clipPath id="c2"><rect x="16" y="60" width="336" height="236" rx="8"/></clipPath>
-    <g clip-path="url(#c2)"><rect x="16" y="60" width="336" height="236" fill="#b98a54"/><rect x="190" y="40" width="200" height="140" fill="#d9b684" stroke="#3b2a18" stroke-width="2.5"/>
-    <rect x="74" y="99" width="162" height="133" rx="22" fill="#2b3742" fill-opacity=".72" stroke="#8fa3b5" stroke-width="2"/>
-    <circle cx="120" cy="145" r="30" fill="#3a4855" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="120" cy="145" r="5" fill="#f5b83d"/>
-    <circle cx="190" cy="180" r="17" fill="#10161c" stroke="#c9d4de" stroke-width="2"/>
-    <circle cx="190" cy="180" r="9" fill="none" stroke="#39ff6a" stroke-width="2"/>
-    <path d="M166 180H186M194 180H214M190 156V176M190 184V204" stroke="#39ff6a" stroke-width="2"/>
-    <rect x="212" y="246" width="96" height="28" rx="14" fill="#1abc9c"/><text x="260" y="265" text-anchor="middle" font-size="15" font-weight="700" fill="#0d1217">X0 Y0</text>
-    <path d="M250 246L202 194" stroke="#1abc9c" stroke-width="2.5"/></g>
-    <text x="184" y="326" text-anchor="middle" font-size="14.5" fill="#9aa7b3">Crosshair on a corner, one press: X0 Y0 is there.</text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" class="sc-scene" role="img">
+  <title>How it works: the tool touches a mark, the crosshair is jogged onto the mark, then onto a corner, and X0 Y0 is set there</title>
+  <style>
+    .sc-mapbox .sc-scene { overflow: visible; }
+    .sc-scene .sc-s-an { transform-box: view-box; }
+    .sc-scene .sc-s-head { transform: translate(204px, 87px); animation: sc-s-head 14s ease-in-out infinite; }
+    @keyframes sc-s-head { 0%, 12% { transform: translate(120px, 170px); } 24%, 38% { transform: translate(74px, 147px); } 52%, 70% { transform: translate(204px, 87px); } 82%, 95% { transform: translate(250px, 110px); } 100% { transform: translate(120px, 170px); } }
+    .sc-scene .sc-s-arrow { animation: sc-s-arrow 14s linear infinite; }
+    @keyframes sc-s-arrow { 0%, 22% { opacity: 0; } 26%, 36% { opacity: 1; } 40%, 100% { opacity: 0; } }
+    .sc-scene .sc-s-zero { animation: sc-s-zero 14s linear infinite; }
+    @keyframes sc-s-zero { 0%, 57.9% { opacity: 0; } 58%, 96% { opacity: 1; } 100% { opacity: 0; } }
+    .sc-scene .sc-s-ring { fill: none; stroke: #1abc9c; stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-s-ring 14s linear infinite; }
+    .sc-scene .sc-s-ring.sc-s-r2 { animation-delay: 0.25s; }
+    @keyframes sc-s-ring { 0%, 58% { transform: scale(0.2); opacity: 0; } 58.1% { transform: scale(0.2); opacity: 0.95; } 66%, 100% { transform: scale(2.8); opacity: 0; } }
+    .sc-scene .sc-s-t { font: 700 13px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; text-anchor: middle; opacity: 0; }
+    .sc-scene .sc-s-t4 { opacity: 1; }
+    .sc-scene .sc-s-t1 { animation: sc-s-t1 14s step-end infinite; } @keyframes sc-s-t1 { 0% { opacity: 1; } 12%, 100% { opacity: 0; } }
+    .sc-scene .sc-s-t2 { animation: sc-s-t2 14s step-end infinite; } @keyframes sc-s-t2 { 0% { opacity: 0; } 12% { opacity: 1; } 38%, 100% { opacity: 0; } }
+    .sc-scene .sc-s-t3 { animation: sc-s-t3 14s step-end infinite; } @keyframes sc-s-t3 { 0% { opacity: 0; } 38% { opacity: 1; } 58%, 100% { opacity: 0; } }
+    .sc-scene .sc-s-t4 { animation: sc-s-t4 14s step-end infinite; } @keyframes sc-s-t4 { 0% { opacity: 0; } 58% { opacity: 1; } 70%, 100% { opacity: 0; } }
+    .sc-scene .sc-s-t5 { animation: sc-s-t5 14s step-end infinite; } @keyframes sc-s-t5 { 0% { opacity: 0; } 70%, 100% { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <clipPath id="frame"><rect width="400" height="260" rx="10"/></clipPath>
+  <g clip-path="url(#frame)">
+            <rect x="-600" y="-300" width="1600" height="860" fill="#b98a54"/>
+            <g fill="none" stroke="#a47743" stroke-width="1.6"><path d="M-600 -294 C -200 -301, 500 -286, 1000 -297"/><path d="M-600 -272 C -200 -279, 500 -264, 1000 -275"/><path d="M-600 -250 C -200 -257, 500 -242, 1000 -253"/><path d="M-600 -228 C -200 -235, 500 -220, 1000 -231"/><path d="M-600 -206 C -200 -213, 500 -198, 1000 -209"/><path d="M-600 -184 C -200 -191, 500 -176, 1000 -187"/><path d="M-600 -162 C -200 -169, 500 -154, 1000 -165"/><path d="M-600 -140 C -200 -147, 500 -132, 1000 -143"/><path d="M-600 -118 C -200 -125, 500 -110, 1000 -121"/><path d="M-600 -96 C -200 -103, 500 -88, 1000 -99"/><path d="M-600 -74 C -200 -81, 500 -66, 1000 -77"/><path d="M-600 -52 C -200 -59, 500 -44, 1000 -55"/><path d="M-600 -30 C -200 -37, 500 -22, 1000 -33"/><path d="M-600 -8 C -200 -15, 500 0, 1000 -11"/><path d="M-600 14 C -200 7, 500 22, 1000 11"/><path d="M-600 36 C -200 29, 500 44, 1000 33"/><path d="M-600 58 C -200 51, 500 66, 1000 55"/><path d="M-600 80 C -200 73, 500 88, 1000 77"/><path d="M-600 102 C -200 95, 500 110, 1000 99"/><path d="M-600 124 C -200 117, 500 132, 1000 121"/><path d="M-600 146 C -200 139, 500 154, 1000 143"/><path d="M-600 168 C -200 161, 500 176, 1000 165"/><path d="M-600 190 C -200 183, 500 198, 1000 187"/><path d="M-600 212 C -200 205, 500 220, 1000 209"/><path d="M-600 234 C -200 227, 500 242, 1000 231"/><path d="M-600 256 C -200 249, 500 264, 1000 253"/><path d="M-600 278 C -200 271, 500 286, 1000 275"/><path d="M-600 300 C -200 293, 500 308, 1000 297"/><path d="M-600 322 C -200 315, 500 330, 1000 319"/><path d="M-600 344 C -200 337, 500 352, 1000 341"/><path d="M-600 366 C -200 359, 500 374, 1000 363"/><path d="M-600 388 C -200 381, 500 396, 1000 385"/><path d="M-600 410 C -200 403, 500 418, 1000 407"/><path d="M-600 432 C -200 425, 500 440, 1000 429"/><path d="M-600 454 C -200 447, 500 462, 1000 451"/><path d="M-600 476 C -200 469, 500 484, 1000 473"/><path d="M-600 498 C -200 491, 500 506, 1000 495"/><path d="M-600 520 C -200 513, 500 528, 1000 517"/><path d="M-600 542 C -200 535, 500 550, 1000 539"/></g>
+            <rect x="250" y="-310" width="760" height="420" fill="#d9b684" stroke="#3b2a18" stroke-width="2"/>
+            <path d="M108 170h24M120 158v24" stroke="#3b2a18" stroke-width="2"/><circle cx="120" cy="170" r="3.5" fill="#1d1309"/>
+            <circle class="sc-s-ring" cx="250" cy="110" r="14"/><circle class="sc-s-ring sc-s-r2" cx="250" cy="110" r="14"/>
+            <g class="sc-s-an sc-s-head">
+              <rect x="-30" y="-30" width="106" height="83" rx="15" fill="#2b3742" fill-opacity="0.74" stroke="#8fa3b5" stroke-width="1.6"/>
+              <path class="sc-s-arrow" d="M7 3.5L33 16.5" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 3"/>
+              <circle r="20" fill="#3a4855" stroke="#c9d4de" stroke-width="1.6"/><circle r="4" fill="#f5b83d"/>
+              <circle cx="46" cy="23" r="11" fill="#10161c" stroke="#c9d4de" stroke-width="1.6"/>
+              <circle cx="46" cy="23" r="6" fill="none" stroke="#39ff6a" stroke-width="1.6"/>
+              <path d="M30 23h13M49 23h13M46 7v13M46 26v13" stroke="#39ff6a" stroke-width="1.6"/>
+            </g>
+            <g class="sc-s-zero"><rect x="266" y="50" width="62" height="22" rx="11" fill="#1abc9c"/><text x="297" y="65.5" text-anchor="middle" style="font:800 12px system-ui,sans-serif" fill="#06231d">X0 Y0</text></g>
+            <rect x="8" y="8" width="200" height="26" rx="13" fill="#0d1217" fill-opacity="0.86"/>
+            <text class="sc-s-t sc-s-t1" x="108" y="25.5">1 · The tool touches a mark</text>
+            <text class="sc-s-t sc-s-t2" x="108" y="25.5">2 · Crosshair onto the mark</text>
+            <text class="sc-s-t sc-s-t3" x="108" y="25.5">3 · Crosshair onto a corner</text>
+            <text class="sc-s-t sc-s-t4" x="108" y="25.5">X0 Y0 is set there</text>
+            <text class="sc-s-t sc-s-t5" x="108" y="25.5">The tool goes to X0 Y0</text>
+          </g>
 </svg>

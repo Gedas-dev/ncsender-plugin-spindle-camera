@@ -13,8 +13,11 @@ const MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, 'manifest.json
 const IDLE = { connected: true, machineStatus: 'Idle', jobStatus: null, mpos: { x: 300, y: 200, z: -10 }, wco: { x: 0, y: 0, z: 0 } };
 const CALIBRATED = { offset: { x: 40, y: -20, z: -10, at: 1700000000000 } };
 
-function boot(saved, state) {
+function boot(saved, state, opts) {
+  opts = opts || {};
   const h = {
+    timers: [],               // functions the plugin gave to setInterval
+    panel: [],                // calls to the floating panel: 'show', 'hide', 'set <shape>'
     now: 1000000,
     sent: [],                 // { line, shown } the plugin sent to the controller
     notices: [],
@@ -26,8 +29,10 @@ function boot(saved, state) {
     showNotice: (title, message, details) => h.notices.push({ title, message, details }),
     sendCommand: (line, shown) => { h.sent.push({ line, shown }); },
     getServerState: () => { if (h.stateThrows) throw new Error('host fault'); return h.state === null ? null : JSON.parse(JSON.stringify(h.state)); },
-    setInterval: () => { throw new Error('this plugin must not need a timer'); }
+    setInterval: (fn, ms) => { h.timers.push({ fn, ms }); return h.timers.length; }
   };
+  if (!opts.noOverlay) pluginContext.overlay = { show: () => h.panel.push('show'), hide: () => h.panel.push('hide'), set: (o) => h.panel.push('set ' + (o && o.shape)) };
+  if (opts.noTimer) delete pluginContext.setInterval;
   const sandbox = { pluginContext, Date: { now: () => h.now }, JSON, Math, parseInt, parseFloat, isFinite, String, Object, Array, RegExp };
   vm.createContext(sandbox);
   vm.runInContext(SOURCE, sandbox, { filename: 'commands.js' });
@@ -35,6 +40,7 @@ function boot(saved, state) {
   h.cfg = JSON.parse(vm.runInContext('JSON.stringify(buildInitialConfig(' + JSON.stringify(saved === undefined ? null : saved) + '))', sandbox));
   // Like the host: JSON in, JSON out.
   h.ask = (req) => JSON.parse(vm.runInContext('JSON.stringify(onRequest(' + JSON.stringify(req === undefined ? null : req) + '))', sandbox));
+  h.tick = () => h.timers.forEach((t) => vm.runInContext('1', sandbox) && t.fn());
   h.build = (raw) => JSON.parse(vm.runInContext('JSON.stringify(buildInitialConfig(' + JSON.stringify(raw) + '))', sandbox));
   return h;
 }
@@ -83,16 +89,96 @@ test('commands.js never calls pluginContext.log', () => {
   h.ask({ action: 'status' }); h.ask({ action: 'zero', target: 'crosshair' }); h.now += 5000; h.ask({ action: 'move', target: 'tool' });
 });
 
-test('the plugin has no command hook and no timer, so it cannot block a job', () => {
+test('the plugin has no command hook, so it cannot block a job', () => {
   assert.ok(!/function\s+onBeforeCommand/.test(RAW_SOURCE));
-  assert.ok(!/setInterval|setTimeout/.test(RAW_SOURCE.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
   assert.deepStrictEqual(MANIFEST.events, ['background']);
+});
+
+test('the only timer shows or hides the floating window; it never sends to the machine', () => {
+  const code = RAW_SOURCE.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.strictEqual((code.match(/setInterval/g) || []).length, 2, 'one guarded setInterval call');   // "if (x.setInterval) x.setInterval(...)"
+  assert.ok(!/setTimeout/.test(code));
+  for (const [name, state] of [['idle', IDLE]].concat(BLOCKED_STATES.map((b) => [b[0], b[1]]))) {
+    const h = boot(Object.assign({ float: true }, CALIBRATED), state);
+    assert.strictEqual(h.timers.length, 1, name);
+    for (let i = 0; i < 50; i++) { h.now += 500; h.tick(); }
+    assert.deepStrictEqual(h.sent, [], name + ': the timer sent a command');
+    assert.deepStrictEqual(h.notices, [], name);
+  }
+});
+
+test('floating window: off by default and hidden; switched on it is shaped and shown, once', () => {
+  const off = boot(CALIBRATED);
+  assert.strictEqual(off.cfg.float, false);
+  assert.deepStrictEqual(off.panel, [], 'nothing before the first tick');
+  off.tick(); off.tick(); off.tick();
+  assert.deepStrictEqual(off.panel, ['hide']);
+  const on = boot({ float: true, floatSize: 400 });
+  on.tick(); on.tick(); on.tick();
+  assert.deepStrictEqual(on.panel, ['set inset(135px 0px 0px 240px round 10px)', 'show']);
+  assert.strictEqual(MANIFEST.overlay.shape, 'inset(135px 0px 0px 240px round 10px)', 'the manifest starts with the default size');
+});
+
+test('floating window: the shape is the picture, 16:9, in the bottom-right of the 640 x 360 box', () => {
+  assert.deepStrictEqual([MANIFEST.overlay.width, MANIFEST.overlay.height, MANIFEST.overlay.frame, MANIFEST.overlay.corner], [640, 360, false, 'bottom-right']);
+  for (const [size, w] of [[240, 240], [280, 280], [400, 400], [520, 520], [640, 640], [100, 240], [9999, 640], ['abc', 400], [333.4, 333]]) {
+    const h = boot({ float: true, floatSize: size });
+    assert.strictEqual(h.cfg.floatSize, w);
+    h.tick();
+    const m = /^set inset\((\d+)px 0px 0px (\d+)px round 10px\)$/.exec(h.panel[0]);
+    assert.ok(m, h.panel[0]);
+    assert.strictEqual(640 - Number(m[2]), w, 'width');
+    assert.strictEqual(360 - Number(m[1]), Math.round(w * 9 / 16), 'height');
+  }
+});
+
+test('floating window: an ncSender without the floating panel, or without timers, still works', () => {
+  const a = boot({ float: true }, IDLE, { noOverlay: true });
+  a.tick();
+  assert.deepStrictEqual(a.panel, []);
+  assert.strictEqual(a.ask({ action: 'status' }).overlay, false);
+  assert.strictEqual(a.ask({ action: 'zero', target: 'crosshair' }).ok, false, 'not calibrated: still answers');
+  const b = boot(Object.assign({ float: true }, CALIBRATED), IDLE, { noTimer: true });
+  assert.strictEqual(b.timers.length, 0);
+  assert.strictEqual(b.ask({ action: 'status' }).overlay, true);
+  assert.strictEqual(b.ask({ action: 'zero', target: 'crosshair' }).ok, true);
+});
+
+test('floating window: a floating panel that throws does not break the plugin', () => {
+  const h = boot(Object.assign({ float: true }, CALIBRATED));
+  h.panel.push = () => { throw new Error('panel fault'); };
+  h.tick(); h.tick();
+  assert.strictEqual(h.ask({ action: 'status' }).ok, true);
+  assert.strictEqual(h.ask({ action: 'zero', target: 'crosshair' }).ok, true);
+});
+
+test('floating window: it gives way while the camera window is open, and comes back 1.5 s after', () => {
+  const h = boot({ float: true });
+  assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false);
+  assert.strictEqual(h.ask({ action: 'status', from: 'window' }).windowOpen, true);
+  h.now += 700;
+  assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, true);
+  h.now += 700;
+  assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, true, '1.4 s after the window last asked');
+  h.now += 200;
+  assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false, '1.6 s after');
+  h.now -= 100000;                       // the computer clock set back: never stuck on
+  assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false);
+});
+
+test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window off', () => {
+  const old = { camera: '192.168.1.60', rotate: 90, flipH: true, flipV: false, crosshair: 'cross', color: 'red', circle: 35, zoom: 2.5,
+    offset: { x: 40, y: -20, z: -10, at: 1700000000000 }, toolMark: null, points: [{ x: 10, y: 0 }, { x: 0, y: 10 }] };
+  const h = boot(old);
+  for (const k of Object.keys(old)) assert.deepStrictEqual(h.cfg[k], old[k], k);
+  assert.deepStrictEqual([h.cfg.float, h.cfg.floatSize], [false, 400]);
+  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize']).sort());
 });
 
 test('manifest: id, beta version, files that exist, no network permission', () => {
   assert.strictEqual(MANIFEST.id, 'community.spindle-camera');
   assert.ok(/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(MANIFEST.version), 'version: ' + MANIFEST.version);
-  for (const f of [MANIFEST.commands, MANIFEST.configUi, MANIFEST.icon, MANIFEST.toolMenu[0].icon]) {
+  for (const f of [MANIFEST.commands, MANIFEST.configUi, MANIFEST.icon, MANIFEST.toolMenu[0].icon, MANIFEST.overlay.page]) {
     assert.ok(fs.existsSync(path.join(PLUGIN_DIR, f)), 'missing file: ' + f);
   }
   assert.deepStrictEqual(MANIFEST.permissions, []);
@@ -107,13 +193,13 @@ test('the script reports the same version as the manifest', () => {
 
 test('first start with no settings: defaults, not calibrated', () => {
   const h = boot();
-  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [] });
+  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], float: false, floatSize: 400 });
   assert.strictEqual(h.ask({ action: 'status' }).calibrated, false);
 });
 
 test('settings saved by this version load unchanged', () => {
   const saved = { camera: '192.168.1.60', rotate: 270, flipH: true, flipV: false, crosshair: 'circle', color: 'cyan', circle: 35, zoom: 2.5,
-    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }] };
+    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], float: true, floatSize: 520 };
   assert.deepStrictEqual(boot(saved).cfg, saved);
   assert.deepStrictEqual(boot(saved).build(boot(saved).cfg), saved, 'loading twice changes nothing');
 });

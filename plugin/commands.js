@@ -17,7 +17,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.1.0-beta.1';
+var SC_VERSION = '0.1.0-beta.2';
 var SC_MAX_POINTS = 12;
 var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
 var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
@@ -27,12 +27,23 @@ var SC_MAX_MOVE_MM = 400;      // a camera offset is never larger than this
 var SC_CROSSHAIRS = ['both', 'cross', 'circle', 'off'];
 var SC_COLORS = ['green', 'red', 'yellow', 'cyan', 'white'];
 
+// Floating camera window (ncSender Pro's floating panel). The panel is a fixed
+// box, SC_FLOAT_W x SC_FLOAT_H (must match "overlay" in manifest.json). The
+// page draws the picture at the chosen width in the bottom-right of the box.
+var SC_FLOAT_W = 640, SC_FLOAT_H = 360, SC_FLOAT_MIN = 240, SC_FLOAT_DEFAULT = 400;
+// The camera window counts as open while it keeps asking; then the floating
+// window lets go of the camera, so only one of the two is a viewer.
+var SC_WINDOW_ALIVE_MS = 1500;
+
 var SC = {
   cfg: null,
   lastZero: null,              // { at, target, x, y, command }
   lastZeroAt: 0,
   lastMove: null,              // { at, target, dx, dy, command }
-  lastMoveAt: 0
+  lastMoveAt: 0,
+  windowAt: 0,                 // when the camera window last asked for the status
+  panelApplied: false,         // the floating window was shown or hidden after this start
+  panelError: ''
 };
 
 function scNum(v, fallback, min, max) {
@@ -103,7 +114,9 @@ function buildInitialConfig(raw) {
     zoom: Math.round(scNum(raw.zoom, 1, 1, 8) * 10) / 10,
     offset: scOffset(raw.offset),                             // null until the camera is calibrated
     toolMark: scXYZ(raw.toolMark),                            // step 1 of calibration, kept across a restart
-    points: points                                            // saved crosshair positions (machine X/Y)
+    points: points,                                           // saved crosshair positions (machine X/Y)
+    float: raw.float === true,                                // the floating camera window; off until switched on
+    floatSize: Math.round(scNum(raw.floatSize, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W))   // its width in pixels
   };
   SC.cfg = cfg;
   return cfg;
@@ -239,6 +252,40 @@ function scMove(payload, now) {
 }
 
 // Called by ncSender for POST /api/plugins/community.spindle-camera/request
+// ---- Floating camera window ---------------------------------------------------
+// The page (overlay.html) shows the camera on top of ncSender. The panel has no
+// frame: "shape" tells ncSender which part of the fixed box is the picture, so
+// the rest stays click-through.
+//
+// Showing it is a plugin setting. Saving a setting restarts this script, so the
+// state is applied once after every start: on shows the panel, off hides it.
+// The timer below does only that. It never sends anything to the machine.
+
+function scHasOverlay() {
+  try { return typeof pluginContext !== 'undefined' && !!pluginContext.overlay; } catch (e) { return false; }
+}
+
+function scPanelShape(size) {
+  var w = Math.min(SC_FLOAT_W, Math.max(SC_FLOAT_MIN, Math.round(size)));
+  var h = Math.round(w * 9 / 16);
+  return 'inset(' + (SC_FLOAT_H - h) + 'px 0px 0px ' + (SC_FLOAT_W - w) + 'px round 10px)';
+}
+
+function scPanelApply() {
+  if (SC.panelApplied || !SC.cfg || !scHasOverlay()) return;
+  SC.panelApplied = true;
+  if (SC.cfg.float) {
+    pluginContext.overlay.set({ shape: scPanelShape(SC.cfg.floatSize) });
+    pluginContext.overlay.show();
+  } else {
+    pluginContext.overlay.hide();
+  }
+}
+
+function scTick() {
+  try { scPanelApply(); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+}
+
 function onRequest(payload) {
   var now = Date.now();
   var action = payload && payload.action;
@@ -250,10 +297,13 @@ function onRequest(payload) {
     try { return scMove(payload, now); }
     catch (e2) { return { ok: false, error: 'Could not move: ' + String(e2 && e2.message ? e2.message : e2) }; }
   }
+  if (payload && payload.from === 'window') SC.windowAt = now;
   var m = scMachine();
   return {
     ok: true,
     version: SC_VERSION,
+    overlay: scHasOverlay(),
+    windowOpen: SC.windowAt > 0 && now - SC.windowAt <= SC_WINDOW_ALIVE_MS && now >= SC.windowAt,
     machine: m,
     blocked: scBlocked(m),
     calibrated: !!(SC.cfg && SC.cfg.offset),
@@ -265,3 +315,6 @@ function onRequest(payload) {
 
 // Note: the host's log function is deliberately not used anywhere in this file.
 // Calling it crashes the packaged (native) ncSender build.
+
+// The only timer: it shows or hides the floating camera window once after a start.
+try { if (typeof pluginContext !== 'undefined' && pluginContext.setInterval) pluginContext.setInterval(scTick, 500); } catch (e) {}

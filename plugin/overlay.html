@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spindle Camera</title>
+<style>
+  /* Floating camera window for ncSender Pro's floating panel (frameless).
+     The panel box is fixed at 640 x 360. The picture is drawn at the chosen
+     width, 16:9, in the bottom-right of the box. The plugin script sets the
+     panel "shape" to the same rectangle, so the rest of the box is click-through.
+     The picture is the plain live video with the crosshair: nothing is animated. */
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: var(--font-family, system-ui, sans-serif); user-select: none; -webkit-user-select: none; }
+  #cam { position: fixed; right: 0; bottom: 0; width: 400px; height: 225px; background: #000; color: #dbe3ea;
+    border: 2px solid rgba(255, 255, 255, 0.22); border-radius: 10px; overflow: hidden; cursor: grab; }
+  #cam img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; }
+  #cam svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #cam.off img, #cam.off svg { visibility: hidden; }
+  #note { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; text-align: center;
+    padding: 12px 14px; font-size: 12px; line-height: 1.4; background: #0d1217; }
+  #cam.off #note { display: flex; }
+  .tools { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; padding: 1px; border-radius: 8px; background: rgba(13, 18, 23, 0.6); opacity: 0.55; }
+  #cam:hover .tools, .tools:focus-within { opacity: 1; }
+  .tools button { width: 30px; height: 30px; border: 0; background: none; color: #ffffff; font-size: 17px; line-height: 1; cursor: pointer; border-radius: 6px; }
+  .tools button:hover { background: rgba(127, 127, 127, 0.35); }
+</style>
+</head>
+<body>
+<div id="cam" class="off" style="display:none">
+  <img id="img" alt="Live camera picture">
+  <svg id="cross" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+  <div id="note">Connecting to the camera</div>
+  <div class="tools">
+    <button type="button" id="b-size" title="Change size" aria-label="Change the size of the camera window">&#10530;</button>
+    <button type="button" id="b-hide" title="Hide" aria-label="Hide the floating camera window">&times;</button>
+  </div>
+</div>
+<script>
+(function () {
+  var PLUGIN_ID = '__PLUGIN_ID__';
+  var PORT = '__SERVER_PORT__';
+  var BOX_W = 640, MIN_W = 240, SIZES = [280, 400, 520, 640];
+  var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de1ff', white: '#ffffff' };
+  var cam = document.getElementById('cam'), img = document.getElementById('img'), note = document.getElementById('note');
+  var cfg = null, busy = false, fails = 0, saving = false;
+  var streamUrl = '', live = false, retry = null, slow = null;
+
+  function apiBase() {
+    var host = '', proto = 'http:';
+    try { host = location.hostname; proto = location.protocol; } catch (e) {}
+    if (!host) { try { host = window.parent.location.hostname; proto = window.parent.location.protocol; } catch (e2) {} }
+    if (!host) host = 'localhost';
+    if (proto !== 'https:') proto = 'http:';
+    var port = /^\d+$/.test(PORT) ? PORT : '';
+    if (!port) { try { port = location.port || window.parent.location.port; } catch (e3) {} }
+    return proto + '//' + host + (port ? ':' + port : '');
+  }
+  var PLUGIN = apiBase() + '/api/plugins/' + (PLUGIN_ID.indexOf('__') === 0 ? 'community.spindle-camera' : PLUGIN_ID);
+
+  // The same rule as in the camera window: a plain name or IP address is this
+  // project's camera (stream on port 81); an address with a path is a full MJPEG address.
+  function streamOf(address) {
+    var a = String(address || '').replace(/^\s+|\s+$/g, '');
+    if (!a) return '';
+    if (!/^https?:\/\//i.test(a)) a = 'http://' + a;
+    var m = /^(https?:)\/\/([^\/:?#\s]+)(:\d+)?(\/[^\s]*)?$/i.exec(a);
+    if (!m) return '';
+    if (m[4] && m[4] !== '/') return a;
+    return m[1] + '//' + m[2] + ':81/stream';
+  }
+
+  function say(text) { note.textContent = text; }
+
+  function stop(text) {
+    if (retry) { clearTimeout(retry); retry = null; }
+    if (slow) { clearTimeout(slow); slow = null; }
+    if (streamUrl) { img.removeAttribute('src'); streamUrl = ''; }
+    live = false;
+    cam.className = 'off';
+    if (text) say(text);
+  }
+
+  function start(url) {
+    if (retry) { clearTimeout(retry); retry = null; }
+    if (slow) { clearTimeout(slow); slow = null; }
+    streamUrl = url;
+    live = false;
+    cam.className = 'off';
+    say('Connecting to the camera');
+    img.src = url;
+    // The first camera firmware shows its picture to one viewer at a time and lets the others wait.
+    slow = setTimeout(function () { slow = null; if (!live && streamUrl === url) say('No picture yet. The camera may be busy with another viewer.'); }, 8000);
+  }
+
+  img.addEventListener('load', function () {
+    if (!streamUrl) return;
+    live = true;
+    if (slow) { clearTimeout(slow); slow = null; }
+    cam.className = '';
+    view();
+  });
+  img.addEventListener('error', function () {
+    if (!streamUrl) return;
+    var url = streamUrl;
+    stop('No picture from the camera. Trying again.');
+    retry = setTimeout(function () { retry = null; if (cfg && cfg.float && !streamUrl) start(url); }, 3000);
+  });
+
+  function view() {
+    if (!cfg) return;
+    var quarter = cfg.rotate === 90 || cfg.rotate === 270;
+    var w = cam.clientWidth, h = cam.clientHeight;
+    var fit = quarter && w && h ? Math.min(h / w, w / h) : 1;
+    var s = fit * (cfg.zoom || 1);
+    img.style.transform = 'rotate(' + (cfg.rotate || 0) + 'deg) scale(' + (cfg.flipH ? -s : s) + ',' + (cfg.flipV ? -s : s) + ')';
+    var c = COLORS[cfg.color] || COLORS.green, parts = [];
+    function line(x1, y1, x2, y2) {
+      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-opacity=".5" stroke-width="3.2" vector-effect="non-scaling-stroke"/>');
+      parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + c + '" stroke-width="1.4" vector-effect="non-scaling-stroke"/>');
+    }
+    if (cfg.crosshair === 'both' || cfg.crosshair === 'cross') { line(-6000, 450, 770, 450); line(830, 450, 7600, 450); line(800, -6000, 800, 420); line(800, 480, 800, 6900); }
+    if (cfg.crosshair === 'both' || cfg.crosshair === 'circle') {
+      var r = (cfg.circle || 20) * 900 / 200;
+      parts.push('<circle cx="800" cy="450" r="' + r + '" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="3.2" vector-effect="non-scaling-stroke"/>');
+      parts.push('<circle cx="800" cy="450" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="1.4" vector-effect="non-scaling-stroke"/>');
+    }
+    document.getElementById('cross').innerHTML = parts.join('');
+  }
+
+  function widthOf(c) { return Math.min(BOX_W, Math.max(MIN_W, Math.round(parseFloat(c && c.floatSize) || 400))); }
+
+  function render(r) {
+    if (r && r.cfg && !saving) cfg = r.cfg;
+    if (!cfg || !cfg.float) { cam.style.display = 'none'; stop(''); return; }
+    var w = widthOf(cfg);
+    cam.style.display = '';
+    cam.style.width = w + 'px';
+    cam.style.height = Math.round(w * 9 / 16) + 'px';
+    view();
+    // One viewer at a time from this ncSender: while the camera window is open, it has the picture.
+    if (r && r.windowOpen) { if (streamUrl || note.textContent.indexOf('camera window') < 0) stop('The picture is in the Spindle Camera window while it is open.'); return; }
+    var url = streamOf(cfg.camera);
+    if (!url) { stop('Set the camera address in the Spindle Camera window, under Setup.'); return; }
+    if (url !== streamUrl && !retry) start(url);
+  }
+
+  // Change saved settings (size, or hide). Saving restarts the plugin script,
+  // which then applies the new state on every screen.
+  function save(patch) {
+    if (saving) return;
+    saving = true;
+    for (var k in patch) cfg[k] = patch[k];
+    fetch(PLUGIN + '/settings', { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : {}; })
+      .then(function (cur) {
+        var next = {}, a;
+        for (a in cur) next[a] = cur[a];
+        for (a in patch) next[a] = patch[a];
+        return fetch(PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
+      })
+      .catch(function () {})
+      .then(function () { setTimeout(function () { saving = false; }, 600); });
+  }
+
+  document.getElementById('b-size').addEventListener('click', function () {
+    if (!cfg) return;
+    var w = widthOf(cfg), next = SIZES[0];
+    for (var i = 0; i < SIZES.length; i++) { if (SIZES[i] > w) { next = SIZES[i]; break; } }
+    save({ floatSize: next });
+    render(null);
+  });
+  document.getElementById('b-hide').addEventListener('click', function () {
+    if (!cfg) return;
+    save({ float: false });
+    render(null);
+  });
+
+  function tick() {
+    if (busy) return;
+    busy = true;
+    fetch(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float' }), cache: 'no-store' })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (r) { fails = 0; render(r); })
+      .catch(function () { fails++; if (fails >= 3 && cfg && cfg.float) stop('Cannot reach ncSender.'); })
+      .then(function () { busy = false; });
+  }
+
+  tick();
+  setInterval(tick, 700);
+})();
+</script>
+</body>
+</html>
