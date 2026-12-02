@@ -1,75 +1,238 @@
 <style>
-  .sc-root { width: min(1180px, 94vw); padding: 14px 16px 16px; color: var(--color-text-primary, #e8edf2); font-family: inherit; box-sizing: border-box; }
-  .sc-root * { box-sizing: border-box; }
-  .sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 16px; align-items: start; }
-  @media (max-width: 900px) { .sc-grid { grid-template-columns: 1fr; } }
-  .sc-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--color-border, #3a4652); }
-  .sc-stage img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; }
-  .sc-stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-  .sc-nopic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px; color: #c9d4de; background: rgba(0, 0, 0, 0.78); font-size: 0.9rem; line-height: 1.45; }
-  .sc-stage.sc-off img, .sc-stage.sc-off svg { visibility: hidden; }
-  .sc-nopic b { font-size: 1.05rem; color: #fff; }
-  .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 10px; font-size: 0.86rem; }
-  .sc-pill { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; border: 1px solid var(--color-border, #3a4652); font-weight: 700; white-space: nowrap; }
-  .sc-dot { width: 9px; height: 9px; border-radius: 50%; background: #7d8a96; flex: none; }
-  .sc-dot.sc-ok { background: #3fb950; } .sc-dot.sc-warn { background: #f5b83d; } .sc-dot.sc-bad { background: #e5484d; }
-  .sc-pos { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sc-pos span { color: var(--color-text-secondary, #9aa7b3); margin-right: 3px; }
-  .sc-pos b { font-weight: 600; margin-right: 10px; }
-  .sc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--color-border, #3a4652); margin-bottom: 12px; }
-  .sc-tab { padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
-  .sc-pane { display: none; }
-  .sc-pane.sc-on { display: block; }
-  .sc-root h4 { margin: 14px 0 8px; font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
-  .sc-root h4:first-child { margin-top: 0; }
-  .sc-root #sc-two h4, .sc-root #sc-three h4 { margin-top: 16px; }
-  .sc-row { display: grid; grid-template-columns: 1fr 150px; gap: 10px; align-items: center; margin-top: 8px; }
-  .sc-row label { font-size: 0.9rem; }
-  .sc-row.sc-wide { grid-template-columns: 1fr; }
-  .sc-root input[type="text"], .sc-root select { width: 100%; padding: 7px 9px; border-radius: var(--radius-small, 6px); border: 1px solid var(--color-border, #3a4652); background: var(--color-surface-muted, #1c252e); color: inherit; font: inherit; font-size: 0.9rem; }
-  .sc-root input[type="range"] { width: 100%; }
-  .sc-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.9rem; }
-  .sc-btn { padding: 8px 12px; border-radius: var(--radius-small, 6px); border: 1px solid var(--color-border, #3a4652); background: transparent; color: inherit; font: inherit; font-size: 0.88rem; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
-  .sc-btn:hover:not(:disabled) { border-color: var(--color-accent, #1abc9c); }
-  .sc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .sc-btn.sc-primary { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
-  .sc-btn.sc-block { display: block; width: 100%; margin-top: 8px; }
-  .sc-btn.sc-small { padding: 3px 8px; font-size: 0.78rem; }
-  .sc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .sc-note { margin-top: 8px; font-size: 0.8rem; color: var(--color-text-secondary, #9aa7b3); line-height: 1.45; }
-  .sc-warnbox { margin-top: 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #8a6d1a; background: rgba(245, 184, 61, 0.12); font-size: 0.82rem; line-height: 1.45; }
-  .sc-confirm { margin-top: 10px; padding: 10px; border-radius: 6px; border: 1px solid var(--color-accent, #1abc9c); font-size: 0.86rem; line-height: 1.45; }
-  .sc-msg { margin-top: 10px; min-height: 1.3em; font-size: 0.84rem; }
-  .sc-msg.sc-good { color: #3fb950; } .sc-msg.sc-err { color: #ff7b72; }
-  .sc-steps { margin: 0; padding: 0; list-style: none; counter-reset: sc; }
-  .sc-steps li { counter-increment: sc; position: relative; padding: 0 0 12px 30px; font-size: 0.86rem; line-height: 1.45; }
-  .sc-steps li::before { content: counter(sc); position: absolute; left: 0; top: 0; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--color-border, #3a4652); font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-  .sc-steps li.sc-done::before { content: "\2713"; background: #3fb950; border-color: #3fb950; color: #08130c; }
-  .sc-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-variant-numeric: tabular-nums; margin-top: 6px; }
-  .sc-table th { text-align: left; font-weight: 600; color: var(--color-text-secondary, #9aa7b3); padding: 3px 6px 3px 0; }
-  .sc-table td { padding: 4px 6px 4px 0; border-top: 1px solid var(--color-border, #3a4652); vertical-align: middle; }
-  .sc-table td:last-child, .sc-table th:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
-  .sc-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 0.84rem; margin-top: 6px; font-variant-numeric: tabular-nums; }
-  .sc-kv span { color: var(--color-text-secondary, #9aa7b3); }
+  /* The window fills the screen and brings its own top and bottom bars,
+     so ncSender's own dialog title and padding are switched off while it is open. */
+  .plugin-dialog-header { display: none !important; }
+  .plugin-dialog-content { padding: 0 !important; }
+  /* ncSender holds a plugin dialog to 85% of the screen height; this window fills the screen but for a gap all round. */
+  .plugin-dialog-container:has(#sc-root) { max-width: none !important; max-height: none !important; }
+  /* Everything is sized from --sc-f, the text size. It follows the screen:
+     about 13 px on a small screen, 16 px on 1920 x 1080, 20 px on 2560 x 1440, up to 26 px.
+     Width and height both count, so a monitor turned upright gets a fitting size too. */
+  #sc-root { --sc-f: clamp(13px, calc(0.36vw + 0.5vh + 3.5px), 26px); --sc-line: var(--color-border, #3a4652); --sc-gap: clamp(8px, 2.4vmin, 34px); font-size: var(--sc-f); width: calc(100vw - 2 * var(--sc-gap)); height: calc(100vh - 2 * var(--sc-gap)); height: calc(100dvh - 2 * var(--sc-gap)); display: flex; flex-direction: column; overflow: hidden; color: var(--color-text-primary, #e8edf2); background: var(--color-surface, #161d24); font-family: inherit; box-sizing: border-box; }
+  /* ncSender styles every <button> and heading in a plugin dialog. All rules here start
+     with #sc-root so they outweigh ncSender's, and these take its extras away. */
+  #sc-root button { margin: 0; box-shadow: none; text-transform: none; letter-spacing: normal; min-height: 0; min-width: 0; line-height: 1.2; }
+  #sc-root button:hover { opacity: 1; }
+  #sc-root .sc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 18px; border-bottom: 1px solid var(--sc-line); }
+  #sc-root .sc-head .sc-title { font-size: calc(1.08 * var(--sc-f)); font-weight: 800; white-space: nowrap; }
+  #sc-root .sc-head .sc-sub { flex: 1; min-width: 0; font-size: calc(0.86 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sc-root .sc-left { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; min-height: 0; }
+  #sc-root .sc-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--sc-line); }
+  #sc-root .sc-panes { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; }
+  #sc-root .sc-card { position: relative; border: 1px solid var(--sc-line); border-radius: 8px; background: var(--color-surface-muted, #1c252e); overflow: hidden; min-width: 0; min-height: 0; }
+  #sc-root .sc-cap { flex: none; padding: 7px 10px 0; text-align: center; font-size: calc(0.7 * var(--sc-f)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  /* The motion window: small, in the bottom corner of the side column. */
+  #sc-root .sc-motion { flex: none; margin: 0 14px 14px; aspect-ratio: 4 / 3; max-height: 40vh; display: flex; flex-direction: column; }
+  #sc-root .sc-mapbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 8px; font-size: calc(0.78 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-mapbar input[type="range"] { flex: 1; min-width: 0; }
+  #sc-root .sc-mapbar .sc-btn { padding: 0.15em 0.6em; font-size: calc(0.8 * var(--sc-f)); line-height: 1.3; }
+  #sc-root .sc-map-grid { stroke: var(--sc-line); stroke-width: 1; opacity: 0.55; }
+  #sc-root .sc-map-text { font-size: 12.5px; font-weight: 600; fill: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-map-note { font-size: 13px; fill: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-map-trail { fill: none; stroke: var(--sc-cross, #39ff6a); stroke-width: 1.4; stroke-opacity: 0.38; stroke-dasharray: 3 3; stroke-linejoin: round; }
+  #sc-root .sc-map-head { fill: rgba(143, 163, 181, 0.16); stroke: #8fa3b5; stroke-width: 1.2; }
+  #sc-root .sc-map-cam { fill: none; stroke: var(--sc-cross, #39ff6a); stroke-width: 1.6; }
+  #sc-root .sc-map-tool { fill: #f5b83d; stroke: #1d1309; stroke-width: 1; }
+  #sc-root .sc-map-zero { fill: none; stroke: var(--color-accent, #1abc9c); stroke-width: 1.6; }
+  #sc-root .sc-map-zero-text { font-size: 12.5px; font-weight: 800; fill: var(--color-accent, #1abc9c); }
+  #sc-root .sc-map-pt { fill: var(--color-text-primary, #e8edf2); stroke: #0d1217; stroke-width: 1; }
+  #sc-root .sc-map-link { fill: none; stroke: var(--color-text-secondary, #9aa7b3); stroke-width: 1.2; stroke-dasharray: 4 3; }
+  /* The position strip under the picture: one line, wrapping when it has to. */
+  #sc-root .sc-ro { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 26px; padding: 0 2px; font-size: calc(0.9 * var(--sc-f)); font-variant-numeric: tabular-nums; }
+  #sc-root .sc-ro .sc-ro-g { display: inline-flex; align-items: baseline; gap: 9px; white-space: nowrap; }
+  #sc-root .sc-ro span { color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; }
+  #sc-root .sc-ro b { font-weight: 600; white-space: nowrap; }
+  #sc-root .sc-ro b i { font-style: normal; font-weight: 400; color: var(--color-text-secondary, #9aa7b3); margin: 0 3px 0 10px; }
+  #sc-root .sc-ro b i:first-child { margin-left: 0; }
+  #sc-root .sc-ro b.sc-big { font-size: calc(1.15 * var(--sc-f)); font-weight: 700; color: var(--color-accent, #1abc9c); }
+  #sc-root .sc-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 18px; border-top: 1px solid var(--sc-line); }
+  #sc-root .sc-foot .sc-status { flex: 1; min-width: 120px; font-size: calc(0.86 * var(--sc-f)); }
+  #sc-root .sc-foot .sc-why { color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-foot .sc-msg:not(:empty) + .sc-why { display: none; }
+  #sc-root .sc-foot.sc-asking .sc-act { display: none; }
+  #sc-root * { box-sizing: border-box; }
+  #sc-root .sc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, calc(31 * var(--sc-f))); }
+  /* A monitor turned upright: picture on top, the tabs in a strip under it, still without scrolling. */
+  
+  /* A small screen (a tablet or a phone, either way up): one column that scrolls. */
+  
+  /* A touch screen: bigger things to press. */
+  
+  #sc-root .sc-stage { position: relative; width: 100%; flex: 1; min-height: 0; background: #000; border-radius: 8px; overflow: hidden; border: 1px solid var(--sc-line); }
+  #sc-root .sc-stage img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 50%; }
+  #sc-root .sc-stage svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  #sc-root .sc-nopic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 20px; color: #c9d4de; background: rgba(0, 0, 0, 0.78); font-size: calc(0.9 * var(--sc-f)); line-height: 1.45; }
+  #sc-root .sc-stage.sc-off img, #sc-root .sc-stage.sc-off svg { opacity: 0; }
+  #sc-root .sc-nopic b { font-size: calc(1.05 * var(--sc-f)); color: #fff; }
+  #sc-root .sc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: calc(0.86 * var(--sc-f)); }
+  #sc-root .sc-pill { display: inline-flex; align-items: center; gap: 0.5em; padding: 0.28em 0.75em; border-radius: 999px; border: 1px solid var(--sc-line); font-weight: 700; white-space: nowrap; }
+  #sc-root .sc-dot { width: 0.62em; height: 0.62em; border-radius: 50%; background: #7d8a96; flex: none; }
+  #sc-root .sc-dot.sc-ok { background: #3fb950; } #sc-root .sc-dot.sc-warn { background: #f5b83d; } #sc-root .sc-dot.sc-bad { background: #e5484d; }
+  #sc-root .sc-pos { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #sc-root .sc-pos span { color: var(--color-text-secondary, #9aa7b3); margin-right: 3px; }
+  #sc-root .sc-pos b { font-weight: 600; margin-right: 10px; }
+  #sc-root .sc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sc-line); margin-bottom: 12px; }
+  #sc-root .sc-tab { transition: color 0.18s ease, border-color 0.18s ease; padding: 0.55em 0.7em; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  #sc-root .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
+  #sc-root .sc-pane { display: none; }
+  #sc-root .sc-pane.sc-on { display: block; }
+  #sc-root h4 { margin: 14px 0 8px; font-size: calc(0.76 * var(--sc-f)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root h4:first-child { margin-top: 0; }
+  #sc-root #sc-two h4, #sc-root #sc-three h4 { margin-top: 16px; }
+  #sc-root .sc-row { display: grid; grid-template-columns: 1fr minmax(120px, 44%); gap: 10px; align-items: center; margin-top: 8px; }
+  #sc-root .sc-row label { font-size: calc(0.9 * var(--sc-f)); }
+  #sc-root .sc-row.sc-wide { grid-template-columns: 1fr; }
+  #sc-root input[type="text"], #sc-root select { width: 100%; padding: 0.45em 0.6em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: var(--color-surface-muted, #1c252e); color: inherit; font: inherit; font-size: calc(0.9 * var(--sc-f)); }
+  #sc-root input[type="range"] { width: 100%; }
+  #sc-root .sc-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: calc(0.9 * var(--sc-f)); }
+  #sc-root .sc-btn { padding: 0.55em 0.85em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: transparent; color: inherit; font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease; }
+  #sc-root .sc-btn:active:not(:disabled) { transform: scale(0.97); }
+  #sc-root .sc-btn:hover:not(:disabled) { border-color: var(--color-accent, #1abc9c); }
+  #sc-root .sc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  #sc-root .sc-btn.sc-primary { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
+  #sc-root .sc-btn.sc-block { display: block; width: 100%; margin-top: 8px; }
+  #sc-root .sc-btn.sc-small { padding: 0.25em 0.6em; font-size: calc(0.78 * var(--sc-f)); }
+  #sc-root .sc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #sc-root .sc-note { margin-top: 8px; font-size: calc(0.8 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); line-height: 1.45; }
+  #sc-root .sc-warnbox { margin-top: 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #8a6d1a; background: rgba(245, 184, 61, 0.12); font-size: calc(0.82 * var(--sc-f)); line-height: 1.45; }
+  #sc-root .sc-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 6px 8px 6px 12px; border-radius: 6px; border: 1px solid var(--color-accent, #1abc9c); font-size: calc(0.86 * var(--sc-f)); line-height: 1.4; max-width: 100%; }
+  #sc-root .sc-confirm[hidden] { display: none; }
+  #sc-root .sc-msg { font-size: calc(0.86 * var(--sc-f)); }
+  #sc-root .sc-msg.sc-good { color: #3fb950; } #sc-root .sc-msg.sc-err { color: #ff7b72; }
+  #sc-root .sc-steps { margin: 0; padding: 0; list-style: none; counter-reset: sc; }
+  #sc-root .sc-steps li { counter-increment: sc; position: relative; padding: 0 0 0.9em 2.2em; font-size: calc(0.86 * var(--sc-f)); line-height: 1.45; }
+  #sc-root .sc-steps li::before { content: counter(sc); position: absolute; left: 0; top: 0; width: 1.6em; height: 1.6em; border-radius: 50%; border: 1px solid var(--sc-line); font-size: calc(0.76 * var(--sc-f)); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  #sc-root .sc-steps li.sc-done::before { content: "\2713"; background: #3fb950; border-color: #3fb950; color: #08130c; }
+  #sc-root .sc-table { width: 100%; border-collapse: collapse; font-size: calc(0.82 * var(--sc-f)); font-variant-numeric: tabular-nums; margin-top: 6px; }
+  #sc-root .sc-table th { text-align: left; font-weight: 600; color: var(--color-text-secondary, #9aa7b3); padding: 3px 6px 3px 0; }
+  #sc-root .sc-table td { padding: 4px 6px 4px 0; border-top: 1px solid var(--sc-line); vertical-align: middle; }
+  #sc-root .sc-table td:last-child, #sc-root .sc-table th:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
+  #sc-root .sc-kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: calc(0.84 * var(--sc-f)); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #sc-root .sc-kv span { color: var(--color-text-secondary, #9aa7b3); }
+
+  /* ---- motion: small, and never in the way. It is switched off when the
+     computer asks for reduced motion. No button waits for an animation. ---- */
+  @keyframes sc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes sc-pop { 0% { transform: scale(0.4); } 70% { transform: scale(1.18); } 100% { transform: scale(1); } }
+  @keyframes sc-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.8); opacity: 0; } }
+  @keyframes sc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @keyframes sc-ping { 0% { transform: translate(-50%, -50%) scale(0.15); opacity: 0.95; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+  @keyframes sc-flash { from { background: rgba(26, 188, 156, 0.38); } to { background: transparent; } }
+  @keyframes sc-chev { 0% { opacity: 0.2; } 40% { opacity: 1; } 100% { opacity: 0.2; } }
+  #sc-root .sc-pane.sc-on { animation: sc-in 0.22s ease both; }
+  #sc-root .sc-confirm:not([hidden]) { animation: sc-in 0.2s ease both; }
+  #sc-root .sc-msg.sc-show { animation: sc-in 0.2s ease both; }
+  #sc-root #sc-two > *, #sc-root #sc-three > * { animation: sc-in 0.25s ease both; }
+  #sc-root .sc-steps li.sc-done::before { animation: sc-pop 0.32s ease both; }
+  #sc-root .sc-table tr.sc-new td { animation: sc-flash 1.1s ease-out both; }
+  #sc-root .sc-dot { position: relative; transition: background-color 0.25s ease; }
+  #sc-root .sc-dot.sc-ok::after, #sc-root .sc-dot.sc-warn::after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: inherit; animation: sc-ring 2.2s ease-out infinite; }
+  #sc-root .sc-dot.sc-warn::after { animation-duration: 1.1s; }
+  #sc-root .sc-dot.sc-bad { animation: sc-blink 1.4s ease-in-out infinite; }
+  /* The picture of the camera stays a plain picture: all motion is in the motion window. */
+  #sc-root .sc-mapbox { position: relative; flex: 1; min-height: 0; }
+  #sc-root .sc-mapbox svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #sc-root .sc-mapbox { overflow: hidden; }
+  #sc-root .sc-mapbox .sc-scene { overflow: visible; }
+  #sc-root .sc-ping { position: absolute; left: 50%; top: 50%; width: 64px; aspect-ratio: 1; border-radius: 50%; border: 2.5px solid var(--color-accent, #1abc9c); transform: translate(-50%, -50%) scale(0.15); opacity: 0; pointer-events: none; }
+  #sc-root .sc-ping.sc-go { animation: sc-ping 0.9s ease-out both; }
+  #sc-root .sc-ping.sc-go.sc-second { animation-delay: 0.22s; }
+  #sc-root .sc-motion { transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+  #sc-root .sc-motion.sc-jog { border-color: #f5b83d; box-shadow: 0 0 0 2px rgba(245, 184, 61, 0.3); }
+  #sc-root .sc-moving { position: absolute; left: 6px; top: 4px; display: none; align-items: center; gap: 2px; padding: 2px 9px 2px 7px; border-radius: 999px; background: rgba(13, 18, 23, 0.82); color: #f5b83d; font-size: calc(0.76 * var(--sc-f)); font-weight: 700; pointer-events: none; }
+  #sc-root .sc-motion.sc-jog .sc-moving { display: inline-flex; animation: sc-in 0.2s ease both; }
+  #sc-root .sc-moving i { font-style: normal; animation: sc-chev 0.9s linear infinite; }
+  #sc-root .sc-moving i:nth-child(2) { animation-delay: 0.15s; } #sc-root .sc-moving i:nth-child(3) { animation-delay: 0.3s; margin-right: 5px; }
+
+  /* ---- "How it works": a looping scene, seen from above. Each part moves on
+     the same 14 s loop with CSS keyframes; the label at the top changes in steps.
+     With reduced motion it stands still on the "zero set" picture. ---- */
+  #sc-root .sc-scene, #sc-root .sc-motion.sc-live #sc-map { display: block; }
+  #sc-root .sc-motion.sc-live .sc-scene, #sc-root #sc-map, #sc-root .sc-motion:not(.sc-live) .sc-ping, #sc-root .sc-motion:not(.sc-live) .sc-liveonly { display: none; }
+  #sc-root .sc-scene .sc-s-an { transform-box: view-box; }
+  #sc-root .sc-scene .sc-s-head { transform: translate(204px, 87px); animation: sc-s-head 14s ease-in-out infinite; }
+  @keyframes sc-s-head { 0%, 12% { transform: translate(120px, 170px); } 24%, 38% { transform: translate(74px, 147px); } 52%, 70% { transform: translate(204px, 87px); } 82%, 95% { transform: translate(250px, 110px); } 100% { transform: translate(120px, 170px); } }
+  #sc-root .sc-scene .sc-s-arrow { animation: sc-s-arrow 14s linear infinite; }
+  @keyframes sc-s-arrow { 0%, 22% { opacity: 0; } 26%, 36% { opacity: 1; } 40%, 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-zero { animation: sc-s-zero 14s linear infinite; }
+  @keyframes sc-s-zero { 0%, 57.9% { opacity: 0; } 58%, 96% { opacity: 1; } 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-ring { fill: none; stroke: #1abc9c; stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-s-ring 14s linear infinite; }
+  #sc-root .sc-scene .sc-s-ring.sc-s-r2 { animation-delay: 0.25s; }
+  @keyframes sc-s-ring { 0%, 58% { transform: scale(0.2); opacity: 0; } 58.1% { transform: scale(0.2); opacity: 0.95; } 66%, 100% { transform: scale(2.8); opacity: 0; } }
+  #sc-root .sc-scene .sc-s-t { font: 700 13px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; text-anchor: middle; opacity: 0; }
+  #sc-root .sc-scene .sc-s-t4 { opacity: 1; }
+  #sc-root .sc-scene .sc-s-t1 { animation: sc-s-t1 14s step-end infinite; } @keyframes sc-s-t1 { 0% { opacity: 1; } 12%, 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-t2 { animation: sc-s-t2 14s step-end infinite; } @keyframes sc-s-t2 { 0% { opacity: 0; } 12% { opacity: 1; } 38%, 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-t3 { animation: sc-s-t3 14s step-end infinite; } @keyframes sc-s-t3 { 0% { opacity: 0; } 38% { opacity: 1; } 58%, 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-t4 { animation: sc-s-t4 14s step-end infinite; } @keyframes sc-s-t4 { 0% { opacity: 0; } 58% { opacity: 1; } 70%, 100% { opacity: 0; } }
+  #sc-root .sc-scene .sc-s-t5 { animation: sc-s-t5 14s step-end infinite; } @keyframes sc-s-t5 { 0% { opacity: 0; } 70%, 100% { opacity: 1; } }
+  #sc-root .sc-motion.sc-paused .sc-scene * { animation-play-state: paused; }
+  #sc-root .sc-mapbar .sc-grow { flex: 1; }
+  @media (prefers-reduced-motion: reduce) {
+    #sc-root *, #sc-root *::before, #sc-root *::after { animation: none !important; transition: none !important; }
+    #sc-root .sc-dot.sc-ok::after, #sc-root .sc-dot.sc-warn::after { display: none; }
+  }
+
+  /* Lines: ncSender's own border colour is nearly invisible (4% white), so lines are mixed from the text colour. */
+  @supports (color: color-mix(in srgb, red 50%, transparent)) { #sc-root { --sc-line: color-mix(in srgb, var(--color-text-primary, #e8edf2) 17%, transparent); } }
+
+  /* ---- layouts by screen shape (last, so they win over the rules above) ---- */
+  @media (orientation: portrait) and (min-height: 900px) {
+    /* A monitor turned upright: the picture in its own shape on top. Under it there is
+       room for everything, so the four sections are shown together in two columns
+       instead of behind tabs, with the motion window under the left column. */
+    #sc-root .sc-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    #sc-root .sc-stage { flex: none; aspect-ratio: var(--sc-ar, 16 / 9); max-height: 60vh; }
+    #sc-root .sc-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 32px; align-content: start; padding: 16px; overflow-y: auto; border-left: 0; border-top: 1px solid var(--sc-line); }
+    #sc-root .sc-panes { display: contents; }
+    #sc-root .sc-tabs { display: none; }
+    #sc-root .sc-pane { display: block; animation: none; }
+    #sc-root #sc-pane-view { grid-column: 1; grid-row: 1; }
+    #sc-root #sc-pane-zero { grid-column: 2; grid-row: 1; }
+    #sc-root #sc-pane-measure { grid-column: 1; grid-row: 2; }
+    #sc-root #sc-pane-setup { grid-column: 2; grid-row: 2 / span 2; }
+    #sc-root .sc-motion { grid-column: 1; grid-row: 3; margin: 0; max-height: none; }
+  }
+  @media (max-width: 900px) and (orientation: landscape), (orientation: portrait) and (max-height: 899px) {
+    #sc-root { overflow-y: auto; }
+    #sc-root .sc-grid { flex: none; grid-template-columns: 1fr; }
+    #sc-root .sc-side { display: block; border-left: 0; border-top: 1px solid var(--sc-line); overflow: visible; }
+    #sc-root .sc-panes { overflow: visible; }
+    #sc-root .sc-foot { position: sticky; bottom: 0; background: var(--color-surface, #161d24); z-index: 2; }
+    #sc-root .sc-stage { flex: none; aspect-ratio: var(--sc-ar, 16 / 9); max-height: 70vh; }
+    #sc-root .sc-motion { height: 250px; aspect-ratio: auto; max-height: none; }
+  }
+  @media (pointer: coarse) {
+    #sc-root .sc-btn, #sc-root .sc-tab, #sc-root select, #sc-root input[type="text"] { min-height: 44px; }
+    #sc-root .sc-btn.sc-small { min-height: 38px; min-width: 38px; }
+    #sc-root input[type="range"] { min-height: 32px; }
+    #sc-root input[type="checkbox"] { width: 22px; height: 22px; }
+  }
 </style>
 
 <div class="sc-root" id="sc-root">
+  <div class="sc-head">
+    <span class="sc-title">Spindle Camera</span>
+    <span class="sc-sub">Watch the cut, set X/Y zero and measure through the camera on the spindle</span>
+    <div class="sc-bar">
+      <span class="sc-pill"><span class="sc-dot" id="sc-cam-dot"></span><span id="sc-cam-text">Camera</span></span>
+      <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
+      <span class="sc-pos" id="sc-pos" title="Machine position"></span>
+    </div>
+  </div>
+
   <div class="sc-grid">
-    <div>
+    <div class="sc-left">
       <div class="sc-stage" id="sc-stage">
         <img id="sc-img" alt="Live camera picture">
-        <svg id="sc-cross" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"></svg>
-        <div class="sc-nopic" id="sc-nopic"><b>Connecting to the camera</b><span id="sc-nopic-text"></span></div>
+        <svg id="sc-cross" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+        <div class="sc-nopic" id="sc-nopic"><b id="sc-nopic-title">Connecting to the camera</b><span id="sc-nopic-text"></span></div>
       </div>
-      <div class="sc-bar">
-        <span class="sc-pill"><span class="sc-dot" id="sc-cam-dot"></span><span id="sc-cam-text">Camera</span></span>
-        <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
-        <span class="sc-pos" id="sc-pos" title="Machine position"></span>
-      </div>
+      <div class="sc-ro" id="sc-ro" aria-label="Position"></div>
     </div>
 
-    <div>
+    <div class="sc-side">
+      <div class="sc-panes">
       <div class="sc-tabs" role="tablist" aria-label="Spindle camera">
         <button class="sc-tab" role="tab" type="button" id="sc-tab-view" data-pane="view" aria-selected="true">View</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-zero" data-pane="zero" aria-selected="false">Zero</button>
@@ -119,16 +282,47 @@
         <label class="sc-check"><input id="sc-fliph" type="checkbox"> Mirror left to right</label>
         <label class="sc-check"><input id="sc-flipv" type="checkbox"> Mirror top to bottom</label>
         <div class="sc-note">Turn and mirror the picture until jogging X+ moves the work to the left in the picture and jogging Y+ moves it down. Then the picture matches the machine.</div>
-        <div class="sc-actions">
-          <a class="sc-btn" id="sc-snap" target="_blank" rel="noopener">Open a snapshot</a>
-        </div>
         <div class="sc-note">Tilt the camera to watch a job. Point it straight down to set zero or measure.</div>
+        <h4>Colour and brightness</h4>
+        <button class="sc-btn sc-block" id="sc-pic-white" type="button">Set white balance from white paper</button>
+        <div class="sc-note">Put a sheet of white paper under the crosshair so that it fills the circle, then press. Use this when the picture looks yellow or blue. The camera keeps the result.</div>
+        <div class="sc-row">
+          <label for="sc-pic-red">Red <span id="sc-pic-red-text"></span></label>
+          <input id="sc-pic-red" type="range" min="300" max="3999" step="1" value="1000">
+        </div>
+        <div class="sc-row">
+          <label for="sc-pic-blue">Blue <span id="sc-pic-blue-text"></span></label>
+          <input id="sc-pic-blue" type="range" min="300" max="3999" step="1" value="1000">
+        </div>
+        <div class="sc-row">
+          <label for="sc-pic-exposure">Exposure <span id="sc-pic-exposure-text"></span></label>
+          <input id="sc-pic-exposure" type="range" min="2" max="235" step="1" value="80">
+        </div>
+        <div class="sc-row">
+          <label for="sc-pic-brightness">Brightness <span id="sc-pic-brightness-text"></span></label>
+          <input id="sc-pic-brightness" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="sc-actions">
+          <button class="sc-btn" id="sc-pic-reset" type="button">Back to the camera's own picture</button>
+        </div>
+        <div class="sc-note" id="sc-pic-note"></div>
+        <h4>Floating window</h4>
+        <label class="sc-check"><input id="sc-float" type="checkbox"> Show the camera in a small window on top of ncSender</label>
+        <div class="sc-row">
+          <label for="sc-float-size">Size</label>
+          <select id="sc-float-size">
+            <option value="280">Small</option>
+            <option value="400">Medium</option>
+            <option value="520">Large</option>
+            <option value="640">Largest</option>
+          </select>
+        </div>
+        <div class="sc-note" id="sc-float-note"></div>
       </div>
 
       <div class="sc-pane" id="sc-pane-zero" role="tabpanel" aria-labelledby="sc-tab-zero">
         <h4>Work zero</h4>
-        <div class="sc-note" style="margin-top:0">Jog until the crosshair is on the point that should be X0 Y0, then set zero. Z is not changed.</div>
-        <button class="sc-btn sc-primary sc-block" id="sc-zero-cross" type="button">Set X/Y zero at the crosshair</button>
+        <div class="sc-note" style="margin-top:0">Jog until the crosshair is on the point that should be X0 Y0, then press <b>Set X/Y zero at the crosshair</b> at the bottom. Z is not changed.</div>
         <h4>Check the calibration</h4>
         <div class="sc-note" style="margin-top:0">These move the machine in X and Y by the camera offset. Raise Z first so the tool is clear of the work and the clamps.</div>
         <button class="sc-btn sc-block" id="sc-move-tool" type="button">Move the tool over the crosshair point</button>
@@ -138,10 +332,9 @@
 
       <div class="sc-pane" id="sc-pane-measure" role="tabpanel" aria-labelledby="sc-tab-measure">
         <h4>Points</h4>
-        <div class="sc-note" style="margin-top:0">Jog the crosshair onto a mark, a corner or an edge and save it. Measuring works without calibration. Points are machine positions: clear them after the machine was switched off, unless it homes.</div>
+        <div class="sc-note" style="margin-top:0">Jog the crosshair onto a mark, a corner or an edge and press <b>Save this point</b> at the bottom. Measuring works without calibration. Points are machine positions: clear them after the machine was switched off, unless it homes.</div>
         <div class="sc-actions">
-          <button class="sc-btn sc-primary" id="sc-point-add" type="button">Save this point</button>
-          <button class="sc-btn" id="sc-point-clear" type="button">Clear all</button>
+          <button class="sc-btn" id="sc-point-clear" type="button">Clear all points</button>
         </div>
         <table class="sc-table" id="sc-points" aria-label="Saved points"></table>
         <div id="sc-two"></div>
@@ -173,16 +366,61 @@
         </div>
         <div class="sc-warnbox">Calibrate again after you move or tilt the camera bracket. Set zero and measure with the camera at the same height above the work as during calibration.</div>
       </div>
-
-      <div class="sc-confirm" id="sc-confirm" hidden>
-        <div id="sc-confirm-text"></div>
-        <div class="sc-actions">
-          <button class="sc-btn sc-primary" id="sc-confirm-yes" type="button">Yes</button>
-          <button class="sc-btn" id="sc-confirm-no" type="button">Cancel</button>
+      </div>
+      <div class="sc-card sc-motion" id="sc-motion">
+        <div class="sc-cap" id="sc-motion-cap">How it works</div>
+        <div class="sc-mapbox">
+          <svg class="sc-scene" id="sc-scene" viewBox="0 0 400 260" role="img" aria-label="How it works, seen from above: the tool touches a mark, the crosshair is jogged onto the mark, then the crosshair is put on a corner and X0 Y0 is set there">
+            <rect x="-600" y="-300" width="1600" height="860" fill="#b98a54"/>
+            <g fill="none" stroke="#a47743" stroke-width="1.6"><path d="M-600 -294 C -200 -301, 500 -286, 1000 -297"/><path d="M-600 -272 C -200 -279, 500 -264, 1000 -275"/><path d="M-600 -250 C -200 -257, 500 -242, 1000 -253"/><path d="M-600 -228 C -200 -235, 500 -220, 1000 -231"/><path d="M-600 -206 C -200 -213, 500 -198, 1000 -209"/><path d="M-600 -184 C -200 -191, 500 -176, 1000 -187"/><path d="M-600 -162 C -200 -169, 500 -154, 1000 -165"/><path d="M-600 -140 C -200 -147, 500 -132, 1000 -143"/><path d="M-600 -118 C -200 -125, 500 -110, 1000 -121"/><path d="M-600 -96 C -200 -103, 500 -88, 1000 -99"/><path d="M-600 -74 C -200 -81, 500 -66, 1000 -77"/><path d="M-600 -52 C -200 -59, 500 -44, 1000 -55"/><path d="M-600 -30 C -200 -37, 500 -22, 1000 -33"/><path d="M-600 -8 C -200 -15, 500 0, 1000 -11"/><path d="M-600 14 C -200 7, 500 22, 1000 11"/><path d="M-600 36 C -200 29, 500 44, 1000 33"/><path d="M-600 58 C -200 51, 500 66, 1000 55"/><path d="M-600 80 C -200 73, 500 88, 1000 77"/><path d="M-600 102 C -200 95, 500 110, 1000 99"/><path d="M-600 124 C -200 117, 500 132, 1000 121"/><path d="M-600 146 C -200 139, 500 154, 1000 143"/><path d="M-600 168 C -200 161, 500 176, 1000 165"/><path d="M-600 190 C -200 183, 500 198, 1000 187"/><path d="M-600 212 C -200 205, 500 220, 1000 209"/><path d="M-600 234 C -200 227, 500 242, 1000 231"/><path d="M-600 256 C -200 249, 500 264, 1000 253"/><path d="M-600 278 C -200 271, 500 286, 1000 275"/><path d="M-600 300 C -200 293, 500 308, 1000 297"/><path d="M-600 322 C -200 315, 500 330, 1000 319"/><path d="M-600 344 C -200 337, 500 352, 1000 341"/><path d="M-600 366 C -200 359, 500 374, 1000 363"/><path d="M-600 388 C -200 381, 500 396, 1000 385"/><path d="M-600 410 C -200 403, 500 418, 1000 407"/><path d="M-600 432 C -200 425, 500 440, 1000 429"/><path d="M-600 454 C -200 447, 500 462, 1000 451"/><path d="M-600 476 C -200 469, 500 484, 1000 473"/><path d="M-600 498 C -200 491, 500 506, 1000 495"/><path d="M-600 520 C -200 513, 500 528, 1000 517"/><path d="M-600 542 C -200 535, 500 550, 1000 539"/></g>
+            <rect x="250" y="-310" width="760" height="420" fill="#d9b684" stroke="#3b2a18" stroke-width="2"/>
+            <path d="M108 170h24M120 158v24" stroke="#3b2a18" stroke-width="2"/><circle cx="120" cy="170" r="3.5" fill="#1d1309"/>
+            <circle class="sc-s-ring" cx="250" cy="110" r="14"/><circle class="sc-s-ring sc-s-r2" cx="250" cy="110" r="14"/>
+            <g class="sc-s-an sc-s-head">
+              <rect x="-30" y="-30" width="106" height="83" rx="15" fill="#2b3742" fill-opacity="0.74" stroke="#8fa3b5" stroke-width="1.6"/>
+              <path class="sc-s-arrow" d="M7 3.5L33 16.5" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 3"/>
+              <circle r="20" fill="#3a4855" stroke="#c9d4de" stroke-width="1.6"/><circle r="4" fill="#f5b83d"/>
+              <circle cx="46" cy="23" r="11" fill="#10161c" stroke="#c9d4de" stroke-width="1.6"/>
+              <circle cx="46" cy="23" r="6" fill="none" stroke="#39ff6a" stroke-width="1.6"/>
+              <path d="M30 23h13M49 23h13M46 7v13M46 26v13" stroke="#39ff6a" stroke-width="1.6"/>
+            </g>
+            <g class="sc-s-zero"><rect x="266" y="50" width="62" height="22" rx="11" fill="#1abc9c"/><text x="297" y="65.5" text-anchor="middle" style="font:800 12px system-ui,sans-serif" fill="#06231d">X0 Y0</text></g>
+            <rect x="8" y="8" width="200" height="26" rx="13" fill="#0d1217" fill-opacity="0.86"/>
+            <text class="sc-s-t sc-s-t1" x="108" y="25.5">1 · The tool touches a mark</text>
+            <text class="sc-s-t sc-s-t2" x="108" y="25.5">2 · Crosshair onto the mark</text>
+            <text class="sc-s-t sc-s-t3" x="108" y="25.5">3 · Crosshair onto a corner</text>
+            <text class="sc-s-t sc-s-t4" x="108" y="25.5">X0 Y0 is set there</text>
+            <text class="sc-s-t sc-s-t5" x="108" y="25.5">The tool goes to X0 Y0</text>
+          </svg>
+          <svg id="sc-map" viewBox="0 0 400 260" role="img" aria-label="The machine from above: tool, camera, saved points and work zero"></svg>
+          <div class="sc-ping" id="sc-ping"></div><div class="sc-ping sc-second" id="sc-ping2"></div>
+          <div class="sc-moving" id="sc-moving"><i>&rsaquo;</i><i>&rsaquo;</i><i>&rsaquo;</i>Moving</div>
+        </div>
+        <div class="sc-mapbar">
+          <button class="sc-btn" id="sc-map-follow" type="button" aria-pressed="true" title="Pause">&#10074;&#10074;</button>
+          <label class="sc-liveonly" for="sc-map-zoom">Zoom</label>
+          <input class="sc-liveonly" id="sc-map-zoom" type="range" min="0.5" max="4" step="0.1" value="1">
+          <span class="sc-grow"></span>
+          <button class="sc-btn" id="sc-motion-mode" type="button">Live map</button>
         </div>
       </div>
-      <div class="sc-msg" id="sc-msg" role="status" aria-live="polite"></div>
     </div>
+  </div>
+
+  <div class="sc-foot" id="sc-foot">
+    <a class="sc-btn sc-act" id="sc-snap" target="_blank" rel="noopener">Open a snapshot</a>
+    <div class="sc-status">
+      <div class="sc-msg" id="sc-msg" role="status" aria-live="polite"></div>
+      <div class="sc-why" id="sc-why"></div>
+    </div>
+    <div class="sc-confirm" id="sc-confirm" hidden>
+      <span id="sc-confirm-text"></span>
+      <button class="sc-btn sc-primary" id="sc-confirm-yes" type="button">Yes</button>
+      <button class="sc-btn" id="sc-confirm-no" type="button">Cancel</button>
+    </div>
+    <button class="sc-btn sc-act" id="sc-point-add" type="button">Save this point</button>
+    <button class="sc-btn sc-primary sc-act" id="sc-zero-cross" type="button">Set X/Y zero at the crosshair</button>
+    <button class="sc-btn" id="sc-close" type="button">Close</button>
   </div>
 </div>
 
@@ -195,6 +433,12 @@
   var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [] };
 
   var root = document.getElementById('sc-root');
+  // Full size: ncSender holds its dialog box to 85% of the screen height.
+  // The style sheet lifts that with :has(); this does the same where :has() is missing.
+  try {
+    var box = root.closest ? root.closest('.plugin-dialog-container') : null;
+    if (box) { box.style.maxWidth = 'none'; box.style.maxHeight = 'none'; }
+  } catch (e) {}
   function $(id) { return document.getElementById(id); }
 
   function apiBase() {
@@ -225,12 +469,38 @@
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   function fmt(v) { var s = (Math.round(v * 1000) / 1000).toFixed(3); return s === '-0.000' ? '0.000' : s; }
   function signed(v) { var s = fmt(v); return (v >= 0 && s !== '0.000' ? '+' : '') + s; }
+  // Write HTML only when it changed: the window refreshes every 0.4 s, and
+  // rewriting the same content would restart its animations.
+  function setHtml(el, html) { if (el.__scHtml !== html) { el.__scHtml = html; el.innerHTML = html; return true; } return false; }
+  // Play a one-shot animation again from the start.
+  function replay(id) {
+    var el = $(id);
+    if (!el) return;
+    el.classList.remove('sc-go'); void el.offsetWidth; el.classList.add('sc-go');
+  }
+  // A ring opens at the camera's place in the motion window: one for a saved
+  // point, two for a new zero. Nothing is drawn over the camera picture.
+  function placePing() {
+    if (!map.have || !map.cam) return;
+    var x = (MAP_W / 2 + (map.cam.x - map.cx) * map.k) / MAP_W * 100, y = (MAP_H / 2 - (map.cam.y - map.cy) * map.k) / MAP_H * 100;
+    ['sc-ping', 'sc-ping2'].forEach(function (id) { var el = $(id); if (el) { el.style.left = x + '%'; el.style.top = y + '%'; } });
+  }
+  function ping(zero) {
+    placePing();
+    replay('sc-ping');
+    if (zero) replay('sc-ping2');
+  }
+  var flash = { index: -1, until: 0 };  // the newest saved point is lit for a moment
+  ['sc-ping', 'sc-ping2'].forEach(function (id) {
+    $(id).addEventListener('animationend', function () { this.classList.remove('sc-go'); });
+  });
   var sayTimer = null;
   function say(text, kind) {
     var el = $('sc-msg');
     if (!el) return;                       // the window was closed
     el.textContent = text || '';
     el.className = 'sc-msg' + (kind === 'good' ? ' sc-good' : kind === 'err' ? ' sc-err' : '');
+    if (text) { void el.offsetWidth; el.className += ' sc-show'; }
     // A "done" message goes away by itself, so it is not read as the present state.
     if (sayTimer) { clearTimeout(sayTimer); sayTimer = null; }
     if (text && kind === 'good') sayTimer = setTimeout(function () { sayTimer = null; if (!closed) say(''); }, 9000);
@@ -303,12 +573,21 @@
     if (!urls) { noPicture('The camera address is not valid. Change it under Setup.'); return; }
     noPicture('Trying ' + cfg.camera + ' …', 'Connecting to the camera');
     img.src = urls.stream;
+    // The first camera firmware shows its picture to one viewer at a time and lets the others wait.
+    if (cam.slow) clearTimeout(cam.slow);
+    var url = urls.stream;
+    cam.slow = setTimeout(function () {
+      cam.slow = null;
+      if (!closed && !cam.live && cam.url === url && $('sc-nopic-title').textContent === 'Connecting to the camera') {
+        $('sc-nopic-text').textContent = 'Still no picture from ' + cfg.camera + '. The camera may be busy with another viewer: close its web page and other camera windows, or update the camera firmware so several can watch.';
+      }
+    }, 8000);
   }
 
   function noPicture(text, title) {
     $('sc-nopic').style.display = '';
     $('sc-stage').classList.add('sc-off');
-    $('sc-nopic').firstChild.textContent = title || 'No picture';
+    $('sc-nopic-title').textContent = title || 'No picture';
     $('sc-nopic-text').textContent = text;
     $('sc-cam-dot').className = 'sc-dot sc-bad';
     $('sc-cam-text').textContent = 'No picture';
@@ -321,6 +600,8 @@
     $('sc-stage').classList.remove('sc-off');
     $('sc-cam-dot').className = 'sc-dot sc-ok';
     $('sc-cam-text').textContent = 'Camera live';
+    applyView();                           // the picture's shape is known now
+    if (typeof pic !== 'undefined' && !pic.have) pic.asked = '';   // the camera answers now: ask for its colour settings again
   });
   $('sc-img').addEventListener('error', function () {
     if (closed || !cam.url) return;
@@ -335,15 +616,17 @@
     var quarter = cfg.rotate === 90 || cfg.rotate === 270;
     var stage = $('sc-stage');
     // A picture turned a quarter is as wide as the stage is high.
-    var fit = quarter && stage.clientWidth ? stage.clientHeight / stage.clientWidth : 1;
+    var fit = quarter && stage.clientWidth && stage.clientHeight ? Math.min(stage.clientHeight / stage.clientWidth, stage.clientWidth / stage.clientHeight) : 1;
     var s = fit * cfg.zoom;
     img.style.transform = 'rotate(' + cfg.rotate + 'deg) scale(' + (cfg.flipH ? -s : s) + ',' + (cfg.flipV ? -s : s) + ')';
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) stage.style.setProperty('--sc-ar', String(quarter ? img.naturalHeight / img.naturalWidth : img.naturalWidth / img.naturalHeight));
     drawCrosshair();
   }
 
   function drawCrosshair() {
     var svg = $('sc-cross');
     var c = COLORS[cfg.color] || COLORS.green;
+    root.style.setProperty('--sc-cross', c);
     var parts = [];
     function line(x1, y1, x2, y2) {
       parts.push('<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-opacity="0.55" stroke-width="4" vector-effect="non-scaling-stroke"/>');
@@ -353,8 +636,9 @@
     var circle = cfg.crosshair === 'both' || cfg.crosshair === 'circle';
     if (cross) {
       // A gap at the centre keeps the exact point visible.
-      line(0, 450, 786, 450); line(814, 450, 1600, 450);
-      line(800, 0, 800, 436); line(800, 464, 800, 900);
+      // The lines run far past the 1600 x 900 box, so they reach the edges of a stage of any shape.
+      line(-6000, 450, 786, 450); line(814, 450, 7600, 450);
+      line(800, -6000, 800, 436); line(800, 464, 800, 6900);
     }
     if (circle) {
       var r = Math.max(4, cfg.circle * 900 / 200);
@@ -376,7 +660,29 @@
     $('sc-fliph').checked = cfg.flipH;
     $('sc-flipv').checked = cfg.flipV;
     if (document.activeElement !== $('sc-camera')) $('sc-camera').value = cfg.camera;
+    $('sc-float').checked = cfg.float === true;
+    var sizes = [280, 400, 520, 640], size = sizes[0];
+    sizes.forEach(function (v) { if (v <= (cfg.floatSize || 400)) size = v; });
+    $('sc-float-size').value = String(size);
   }
+
+  // The floating window is ncSender Pro's floating panel. Without it the switch is off.
+  function renderFloat() {
+    var has = !st || st.overlay !== false;
+    $('sc-float').disabled = !has;
+    $('sc-float-size').disabled = !has || !cfg.float;
+    $('sc-float-note').textContent = !has ? 'This ncSender has no floating panel. It needs ncSender Pro 2.0.317 or newer.'
+      : cfg.float ? 'It shows when this window is closed. While this window is open it waits, so the camera has one viewer.'
+      : 'Off. Switch it on to keep an eye on the camera while you use ncSender.';
+  }
+  function floatChanged() {
+    cfg.float = $('sc-float').checked;
+    cfg.floatSize = parseInt($('sc-float-size').value, 10) || 400;
+    renderFloat();
+    saveSoon();
+  }
+  $('sc-float').addEventListener('change', floatChanged);
+  $('sc-float-size').addEventListener('change', floatChanged);
 
   function viewChanged() {
     cfg.crosshair = $('sc-crosshair').value;
@@ -405,14 +711,14 @@
   function renderMachine() {
     var dot = $('sc-mach-dot'), text = $('sc-mach-text'), pos = $('sc-pos');
     var fresh = st && Date.now() - stAt <= 2000;
-    if (!fresh) { dot.className = 'sc-dot sc-bad'; text.textContent = 'ncSender not answering'; pos.textContent = ''; return; }
+    if (!fresh) { dot.className = 'sc-dot sc-bad'; text.textContent = 'ncSender not answering'; setHtml(pos, ''); $('sc-motion').classList.remove('sc-jog'); return; }
     var m = st.machine || {};
-    if (!m.connected) { dot.className = 'sc-dot'; text.textContent = 'Machine not connected'; pos.textContent = ''; return; }
+    if (!m.connected) { dot.className = 'sc-dot'; text.textContent = 'Machine not connected'; setHtml(pos, ''); $('sc-motion').classList.remove('sc-jog'); return; }
     var job = m.job === 'running' ? ' · job running' : m.job === 'paused' ? ' · job paused' : '';
     dot.className = 'sc-dot ' + (st.blocked ? 'sc-warn' : 'sc-ok');
+    $('sc-motion').classList.toggle('sc-jog', /^jog/i.test(m.status || ''));
     text.textContent = (m.status || 'Unknown') + job;
-    if (m.mpos) pos.innerHTML = '<span>X</span><b>' + fmt(m.mpos.x) + '</b><span>Y</span><b>' + fmt(m.mpos.y) + '</b><span>Z</span><b>' + fmt(m.mpos.z) + '</b>';
-    else pos.textContent = '';
+    setHtml(pos, m.mpos ? '<span>X</span><b>' + fmt(m.mpos.x) + '</b><span>Y</span><b>' + fmt(m.mpos.y) + '</b><span>Z</span><b>' + fmt(m.mpos.z) + '</b>' : '');
   }
 
   // ---- calibration -----------------------------------------------------------
@@ -481,9 +787,10 @@
     $('sc-confirm-text').textContent = text;
     $('sc-confirm-yes').textContent = yes;
     $('sc-confirm').hidden = false;
+    $('sc-foot').classList.add('sc-asking');
     say('');
   }
-  function closeConfirm() { pending = null; $('sc-confirm').hidden = true; }
+  function closeConfirm() { pending = null; $('sc-confirm').hidden = true; $('sc-foot').classList.remove('sc-asking'); }
   $('sc-confirm-no').addEventListener('click', closeConfirm);
   $('sc-confirm-yes').addEventListener('click', function () { var run = pending; closeConfirm(); if (run) run(); });
 
@@ -501,12 +808,13 @@
     $('sc-move-tool').disabled = !!why;
     $('sc-move-cam').disabled = !!why;
     $('sc-zero-why').textContent = why;
+    $('sc-why').textContent = why;
   }
 
-  function send(body, done) {
+  function send(body, done, after) {
     say('Sending …');
     ask(body).then(function (res) {
-      if (res && res.ok) say(done(res), 'good');
+      if (res && res.ok) { say(done(res), 'good'); if (after) after(); }
       else say(res && res.error ? res.error : 'ncSender refused the request.', 'err');
     }).catch(function () { say('Cannot reach ncSender. Nothing was sent.', 'err'); });
   }
@@ -515,7 +823,7 @@
     var why = canAct();
     if (why) { say(why, 'err'); return; }
     confirmBox('Set work X0 Y0 at the point under the crosshair? The machine does not move and Z is not changed.', 'Set zero', function () {
-      send({ action: 'zero', target: 'crosshair' }, function () { return 'X/Y zero is set at the crosshair point.'; });
+      send({ action: 'zero', target: 'crosshair' }, function () { return 'X/Y zero is set at the crosshair point.'; }, function () { ping(true); });
     });
   });
 
@@ -559,12 +867,12 @@
     if (pts.length) {
       html = '<tr><th>Point</th><th>Machine X</th><th>Machine Y</th><th></th></tr>';
       pts.forEach(function (p, i) {
-        html += '<tr><td>P' + (i + 1) + '</td><td>' + fmt(p.x) + '</td><td>' + fmt(p.y) + '</td><td>' +
-          '<button class="sc-btn sc-small" type="button" data-zero="' + i + '"' + (zeroWhy ? ' disabled' : '') + ' title="Set X/Y zero at this point">Zero here</button> ' +
+        html += '<tr' + (i === flash.index && Date.now() < flash.until ? ' class="sc-new"' : '') + '><td>P' + (i + 1) + '</td><td>' + fmt(p.x) + '</td><td>' + fmt(p.y) + '</td><td>' +
+          '<button class="sc-btn sc-small" type="button" data-zero="' + i + '" title="Set X/Y zero at this point">Zero here</button> ' +
           '<button class="sc-btn sc-small" type="button" data-del="' + i + '" aria-label="Delete point ' + (i + 1) + '">×</button></td></tr>';
       });
     }
-    $('sc-points').innerHTML = html;
+    setHtml($('sc-points'), html);
 
     var two = '';
     if (pts.length >= 2) {
@@ -579,7 +887,7 @@
         ['Off square by', (Math.round(off * 100) / 100).toFixed(2) + '°']
       ]);
     }
-    $('sc-two').innerHTML = two;
+    setHtml($('sc-two'), two);
 
     var three = '';
     if (pts.length >= 3) {
@@ -587,15 +895,23 @@
       three = '<h4>Circle through the last three</h4>';
       if (c) {
         three += kv([['Diameter', fmt(c.d) + ' mm'], ['Centre', 'X ' + fmt(c.x) + '  Y ' + fmt(c.y)]]) +
-          '<button class="sc-btn sc-block" type="button" id="sc-zero-centre"' + (zeroWhy ? ' disabled' : '') + '>Set X/Y zero at the centre</button>';
+          '<button class="sc-btn sc-block" type="button" id="sc-zero-centre">Set X/Y zero at the centre</button>';
       } else {
         three += '<div class="sc-note">These three points are in a line, so they do not make a circle.</div>';
       }
     }
-    $('sc-three').innerHTML = three;
+    setHtml($('sc-three'), three);
+    // On or off is set on the buttons themselves, so the table is not rebuilt for it.
+    Array.prototype.forEach.call($('sc-points').querySelectorAll('[data-zero]'), function (b) { b.disabled = !!zeroWhy; });
     var zc = $('sc-zero-centre');
-    if (zc) zc.addEventListener('click', function () { zeroAt(circleOf(pts[pts.length - 3], pts[pts.length - 2], pts[pts.length - 1]), 'the circle centre'); });
+    if (zc) zc.disabled = !!zeroWhy;
   }
+
+  $('sc-three').addEventListener('click', function (ev) {
+    if (!ev.target || ev.target.id !== 'sc-zero-centre') return;
+    var pts = cfg.points || [];
+    if (pts.length >= 3) zeroAt(circleOf(pts[pts.length - 3], pts[pts.length - 2], pts[pts.length - 1]), 'the circle centre');
+  });
 
   function zeroAt(p, name) {
     var why = canAct();
@@ -611,7 +927,7 @@
     if (!t || !t.getAttribute) return;
     var z = t.getAttribute('data-zero'), d = t.getAttribute('data-del');
     if (z !== null) { var i = parseInt(z, 10); zeroAt(cfg.points[i], 'point P' + (i + 1)); }
-    else if (d !== null) { cfg.points.splice(parseInt(d, 10), 1); saveSoon(); renderAll(); }
+    else if (d !== null) { cfg.points.splice(parseInt(d, 10), 1); flash.index = -1; saveSoon(); renderAll(); }
   });
 
   $('sc-point-add').addEventListener('click', function () {
@@ -619,12 +935,15 @@
     if (!s.ok) { say(s.why, 'err'); return; }
     if (cfg.points.length >= MAX_POINTS) { say('Twelve points at most. Delete one first.', 'err'); return; }
     cfg.points.push({ x: s.mpos.x, y: s.mpos.y });
+    flash = { index: cfg.points.length - 1, until: Date.now() + 1300 };
+    ping(false);
     saveSoon(); renderAll();
     say('Point P' + cfg.points.length + ' saved.', 'good');
   });
 
   $('sc-point-clear').addEventListener('click', function () {
     cfg.points = [];
+    flash.index = -1;
     saveSoon(); renderAll();
     say('Points cleared.');
   });
@@ -643,12 +962,348 @@
     });
   });
 
+  // ---- colour and brightness: settings kept in the camera itself ---------------------
+  // Camera firmware 0.2 and newer answers at /api/picture. The first firmware
+  // has no such settings; then these controls are off and a note says why.
+  var PIC = ['red', 'blue', 'exposure', 'brightness'];
+  var pic = { base: null, have: false, asked: '', vals: null, timer: null, busy: false, problem: '' };
+
+  function picBase() {
+    var u = cameraUrls(cfg.camera);
+    return u && u.snapshot ? u.page + 'api/picture' : null;      // only this project's camera
+  }
+  function picAsk(query) {
+    return fetch(pic.base + (query ? '?' + query : ''), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    });
+  }
+  function picTake(r) {
+    if (!r || r.ok !== true || typeof r.red !== 'number') throw new Error('not a camera answer');
+    pic.have = true;
+    pic.vals = { red: r.red, blue: r.blue, exposure: r.exposure, brightness: r.brightness };
+    var a = r.applied || {};
+    pic.problem = a.whiteBalance === false ? 'The camera did not take the white balance.' : a.exposure === false ? 'The camera did not take the exposure.' : a.brightness === false ? 'The camera did not take the brightness.' : '';
+    return r;
+  }
+  // Ask the camera for its settings: when the picture comes on, and when the address changes.
+  function picLoad() {
+    var base = picBase();
+    if (base === pic.asked) return;
+    pic.asked = base; pic.base = base; pic.have = false; pic.vals = null; pic.problem = '';
+    renderPic();
+    if (!base) return;
+    picAsk('').then(picTake).catch(function () { pic.have = false; }).then(function () { if (!closed && pic.base === base) renderPic(); });
+  }
+  function picText(k, v) {
+    return k === 'red' || k === 'blue' ? (v / 1000).toFixed(2) + '×' : k === 'brightness' ? (v > 0 ? '+' : '') + v : String(v);
+  }
+  function renderPic() {
+    var on = pic.have && !pic.busy;
+    PIC.forEach(function (k) {
+      var el = $('sc-pic-' + k);
+      el.disabled = !on;
+      if (pic.vals && document.activeElement !== el) el.value = String(pic.vals[k]);
+      $('sc-pic-' + k + '-text').textContent = pic.vals ? picText(k, parseInt(el.value, 10)) : '';
+    });
+    $('sc-pic-white').disabled = !on || !cam.live;
+    $('sc-pic-reset').disabled = !on;
+    $('sc-pic-note').textContent = !pic.base ? 'These settings are for the camera made with the camera flasher. This camera address is a plain video address.'
+      : !pic.have ? (cam.live ? 'This camera has no colour settings yet. Update it to camera firmware 0.2 with the camera flasher.' : 'Shown when the camera is connected.')
+      : pic.problem;
+  }
+  function picSend(save) {
+    if (!pic.have) return;
+    var q = PIC.map(function (k) { return k + '=' + parseInt($('sc-pic-' + k).value, 10); }).join('&') + (save ? '&save=1' : '');
+    picAsk(q).then(picTake).catch(function () { say('The camera did not answer.', 'err'); }).then(function () { if (!closed) renderPic(); });
+  }
+  PIC.forEach(function (k) {
+    // While a slider moves the camera follows; when it is let go the camera stores the value.
+    $('sc-pic-' + k).addEventListener('input', function () {
+      $('sc-pic-' + k + '-text').textContent = picText(k, parseInt(this.value, 10));
+      if (pic.timer) return;
+      pic.timer = setTimeout(function () { pic.timer = null; if (!closed) picSend(false); }, 150);
+    });
+    $('sc-pic-' + k).addEventListener('change', function () { picSend(true); });
+  });
+  $('sc-pic-reset').addEventListener('click', function () {
+    if (!pic.have) return;
+    picAsk('reset=1').then(picTake).then(function () { say('The camera is back to its own picture.', 'good'); })
+      .catch(function () { say('The camera did not answer.', 'err'); }).then(function () { if (!closed) renderPic(); });
+  });
+
+  // The mean colour of the middle of one snapshot (where the white paper is).
+  function picMiddle() {
+    var u = cameraUrls(cfg.camera);
+    return fetch(u.snapshot + '&t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var im = new Image(), src = URL.createObjectURL(blob);
+        im.onload = function () {
+          try {
+            var side = Math.round(Math.min(im.naturalWidth, im.naturalHeight) * 0.16), c = document.createElement('canvas');
+            c.width = 48; c.height = 48;
+            var g = c.getContext('2d');
+            g.drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, 48, 48);
+            var d = g.getImageData(0, 0, 48, 48).data, r = 0, gr = 0, b = 0, n = 0, burnt = 0;
+            for (var i = 0; i < d.length; i += 4) {
+              if (d[i] > 250 || d[i + 1] > 250 || d[i + 2] > 250) { burnt++; continue; }
+              r += d[i]; gr += d[i + 1]; b += d[i + 2]; n++;
+            }
+            URL.revokeObjectURL(src);
+            resolve({ r: n ? r / n : 0, g: n ? gr / n : 0, b: n ? b / n : 0, burnt: burnt / (d.length / 4) });
+          } catch (e) { URL.revokeObjectURL(src); reject(e); }
+        };
+        im.onerror = function () { URL.revokeObjectURL(src); reject(new Error('no picture')); };
+        im.src = src;
+      });
+    });
+  }
+
+  // White paper under the crosshair: change the red and blue gain, a step at a
+  // time, until the paper is as red and as blue as it is green.
+  $('sc-pic-white').addEventListener('click', function () {
+    if (!pic.have || pic.busy || !cam.live) return;
+    pic.busy = true;
+    renderPic();
+    say('Setting the white balance …');
+    var round = 0, red = pic.vals.red, blue = pic.vals.blue;
+    function finish(text, kind, save) {
+      var done = function () { pic.busy = false; if (!closed) { say(text, kind); renderPic(); } };
+      if (save) picAsk('red=' + red + '&blue=' + blue + '&save=1').then(picTake).catch(function () {}).then(done); else done();
+    }
+    function step() {
+      if (closed) { pic.busy = false; return; }
+      picMiddle().then(function (m) {
+        if (m.burnt > 0.3) { finish('The paper is too bright to read its colour. Lower Exposure and try again.', 'err', round > 0); return; }
+        if (m.g < 45) { finish('The picture is too dark to read the colour of the paper. Raise Exposure and try again.', 'err', round > 0); return; }
+        var rg = m.r / m.g, bg = m.b / m.g;
+        if (Math.abs(rg - 1) < 0.025 && Math.abs(bg - 1) < 0.025) { finish('White balance set: red ' + picText('red', red) + ', blue ' + picText('blue', blue) + '.', 'good', true); return; }
+        if (round >= 10) { finish('White balance set as near as it goes: red ' + picText('red', red) + ', blue ' + picText('blue', blue) + '.', 'good', true); return; }
+        round++;
+        red = Math.max(300, Math.min(3999, Math.round(red / Math.pow(Math.max(rg, 0.05), 0.85))));
+        blue = Math.max(300, Math.min(3999, Math.round(blue / Math.pow(Math.max(bg, 0.05), 0.85))));
+        return picAsk('red=' + red + '&blue=' + blue).then(picTake).then(function () {
+          if (!closed) renderPic();
+          setTimeout(step, 700);            // a few frames, so the next snapshot has the new colour
+        });
+      }).catch(function () { finish('The camera did not answer. The white balance was not finished.', 'err', false); });
+    }
+    step();
+  });
+
+  // ---- position panel ---------------------------------------------------------
+  function renderReadout() {
+    var m = st && st.machine;
+    var fresh = st && Date.now() - stAt <= 2000;
+    if (!fresh || !m || !m.connected || !m.mpos) { setHtml($('sc-ro'), '<span class="sc-ro-g"><span>No machine position.</span></span>'); return; }
+    var o = cfg.offset, w = m.wco;
+    function xy(x, y) { return '<i>X</i>' + fmt(x) + '<i>Y</i>' + fmt(y); }
+    function group(label, value, attrs) { return '<span class="sc-ro-g"><span>' + label + '</span><b' + (attrs || '') + '>' + value + '</b></span>'; }
+    var rows = [];
+    // The work position of the point under the crosshair: after a zero there it reads 0, 0.
+    if (o && w) rows.push(group('Crosshair, work', xy(m.mpos.x - o.x - w.x, m.mpos.y - o.y - w.y), ' class="sc-big" id="sc-ro-cross"'));
+    if (w) rows.push(group('Tool, work', xy(m.mpos.x - w.x, m.mpos.y - w.y) + '<i>Z</i>' + fmt(m.mpos.z - w.z), ' id="sc-ro-tool"'));
+    rows.push(group('Camera offset', o ? '<i>X</i>' + signed(o.x) + '<i>Y</i>' + signed(o.y) : 'Not calibrated'));
+    setHtml($('sc-ro'), rows.join(''));
+  }
+
+  // ---- motion: the machine from above -----------------------------------------
+  // A small live map in machine millimetres, X+ to the right and Y+ up: the
+  // tool, the point the camera looks at, the saved points and the work zero.
+  // The head glides between the position reports and the view follows it.
+  var MAP_W = 400, MAP_H = 260;       // the drawing is 260 units high; its width follows the shape of the window
+  var map = { follow: true, zoom: 1, have: false, cx: 0, cy: 0, k: 2, cam: null, tool: null, goal: null, trail: [], raf: 0 };
+
+  function calm() {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+  }
+
+  // Where everything is now. Without a calibration only the camera is known.
+  function mapGoal() {
+    var m = st && st.machine;
+    if (!st || Date.now() - stAt > 2000 || !m || !m.connected || !m.mpos) return null;
+    var o = cfg.offset, ox = o ? o.x : 0, oy = o ? o.y : 0;
+    var g = { cam: { x: m.mpos.x - ox, y: m.mpos.y - oy }, tool: o ? { x: m.mpos.x, y: m.mpos.y } : null, points: [], zero: null, circle: null };
+    (cfg.points || []).forEach(function (p) { g.points.push({ x: p.x - ox, y: p.y - oy }); });
+    if (o && m.wco) g.zero = { x: m.wco.x, y: m.wco.y };
+    var n = g.points.length;
+    if (n >= 3) g.circle = circleOf(g.points[n - 3], g.points[n - 2], g.points[n - 1]);
+    return g;
+  }
+
+  // The view that shows the head, the points and (when it is near) the zero.
+  function mapFit(g) {
+    var pts = [g.cam].concat(g.points);
+    if (g.tool) pts.push(g.tool);
+    if (g.zero && Math.abs(g.zero.x - g.cam.x) < 1500 && Math.abs(g.zero.y - g.cam.y) < 1500) pts.push(g.zero);
+    var x0 = pts[0].x, x1 = x0, y0 = pts[0].y, y1 = y0;
+    pts.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    var w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
+    var pad = Math.max(40, 0.4 * Math.max(w, h));
+    var k = Math.min(MAP_W / (w + pad), MAP_H / (h + pad)) * map.zoom;
+    var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    // Zoomed in, the view centres on the camera so the head stays in sight.
+    var t = Math.max(0, Math.min(1, map.zoom - 1));
+    return { cx: cx + (g.cam.x - cx) * t, cy: cy + (g.cam.y - cy) * t, k: Math.max(0.02, Math.min(60, k)) };
+  }
+
+  function glide(a, b, f) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) { a.x = b.x; a.y = b.y; return false; }
+    a.x += dx * f; a.y += dy * f;
+    return true;
+  }
+
+  function mapFrame() {
+    map.raf = 0;
+    if (closed) return;
+    var g = map.goal, f = calm() ? 1 : 0.2, moving = false;
+    var el = $('sc-map');
+    if (el && el.clientWidth > 20 && el.clientHeight > 20) {
+      var w = Math.round(MAP_H * el.clientWidth / el.clientHeight);
+      if (w !== MAP_W || !el.__scBox) { MAP_W = w; el.__scBox = true; el.setAttribute('viewBox', '0 0 ' + MAP_W + ' ' + MAP_H); }
+    }
+    if (g) {
+      if (!map.cam) map.cam = { x: g.cam.x, y: g.cam.y };
+      moving = glide(map.cam, g.cam, f) || moving;
+      if (g.tool) {
+        if (!map.tool) map.tool = { x: g.tool.x, y: g.tool.y };
+        moving = glide(map.tool, g.tool, f) || moving;
+      } else map.tool = null;
+      if (map.follow || !map.have) {
+        var v = mapFit(g);
+        if (!map.have) { map.cx = v.cx; map.cy = v.cy; map.k = v.k; map.have = true; }
+        else {
+          var c = { x: map.cx, y: map.cy };
+          var slid = glide(c, { x: v.cx, y: v.cy }, f);
+          map.cx = c.x; map.cy = c.y;
+          if (Math.abs(v.k - map.k) > 0.002 * map.k) { map.k += (v.k - map.k) * f; slid = true; } else map.k = v.k;
+          moving = slid || moving;
+        }
+      }
+    }
+    mapDraw(g);
+    if (moving) mapKick();
+  }
+
+  function mapKick() {
+    if (map.raf || closed) return;
+    map.raf = (window.requestAnimationFrame || function (fn) { return setTimeout(fn, 33); })(mapFrame);
+  }
+
+  function mapDraw(g) {
+    var svg = $('sc-map');
+    if (!svg) return;
+    if (!g || !map.have) { setHtml(svg, '<text class="sc-map-note" x="' + (MAP_W / 2) + '" y="134" text-anchor="middle">No machine position</text>'); return; }
+    var k = map.k, h = [], i;
+    function X(x) { return Math.round((MAP_W / 2 + (x - map.cx) * k) * 10) / 10; }
+    function Y(y) { return Math.round((MAP_H / 2 - (y - map.cy) * k) * 10) / 10; }
+    // grid, with lines a round number of millimetres apart
+    var steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000], step = 5000;
+    for (i = 0; i < steps.length; i++) { if (steps[i] * k >= 26) { step = steps[i]; break; } }
+    var gx = Math.ceil((map.cx - MAP_W / 2 / k) / step) * step, gy = Math.ceil((map.cy - MAP_H / 2 / k) / step) * step, n;
+    for (n = 0; n < 40 && X(gx) <= MAP_W; n++, gx += step) h.push('<line class="sc-map-grid" x1="' + X(gx) + '" y1="0" x2="' + X(gx) + '" y2="' + MAP_H + '"/>');
+    for (n = 0; n < 40 && Y(gy) >= 0; n++, gy += step) h.push('<line class="sc-map-grid" x1="0" y1="' + Y(gy) + '" x2="' + MAP_W + '" y2="' + Y(gy) + '"/>');
+    h.push('<path class="sc-map-link" style="stroke-dasharray:none" d="M' + (MAP_W - 12 - step * k) + ' ' + (MAP_H - 9) + 'h' + (step * k) + '"/>' +
+      '<text class="sc-map-text" x="' + (MAP_W - 12) + '" y="' + (MAP_H - 14) + '" text-anchor="end">' + step + ' mm</text>');
+    // work zero
+    if (g.zero) {
+      var zx = X(g.zero.x), zy = Y(g.zero.y);
+      h.push('<g data-k="zero" data-x="' + fmt(g.zero.x) + '" data-y="' + fmt(g.zero.y) + '"><circle class="sc-map-zero" cx="' + zx + '" cy="' + zy + '" r="6"/>' +
+        '<path class="sc-map-zero" d="M' + (zx - 10) + ' ' + zy + 'h20M' + zx + ' ' + (zy - 10) + 'v20"/>' +
+        '<text class="sc-map-zero-text" x="' + (zx + 10) + '" y="' + (zy + 17) + '">X0 Y0</text></g>');
+    }
+    // the measured circle, the line between the last two points, the points
+    if (g.circle) h.push('<circle class="sc-map-link" cx="' + X(g.circle.x) + '" cy="' + Y(g.circle.y) + '" r="' + Math.round(g.circle.d / 2 * k * 10) / 10 + '"/>');
+    var np = g.points.length;
+    if (np >= 2) h.push('<path class="sc-map-link" d="M' + X(g.points[np - 2].x) + ' ' + Y(g.points[np - 2].y) + 'L' + X(g.points[np - 1].x) + ' ' + Y(g.points[np - 1].y) + '"/>');
+    g.points.forEach(function (p, j) {
+      h.push('<g data-k="point"><circle class="sc-map-pt" cx="' + X(p.x) + '" cy="' + Y(p.y) + '" r="3.5"/>' +
+        '<text class="sc-map-text" x="' + (X(p.x) + 6) + '" y="' + (Y(p.y) - 5) + '">P' + (j + 1) + '</text></g>');
+    });
+    // where the camera has been
+    if (map.trail.length > 1) h.push('<polyline class="sc-map-trail" points="' + map.trail.map(function (p) { return X(p.x) + ',' + Y(p.y); }).join(' ') + ' ' + X(map.cam.x) + ',' + Y(map.cam.y) + '"/>');
+    // the head: tool and camera
+    var cx = X(map.cam.x), cy = Y(map.cam.y);
+    if (map.tool) {
+      var tx = X(map.tool.x), ty = Y(map.tool.y);
+      var bx = Math.min(tx, cx) - 15, by = Math.min(ty, cy) - 15;
+      h.push('<rect class="sc-map-head" x="' + bx + '" y="' + by + '" width="' + (Math.abs(tx - cx) + 30) + '" height="' + (Math.abs(ty - cy) + 30) + '" rx="10"/>');
+      h.push('<g data-k="tool" data-x="' + fmt(g.tool.x) + '" data-y="' + fmt(g.tool.y) + '"><circle class="sc-map-tool" cx="' + tx + '" cy="' + ty + '" r="5.5"/></g>');
+    }
+    h.push('<g data-k="cam" data-x="' + fmt(g.cam.x) + '" data-y="' + fmt(g.cam.y) + '"><circle class="sc-map-cam" cx="' + cx + '" cy="' + cy + '" r="6"/>' +
+      '<path class="sc-map-cam" d="M' + (cx - 12) + ' ' + cy + 'h8M' + (cx + 4) + ' ' + cy + 'h8M' + cx + ' ' + (cy - 12) + 'v8M' + cx + ' ' + (cy + 4) + 'v8"/></g>');
+    setHtml(svg, h.join(''));
+    placePing();                          // the rings stay on the camera while the view slides
+  }
+
+  // Called with every position report.
+  function renderMap() {
+    var g = mapGoal();
+    map.goal = g;
+    if (g) {
+      var last = map.trail[map.trail.length - 1];
+      if (!last || Math.abs(last.x - g.cam.x) > 0.3 || Math.abs(last.y - g.cam.y) > 0.3) {
+        map.trail.push({ x: g.cam.x, y: g.cam.y });
+        if (map.trail.length > 60) map.trail.shift();
+      }
+    }
+    mapKick();
+  }
+
+  // The motion window shows one of two things: the looping "How it works"
+  // scene, or the live map. One button pauses whichever is shown.
+  var motion = { live: false, paused: false };
+  try { motion.live = window.localStorage.getItem('sc-motion') === 'live'; } catch (e) {}
+  function renderMotion() {
+    var card = $('sc-motion'), running = motion.live ? map.follow : !motion.paused;
+    card.classList.toggle('sc-live', motion.live);
+    card.classList.toggle('sc-paused', motion.paused);
+    $('sc-motion-cap').textContent = motion.live ? 'Motion, from above' : 'How it works';
+    $('sc-motion-mode').textContent = motion.live ? 'How it works' : 'Live map';
+    var b = $('sc-map-follow');
+    b.setAttribute('aria-pressed', running ? 'true' : 'false');
+    b.innerHTML = running ? '&#10074;&#10074;' : '&#9654;';
+    b.title = motion.live ? (map.follow ? 'Stop following the machine' : 'Follow the machine') : (motion.paused ? 'Play' : 'Pause');
+  }
+  $('sc-motion-mode').addEventListener('click', function () {
+    motion.live = !motion.live;
+    try { window.localStorage.setItem('sc-motion', motion.live ? 'live' : 'how'); } catch (e) {}
+    renderMotion();
+    mapKick();
+  });
+  $('sc-map-follow').addEventListener('click', function () {
+    if (motion.live) map.follow = !map.follow; else motion.paused = !motion.paused;
+    renderMotion();
+    mapKick();
+  });
+  renderMotion();
+  $('sc-map-zoom').addEventListener('input', function () {
+    var z = parseFloat(this.value) || 1;
+    if (!map.follow) map.k *= z / map.zoom;      // a view that is held still is zoomed where it stands
+    map.zoom = z;
+    mapKick();
+  });
+
+  $('sc-close').addEventListener('click', function () {
+    shutdown();
+    window.postMessage({ type: 'close-plugin-dialog' }, '*');
+  });
+
   // ---- main loop -------------------------------------------------------------
   function renderAll() {
     renderMachine();
     renderSetup();
     renderZero();
     renderMeasure();
+    renderReadout();
+    renderMap();
+    renderFloat();
+    picLoad();
+    renderPic();
   }
 
   function shutdown() {
@@ -661,6 +1316,8 @@
     try { var pic = root.querySelector('#sc-img'); if (pic) pic.removeAttribute('src'); } catch (e) {}
     cam.url = null;
     window.removeEventListener('resize', applyView);
+    if (map.raf) { (window.cancelAnimationFrame || clearTimeout)(map.raf); map.raf = 0; }
+    if (cam.slow) { clearTimeout(cam.slow); cam.slow = null; }
   }
 
   var busy = false;
@@ -675,7 +1332,7 @@
     }
     if (busy) { renderMachine(); return; }
     busy = true;
-    ask({ action: 'status' }).then(function (res) {
+    ask({ action: 'status', from: 'window' }).then(function (res) {
       busy = false;
       if (closed) return;
       st = res; stAt = Date.now();

@@ -1,7 +1,7 @@
 {
   "id": "community.spindle-camera",
   "name": "Spindle Camera",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "minAppVersion": "2.0.0",
   "platforms": {
     "v2": "2.0.225",
@@ -26,5 +26,15 @@
       "icon": "icon.svg",
       "clientOnly": true
     }
-  ]
+  ],
+  "overlay": {
+    "page": "overlay.html",
+    "title": "Camera",
+    "area": "screen",
+    "corner": "bottom-right",
+    "frame": false,
+    "width": 640,
+    "height": 360,
+    "shape": "inset(135px 0px 0px 240px round 10px)"
+  }
 }

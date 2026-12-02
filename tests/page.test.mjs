@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import http from 'node:http';
 import puppeteer from 'puppeteer-core';
 import { startSim } from './sim-ncsender.mjs';
 
@@ -62,6 +63,10 @@ const shot = async (name) => {
 };
 const waitText = (id, re, ms = 6000) => page.waitForFunction((id, src) => new RegExp(src).test(document.getElementById(id).textContent), { timeout: ms }, id, re.source);
 const moveTo = async (x, y, z) => { sim.state.mpos = { x, y, z: z === undefined ? sim.state.mpos.z : z }; await sleep(900); };
+const cls = (id) => page.$eval('#' + id, (e) => e.className);
+const anim = (sel, pseudo) => page.$eval(sel, (e, pseudo) => getComputedStyle(e, pseudo || null).animationName, pseudo);
+const mapAt = (k) => page.$eval('#sc-map [data-k="' + k + '"]', (e) => [Number(e.getAttribute('data-x')), Number(e.getAttribute('data-y'))]).catch(() => null);
+const shown = (sel) => page.$eval(sel, (e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
 const confirmYes = async () => { await page.waitForSelector('#sc-confirm:not([hidden])'); await page.click('#sc-confirm-yes'); };
 
 await page.goto(host.url, { waitUntil: 'domcontentloaded' });
@@ -77,6 +82,56 @@ check('camera stream address', await page.$eval('#sc-img', (e) => e.src), 'http:
 check('snapshot link', await page.$eval('#sc-snap', (e) => e.href), 'http://127.0.0.1/api/capture_image?source=0');
 check('picture is shown (no overlay)', await page.$eval('#sc-nopic', (e) => getComputedStyle(e).display), 'none');
 check('crosshair is drawn', await page.$eval('#sc-cross', (e) => e.querySelectorAll('line').length + ',' + e.querySelectorAll('circle').length), '8,3');
+// ---- Layout: full width, bars at the top and bottom ---------------------------------
+const lay = await page.evaluate(() => {
+  const r = (id) => document.getElementById(id).getBoundingClientRect();
+  const root = r('sc-root'), foot = r('sc-foot'), stage = r('sc-stage'), map = document.querySelector('.sc-motion').getBoundingClientRect();
+  return {
+    wide: root.width >= 0.95 * window.innerWidth,
+    fits: root.bottom <= window.innerHeight + 1,
+    ncHeader: getComputedStyle(document.querySelector('.plugin-dialog-header')).display,
+    footAtBottom: Math.abs(foot.bottom - root.bottom) < 2,
+    inFoot: ['sc-point-add', 'sc-zero-cross', 'sc-close', 'sc-snap', 'sc-confirm', 'sc-msg'].map((id) => document.getElementById(id).closest('#sc-foot') !== null),
+    closeLast: document.getElementById('sc-foot').lastElementChild.id,
+    mapCorner: (() => { const side = r('sc-root').right, foot = r('sc-foot').top; return side - map.right < 20 && foot - map.bottom < 20 && map.left > stage.right; })(),
+    mapSmall: map.width < 0.4 * root.width && map.width * map.height < 0.35 * stage.width * stage.height,
+    gap: [Math.round(root.left), Math.round(window.innerWidth - root.right), Math.round(root.top), Math.round(window.innerHeight - root.bottom)],
+    strip: (() => { const ro = r('sc-ro'); return [ro.top >= stage.bottom, ro.height < 0.06 * root.height]; })(),
+    pictureShare: Math.round(100 * stage.height / root.height)
+  };
+});
+check('layout: full width, inside the screen, ncSender\'s own title off', [lay.wide, lay.fits, lay.ncHeader], [true, true, 'none']);
+// ncSender gives every button in a plugin dialog its accent colour, takes the top margin off headings and holds the dialog to 85% of the height.
+check('ncSender\'s dialog styles do not leak in', await page.evaluate(() => {
+  const cs = (sel) => getComputedStyle(document.querySelector(sel));
+  const root = document.getElementById('sc-root').getBoundingClientRect();
+  return [cs('#sc-close').backgroundColor, cs('#sc-tab-zero').backgroundColor, cs('#sc-zero-cross').backgroundColor, cs('#sc-close').borderTopWidth, parseFloat(cs('#sc-pane-view h4:nth-of-type(2)').marginTop) > 8,
+    cs('.plugin-dialog-container').maxHeight, cs('.plugin-dialog-container').borderTopLeftRadius, root.height > 0.9 * window.innerHeight];
+}), ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgb(26, 188, 156)', '1px', true, 'none', '16px', true]);
+check('layout: the buttons are in a bar at the bottom, Close last', [lay.footAtBottom, lay.inFoot, lay.closeLast], [true, [true, true, true, true, true, true], 'sc-close']);
+check('layout: the motion window is small, in the bottom corner of the side column', [lay.mapCorner, lay.mapSmall], [true, true]);
+check('layout: a gap all round, the same on every side', [lay.gap[0] === lay.gap[1], lay.gap[2] === lay.gap[3], lay.gap[0] === lay.gap[2], lay.gap[0] >= 8 && lay.gap[0] <= 34], [true, true, true, true]);
+check('layout: the position is one line under the picture, and the picture gets the height', [lay.strip, lay.pictureShare >= 70], [[true, true], true]);
+// ---- The motion window: "How it works" first, the live map on a button ----------------
+const headAt = () => page.$eval('#sc-scene .sc-s-head', (e) => { const m = new DOMMatrixReadOnly(getComputedStyle(e).transform); return [Math.round(m.e), Math.round(m.f)]; });
+check('motion window opens on the "How it works" scene', [await text('sc-motion-cap'), await shown('#sc-scene'), await shown('#sc-map'), await text('sc-motion-mode')], ['How it works', true, false, 'Live map']);
+check('the scene runs on one loop: head, labels, rings', [await anim('#sc-scene .sc-s-head'), await anim('#sc-scene .sc-s-t1'), await anim('#sc-scene .sc-s-ring'), await page.$eval('#sc-scene .sc-s-head', (e) => getComputedStyle(e).animationDuration)], ['sc-s-head', 'sc-s-t1', 'sc-s-ring', '14s']);
+const head0 = await headAt(); await sleep(2600); const head1 = await headAt();
+check('the head in the scene moves', head0[0] !== head1[0] || head0[1] !== head1[1], true);
+await page.click('#sc-map-follow');
+await sleep(200);                       // let the frame that was being drawn finish
+const head2 = await headAt(); await sleep(700); const head3 = await headAt();
+check('the pause button stops the scene', [head2, await page.$eval('#sc-map-follow', (e) => [e.getAttribute('aria-pressed'), e.title])], [head3, ['false', 'Play']]);
+await shot('0-how-it-works');
+await page.click('#sc-map-follow');
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+check('with reduced motion the scene stands still on "X0 Y0 is set there"', [await anim('#sc-scene .sc-s-head'), await headAt(), await page.$eval('#sc-scene .sc-s-t4', (e) => getComputedStyle(e).opacity), await page.$eval('#sc-scene .sc-s-t1', (e) => getComputedStyle(e).opacity)], ['none', [204, 87], '1', '0']);
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+await page.click('#sc-motion-mode');
+check('the button switches to the live map', [await text('sc-motion-cap'), await shown('#sc-scene'), await shown('#sc-map'), await text('sc-motion-mode'), await shown('#sc-map-zoom')], ['Motion, from above', false, true, 'How it works', true]);
+await sleep(500);
+check('motion window: only the camera before calibration', [await mapAt('cam'), await mapAt('tool'), await mapAt('zero')], [[100, 100], null, null]);
+check('position panel before calibration', await text('sc-ro'), /Tool, work\s*X100\.000Y100\.000Z-30\.000\s*Camera offset\s*Not calibrated/);
 await shot('1-view');
 
 await page.select('#sc-crosshair', 'cross');
@@ -86,7 +141,9 @@ await page.click('#sc-fliph');
 await page.$eval('#sc-zoom', (e) => { e.value = '2.5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(1200);
 check('view settings are saved to ncSender', [sim.settings.crosshair, sim.settings.color, sim.settings.rotate, sim.settings.flipH, sim.settings.zoom], ['cross', 'red', 90, true, 2.5]);
-check('picture is turned, mirrored and zoomed', await page.$eval('#sc-img', (e) => e.style.transform), /^rotate\(90deg\) scale\(-1\.40\d*, ?1\.40\d*\)$/);
+// Turned a quarter, the picture is scaled to fit the stage the other way round, then zoomed 2.5 times.
+const turned = await page.evaluate(() => { const st = document.getElementById('sc-stage'), m = /^rotate\(90deg\) scale\((-?[\d.]+), ?(-?[\d.]+)\)$/.exec(document.getElementById('sc-img').style.transform) || []; return { want: 2.5 * Math.min(st.clientHeight / st.clientWidth, st.clientWidth / st.clientHeight), sx: Number(m[1]), sy: Number(m[2]) }; });
+check('picture is turned, mirrored and zoomed', [Math.abs(turned.sx + turned.want) < 0.001, Math.abs(turned.sy - turned.want) < 0.001], [true, true]);
 check('cross only: no ring', await page.$eval('#sc-cross', (e) => e.querySelectorAll('line').length + ',' + e.querySelectorAll('circle').length), '8,1');
 await shot('2-view-turned-zoomed');
 await page.select('#sc-crosshair', 'both'); await page.select('#sc-color', 'green'); await page.select('#sc-rotate', '0'); await page.click('#sc-fliph');
@@ -123,7 +180,9 @@ await page.waitForFunction(() => !document.getElementById('sc-zero-cross').disab
 check('nothing was sent to the controller so far', sim.sent.length, 0);
 await page.click('#sc-zero-cross');
 await page.waitForSelector('#sc-confirm:not([hidden])');
+check('while it asks, the action buttons step aside and Close stays', [await shown('#sc-zero-cross'), await shown('#sc-point-add'), await shown('#sc-close')], [false, false, true]);
 check('zero asks first', await text('sc-confirm-text'), /Set work X0 Y0 at the point under the crosshair\? The machine does not move and Z is not changed\./);
+await sleep(350);
 await shot('6-zero-confirm');
 await page.click('#sc-confirm-no');
 check('cancel sends nothing', sim.sent.length, 0);
@@ -131,8 +190,16 @@ await page.click('#sc-zero-cross');
 await confirmYes();
 await waitText('sc-msg', /X\/Y zero is set at the crosshair point/);
 check('one G10 line sent', sim.sent.map((s) => s.line), ['G10 L20 P0 X[0+40.000/[25.4-24.4*#<_metric>]] Y[0-20.000/[25.4-24.4*#<_metric>]]']);
+await page.waitForFunction(() => { const e = document.getElementById('sc-ro-cross'); return e && e.textContent === 'X0.000Y0.000'; }, { timeout: 4000 }).catch(() => {});   // the next position report
+check('position panel: the crosshair point is now work 0, 0', [await text('sc-ro-cross'), await text('sc-ro-tool')], ['X0.000Y0.000', 'X40.000Y-20.000Z-10.000']);
+check('motion window: tool, camera and the new zero', [await mapAt('tool'), await mapAt('cam'), await mapAt('zero')], [[140, 80], [100, 100], [100, 100]]);
+check('motion: two rings open at the camera in the motion window', [await cls('sc-ping'), await cls('sc-ping2'), await anim('#sc-ping'), await page.$eval('#sc-ping', (e) => e.closest('.sc-motion') !== null)], ['sc-ping sc-go', 'sc-ping sc-second sc-go', 'sc-ping', true]);
+await sleep(250);
+check('the rings are where the camera is drawn', await page.evaluate(() => { const p = document.getElementById('sc-ping').getBoundingClientRect(), c = document.querySelector('#sc-map [data-k="cam"] circle').getBoundingClientRect(); return [Math.abs((p.left + p.right) / 2 - (c.left + c.right) / 2) < 3, Math.abs((p.top + p.bottom) / 2 - (c.top + c.bottom) / 2) < 3]; }), [true, true]);
+await shot('6b-zero-set');
+await sleep(2700);
+check('motion: they are gone when the animation ends', [await cls('sc-ping'), await cls('sc-ping2'), await page.$eval('#sc-ping', (e) => getComputedStyle(e).opacity)], ['sc-ping', 'sc-ping sc-second', '0']);
 
-await sleep(1600);
 await page.click('#sc-move-tool');
 await page.waitForSelector('#sc-confirm:not([hidden])');
 check('move says how far', await text('sc-confirm-text'), /The machine will move X -40\.000 mm and Y \+20\.000 mm\. Z does not move/);
@@ -142,11 +209,33 @@ await waitText('sc-msg', /Move sent/);
 check('one jog sent', sim.sent[1].line, '$J=G91 G21 X-40.000 Y20.000 F1500');
 await waitText('sc-pos', /X100\.000Y100\.000/);
 check('tool is back over the mark', [sim.state.mpos.x, sim.state.mpos.y, sim.state.mpos.z], [100, 100, -10]);
+await page.waitForFunction(() => document.querySelector('#sc-map [data-k="tool"]').getAttribute('data-x') === '100.000', { timeout: 4000 });
+check('position panel: the tool is now at work 0, 0', await text('sc-ro-tool'), 'X0.000Y0.000Z-10.000');
+check('motion window follows the move', [await mapAt('tool'), await mapAt('cam')], [[100, 100], [60, 120]]);
+// The head glides to the new place: when it has arrived, the tool is drawn on the zero mark.
+await sleep(900);
+check('motion window: the tool is drawn on the zero mark', await page.evaluate(() => { const t = document.querySelector('#sc-map [data-k="tool"] circle'), z = document.querySelector('#sc-map [data-k="zero"] circle'); return [Math.abs(t.getAttribute('cx') - z.getAttribute('cx')) < 0.5, Math.abs(t.getAttribute('cy') - z.getAttribute('cy')) < 0.5]; }), [true, true]);
 await sleep(1600);
 await page.click('#sc-move-cam');
 await confirmYes();
 await waitText('sc-msg', /Move sent/);
 check('camera is back over the mark', [sim.sent[2].line, sim.state.mpos.x, sim.state.mpos.y], ['$J=G91 G21 X40.000 Y-20.000 F1500', 140, 80]);
+
+// ---- While the machine jogs ----------------------------------------------------
+sim.state.machineStatus = 'Jog';
+await page.waitForFunction(() => document.getElementById('sc-motion').classList.contains('sc-jog'), { timeout: 4000 });
+check('motion: "Moving" is shown in the motion window while the machine jogs', [await page.$eval('#sc-moving', (e) => getComputedStyle(e).display), await text('sc-moving'), await page.$eval('#sc-moving', (e) => e.closest('.sc-motion') !== null)], ['flex', '\u203a\u203a\u203aMoving', true]);
+// The camera picture is only the picture and the crosshair: nothing moves on it, also while the machine jogs.
+check('the camera picture has nothing animated on it', await page.evaluate(() => {
+  const st = document.getElementById('sc-stage');
+  const quiet = (e) => { const c = getComputedStyle(e); return c.animationName === 'none' && c.transitionDuration.split(',').every((t) => parseFloat(t) === 0); };
+  return [Array.from(st.children).map((e) => e.id), [st].concat(Array.from(st.querySelectorAll('*'))).every(quiet), st.className];
+}), [['sc-img', 'sc-cross', 'sc-nopic'], true, 'sc-stage']);
+check('and the buttons are off while it moves', [await disabled('sc-zero-cross'), await disabled('sc-move-tool')], [true, true]);
+await shot('7b-moving');
+sim.state.machineStatus = 'Idle';
+await page.waitForFunction(() => !document.getElementById('sc-motion').classList.contains('sc-jog'), { timeout: 4000 });
+check('motion: "Moving" goes away when it stops', await page.$eval('#sc-moving', (e) => getComputedStyle(e).display), 'none');
 
 // ---- Zero while a job runs ----------------------------------------------------
 sim.state.jobStatus = 'running'; sim.state.machineStatus = 'Run';
@@ -164,17 +253,35 @@ await waitText('sc-mach-text', /^Idle$/);
 await tab('measure');
 check('no points yet', await text('sc-points'), '');
 await moveTo(10, 0); await page.click('#sc-point-add'); await sleep(150);
+check('motion: one ring for a saved point, and its row is lit', [await cls('sc-ping'), await cls('sc-ping2'), await page.$eval('#sc-points tr:nth-child(2)', (e) => e.className)], ['sc-ping sc-go', 'sc-ping sc-second', 'sc-new']);
+await page.$eval('#sc-points tr:nth-child(2)', (e) => { e.__mark = true; });
+await sleep(900);
+check('the table is not rebuilt while nothing changes', await page.$eval('#sc-points tr:nth-child(2)', (e) => [e.__mark === true, e.className]), [true, 'sc-new']);
+await sleep(900);
+check('motion: the row light ends', await page.$eval('#sc-points tr:nth-child(2)', (e) => e.className), '');
 await moveTo(0, 10); await page.click('#sc-point-add'); await sleep(150);
 check('two points: distance and angle', await text('sc-two'), /P1 to P2.*Distance\s*14\.142 mm.*X \/ Y\s*-10\.000 \/ \+10\.000 mm.*Angle from X\+\s*135\.00°.*Off square by\s*-45\.00°/);   // 135 is 45 short of 180
 await moveTo(-10, 0); await page.click('#sc-point-add'); await sleep(150);
 check('three points on a 20 mm circle about 0,0', await text('sc-three'), /Diameter\s*20\.000 mm.*Centre\s*X 0\.000\s+Y 0\.000/);
 await sleep(1200);
 check('points saved to ncSender', sim.settings.points, [{ x: 10, y: 0 }, { x: 0, y: 10 }, { x: -10, y: 0 }]);
+check('motion window: the three points and their circle', await page.evaluate(() => [document.querySelectorAll('#sc-map [data-k="point"]').length, document.querySelectorAll('#sc-map circle.sc-map-link').length]), [3, 1]);
+const scale0 = await page.$eval('#sc-map text.sc-map-text[text-anchor="end"]', (e) => e.textContent);
+await page.$eval('#sc-map-zoom', (e) => { e.value = '4'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(900);
+const scale1 = await page.$eval('#sc-map text.sc-map-text[text-anchor="end"]', (e) => e.textContent);
+check('motion window: Zoom makes the grid finer', [/^\d+ mm$/.test(scale0), parseInt(scale1, 10) < parseInt(scale0, 10)], [true, true]);
+await page.click('#sc-map-follow');
+check('motion window: the pause button holds the view', await page.$eval('#sc-map-follow', (e) => [e.getAttribute('aria-pressed'), e.title]), ['false', 'Follow the machine']);
+await page.click('#sc-map-follow');
+await page.$eval('#sc-map-zoom', (e) => { e.value = '1'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(700);
 await shot('9-measure');
 await page.waitForFunction(() => { const b = document.getElementById('sc-zero-centre'); return b && !b.disabled; }, { timeout: 6000 });
 await page.click('#sc-zero-centre');
 await confirmYes();
 await waitText('sc-msg', /zero is set at the circle centre/);
+check('motion: no ring at the camera when zero is set somewhere else', await cls('sc-ping'), 'sc-ping');
 // Machine at -10,0; centre seen at 0,0; offset 40,-20: tool reads -10-0+40, 0-0-20.
 check('zero at the circle centre', sim.sent[sim.sent.length - 1].line, 'G10 L20 P0 X[0+30.000/[25.4-24.4*#<_metric>]] Y[0-20.000/[25.4-24.4*#<_metric>]]');
 await sleep(1600);
@@ -221,22 +328,80 @@ await page.click('#sc-camera-save');
 await waitText('sc-cam-text', /Camera live/);
 check('a full stream address works, and has no snapshot link', await page.$eval('#sc-snap', (e) => e.style.display), 'none');
 
+// ---- Reduced motion --------------------------------------------------------------
+await tab('zero');
+check('motion: a tab comes in with an animation', [await anim('#sc-pane-zero'), await anim('#sc-cam-dot', '::after')], ['sc-in', 'sc-ring']);
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+await tab('measure');
+check('motion: none when the computer asks for reduced motion', [await anim('#sc-pane-measure'), await page.$eval('#sc-cam-dot', (e) => getComputedStyle(e, '::after').display), await page.$eval('#sc-map-follow', (e) => getComputedStyle(e).transitionDuration)], ['none', 'none', '0s']);
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
+
+// ---- Screen sizes and orientation ------------------------------------------------
+const screenAt = async (w, h) => {
+  await page.setViewport({ width: w, height: h });
+  await sleep(400);
+  return page.evaluate(() => {
+    const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+    const root = box('#sc-root'), left = box('.sc-left'), side = box('.sc-side'), stage = box('#sc-stage'), motion = box('#sc-motion');
+    return {
+      text: Math.round(parseFloat(getComputedStyle(document.getElementById('sc-root')).fontSize) * 10) / 10,
+      tabs: side.left >= left.right - 2 ? 'right' : 'below',
+      inScreen: root.right <= window.innerWidth + 1 && root.bottom <= window.innerHeight + 1 && document.documentElement.scrollHeight <= window.innerHeight + 2,
+      noSideways: document.documentElement.scrollWidth <= window.innerWidth + 2,
+      pictureBiggest: stage.width * stage.height > 2.5 * motion.width * motion.height,
+      close: Math.round(box('#sc-close').height),
+      full: (() => { const g = [root.left, window.innerWidth - root.right, root.top, window.innerHeight - root.bottom].map(Math.round); return g[0] === g[1] && g[2] === g[3] && g[0] === g[2] && g[0] >= 8 && g[0] <= 34; })(),   // the screen but for an even gap
+      gap: Math.round(root.left),
+      scrollsInside: document.getElementById('sc-root').scrollHeight > document.getElementById('sc-root').clientHeight + 2
+    };
+  });
+};
+const small = await screenAt(1280, 720), hd = await screenAt(1920, 1080), big = await screenAt(2560, 1440), wide = await screenAt(3440, 1440);
+check('screen 1280 x 720: smallest text, tabs on the right, the screen with an even gap', [small.text, small.tabs, small.inScreen, small.full, small.pictureBiggest], [13, 'right', true, true, true]);
+check('screen 1920 x 1080: 16 px text, the screen with an even gap', [Math.round(hd.text), hd.tabs, hd.inScreen, hd.full, hd.pictureBiggest], [16, 'right', true, true, true]);
+check('screen 2560 x 1440: bigger text, buttons and gap', [big.text > hd.text + 3, big.close > hd.close + 5, big.gap > hd.gap, big.tabs, big.inScreen], [true, true, true, 'right', true]);
+check('screen 3440 x 1440 (ultrawide): the screen with an even gap', [wide.tabs, wide.inScreen, wide.full, wide.noSideways, wide.pictureBiggest], ['right', true, true, true, true]);
+const upright = await screenAt(1080, 1920);
+await shot('14-upright-monitor');
+check('monitor turned upright: the screen with an even gap, picture on top, tabs under it, no scrolling', [upright.tabs, upright.inScreen, upright.full, upright.scrollsInside, upright.pictureBiggest, Math.round(upright.text)], ['below', true, true, false, true, 17]);
+const tablet = await screenAt(820, 1180);
+check('tablet upright: tabs under the picture, no scrolling', [tablet.tabs, tablet.inScreen, tablet.noSideways], ['below', true, true]);
+const lowWide = await screenAt(1024, 600);
+check('small wide screen: tabs on the right, all in the screen', [lowWide.tabs, lowWide.inScreen, lowWide.text], ['right', true, 13]);
+const phone = await screenAt(600, 780);
+check('small screen: one column that scrolls inside the window, nothing cut off sideways', [phone.tabs, phone.full, phone.noSideways, phone.scrollsInside], ['below', true, true, true]);
+check('small screen: the bottom bar stays in reach', await page.evaluate(() => { const f = document.getElementById('sc-foot').getBoundingClientRect(); const r = document.getElementById('sc-root').getBoundingClientRect(); return [Math.abs(f.bottom - r.bottom) < 2, getComputedStyle(document.getElementById('sc-foot')).position]; }), [true, 'sticky']);
+// A touch screen gets bigger things to press.
+await page.setViewport({ width: 1320, height: 900, hasTouch: true });
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('#sc-root');
+await sleep(600);
+check('touch screen: buttons, tabs and fields are at least 44 px high', await page.evaluate(() => [matchMedia('(pointer: coarse)').matches].concat(['#sc-close', '#sc-zero-cross', '#sc-tab-zero', '#sc-crosshair'].map((s) => document.querySelector(s).getBoundingClientRect().height >= 44))), [true, true, true, true, true]);
+await page.setViewport({ width: 1320, height: 900, hasTouch: false });
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForSelector('#sc-root');
+await waitText('sc-cam-text', /Camera live/);
+await waitText('sc-mach-text', /Idle/);
+check('mouse screen: buttons keep their normal size', await page.evaluate(() => [matchMedia('(pointer: coarse)').matches, document.querySelector('#sc-close').getBoundingClientRect().height < 44]), [false, true]);
+
 // ---- Light theme, and a narrow window -----------------------------------------
 await tab('view');
-await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+await page.evaluate(() => { document.body.className = 'theme-light'; });
 await shot('11-view-light');
 await tab('setup'); await shot('12-setup-light');
-await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+await page.evaluate(() => { document.body.className = 'theme-dark'; });
 await page.setViewport({ width: 700, height: 1250 });
 await sleep(300);
-await tab('zero'); await shot('13-narrow');
+check('upright: all four sections are shown together, without tabs', await page.evaluate(() => [getComputedStyle(document.querySelector('.sc-tabs')).display].concat(['view', 'zero', 'measure', 'setup'].map((n) => document.getElementById('sc-pane-' + n).getBoundingClientRect().height > 40))), ['none', true, true, true, true]);
+await shot('13-narrow');
 await page.setViewport({ width: 1320, height: 900 });
 
 // ---- Closing the window -------------------------------------------------------
 await sleep(600);
 check('one video connection while open', sim.streams, 1);
-await page.evaluate(() => window.closePlugin());
+await page.click('#sc-close');
 await sleep(1200);
+check('Close asks ncSender to close the window', await page.evaluate(() => [window.closedByPlugin, document.getElementById('sc-root')]), [1, null]);
 const calls = sim.requests;
 await sleep(1500);
 check('polling stops after the window is closed', sim.requests - calls, 0);
@@ -244,8 +409,139 @@ check('the video connection is closed', sim.streams, 0);
 await page.evaluate(() => window.openPlugin());
 await waitText('sc-cam-text', /Camera live/);
 check('opens again cleanly', await text('sc-mach-text'), 'Idle');
+check('the motion window comes back as it was left: the live map', [await text('sc-motion-cap'), await shown('#sc-map')], ['Motion, from above', true]);
 
-check('no page errors', errors.filter((e) => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(e)), []);
+// ---- A camera that takes the connection but sends nothing (busy with another viewer) --------
+const silent = http.createServer(() => {});          // never answers
+await new Promise((r) => silent.listen(8998, '127.0.0.1', r));
+await tab('setup');
+await page.$eval('#sc-camera', (e) => { e.value = 'http://127.0.0.1:8998/stream'; });
+await page.click('#sc-camera-save');
+await sleep(1500);
+check('a camera that does not answer yet: still "Connecting"', [await text('sc-nopic-title'), /busy with another viewer/.test(await text('sc-nopic-text'))], ['Connecting to the camera', false]);
+await waitText('sc-nopic-text', /busy with another viewer/, 9000);
+check('after 8 s it says the camera may be busy with another viewer', await text('sc-nopic-text'), /Still no picture from http:\/\/127\.0\.0\.1:8998\/stream\. The camera may be busy with another viewer/);
+await page.$eval('#sc-camera', (e) => { e.value = '127.0.0.1'; });
+await page.click('#sc-camera-save');
+await waitText('sc-cam-text', /Camera live/);
+silent.closeAllConnections(); silent.close();
+await sleep(1300);
+
+// ---- Colour and brightness: settings kept in the camera (camera firmware 0.2) ---------------
+// What the simulated camera sees of a sheet of white paper: yellow-green until the red and
+// blue gains make up for it. It is white when red = 1.29 and blue = 1.905.
+const paper = await browser.newPage();
+await paper.setViewport({ width: 320, height: 180 });
+await page.bringToFront();              // the plugin window stays the tab in front
+let paperLight = 170;
+sim.capture = async (pic) => {
+  const c = (v) => Math.max(0, Math.min(255, Math.round(v))), k = paperLight * pic.exposure / 80;
+  await paper.setContent('<body style="margin:0;background:rgb(' + c(k * 0.62 * pic.red / 1000) + ',' + c(k * 0.80) + ',' + c(k * 0.42 * pic.blue / 1000) + ')"></body>');
+  return paper.screenshot({ type: 'jpeg', quality: 90 });
+};
+const slide = (id, v) => page.$eval('#' + id, (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+const sentBeforeColour = sim.sent.length;
+await tab('view');
+await page.waitForFunction(() => !document.getElementById('sc-pic-white').disabled, { timeout: 6000 });
+check('colour settings are read from the camera', [await text('sc-pic-red-text'), await text('sc-pic-blue-text'), await text('sc-pic-exposure-text'), await text('sc-pic-brightness-text'), await text('sc-pic-note')], ['1.00×', '1.00×', '80', '0', '']);
+await page.click('#sc-pic-white');
+await waitText('sc-msg', /White balance set/, 20000);
+check('white paper: the red and blue gains make the paper white', [Math.abs(sim.picture.red - 1290) <= 45, Math.abs(sim.picture.blue - 1905) <= 65, sim.picture.red, sim.picture.blue].slice(0, 2), [true, true]);
+check('and the camera stores them', [sim.picture.saved && sim.picture.saved.red === sim.picture.red, sim.picture.saved && sim.picture.saved.blue === sim.picture.blue, await text('sc-msg')], [true, true, 'White balance set: red ' + (sim.picture.red / 1000).toFixed(2) + '×, blue ' + (sim.picture.blue / 1000).toFixed(2) + '×.']);
+check('the sliders show the new gains', [await page.$eval('#sc-pic-red', (e) => e.value), await page.$eval('#sc-pic-blue', (e) => e.value)], [String(sim.picture.red), String(sim.picture.blue)]);
+await page.$eval('#sc-pic-white', (e) => e.scrollIntoView({ block: 'center' }));
+await shot('19-colour-settings');
+await slide('sc-pic-exposure', 120);
+await slide('sc-pic-brightness', -15);
+await sleep(700);
+check('sliders: the camera follows and stores the value when the slider is let go', [sim.picture.exposure, sim.picture.brightness, sim.picture.saved.exposure, sim.picture.saved.brightness, sim.picture.calls.some((q) => /exposure=120/.test(q) && /save=1/.test(q))], [120, -15, 120, -15, true]);
+// Paper too bright to read: nothing is changed.
+const gainsBefore = [sim.picture.red, sim.picture.blue];
+paperLight = 600;
+await sleep(9200);                       // let the earlier "set" message go
+await page.click('#sc-pic-white');
+await waitText('sc-msg', /too bright/, 8000);
+check('white paper too bright: says so and leaves the gains alone', [await text('sc-msg'), sim.picture.red, sim.picture.blue], ['The paper is too bright to read its colour. Lower Exposure and try again.', gainsBefore[0], gainsBefore[1]]);
+paperLight = 30;
+await page.click('#sc-pic-white');
+await waitText('sc-msg', /too dark/, 8000);
+check('picture too dark: says so and leaves the gains alone', [await text('sc-msg'), sim.picture.red, sim.picture.blue], ['The picture is too dark to read the colour of the paper. Raise Exposure and try again.', gainsBefore[0], gainsBefore[1]]);
+paperLight = 170;
+await page.click('#sc-pic-reset');
+await waitText('sc-msg', /back to its own picture/);
+check('back to the camera\'s own picture', [sim.picture.red, sim.picture.blue, sim.picture.exposure, sim.picture.brightness, sim.picture.saved], [1000, 1000, 80, 0, { red: 1000, blue: 1000, brightness: 0, exposure: 80 }]);
+check('none of this sends anything to the machine', sim.sent.length, sentBeforeColour);
+// The first camera firmware has no /api/picture.
+sim.picture.firmware = false;
+await page.evaluate(() => window.closePlugin());
+await sleep(300);
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await tab('view');
+await waitText('sc-pic-note', /firmware 0\.2/);
+check('a camera with the first firmware: the controls are off and a note says what to do', [await disabled('sc-pic-white'), await disabled('sc-pic-red'), await disabled('sc-pic-reset'), await text('sc-pic-note')], [true, true, true, 'This camera has no colour settings yet. Update it to camera firmware 0.2 with the camera flasher.']);
+sim.picture.firmware = true;
+sim.capture = null;
+await paper.close();
+await page.evaluate(() => window.closePlugin());
+await sleep(300);
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await sleep(1300);
+
+// ---- The floating camera window -------------------------------------------------------
+const sentBeforeFloat = sim.sent.length;
+await tab('view');
+check('floating window: off at first, and not on the screen', [await page.$eval('#sc-float', (e) => e.checked), await page.$eval('#sc-float-size', (e) => e.disabled), sim.overlay.shown, await page.$('#floating-panel')], [false, true, false, null]);
+check('and the note says so', await text('sc-float-note'), /^Off\./);
+await page.click('#sc-float');
+await page.select('#sc-float-size', '520');
+await page.waitForSelector('#floating-panel', { timeout: 6000 });
+await sleep(800);
+// 520 wide, 16:9 -> 293 high, in the bottom-right of the 640 x 360 box.
+check('switched on: saved, shaped and shown by ncSender', [sim.settings.float, sim.settings.floatSize, sim.overlay.shown, sim.overlay.shape], [true, 520, true, 'inset(67px 0px 0px 120px round 10px)']);
+const panel = await (await page.$('#floating-panel')).contentFrame();
+await panel.waitForFunction(() => /Spindle Camera window/.test(document.getElementById('note').textContent), { timeout: 6000 });
+check('while the camera window is open the floating window waits: one viewer', [await panel.$eval('#cam', (e) => e.className), await panel.$eval('#note', (e) => e.textContent), sim.streams], ['off', 'The picture is in the Spindle Camera window while it is open.', 1]);
+await shot('16-window-with-float-waiting');
+await page.click('#sc-close');
+await panel.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 8000 });
+await sleep(400);
+check('window closed: the floating window shows the camera, with the crosshair', await panel.evaluate(() => { const c = document.getElementById('cam').getBoundingClientRect(); return [Math.round(c.width), Math.round(c.height), Math.round(window.innerWidth - c.right), Math.round(window.innerHeight - c.bottom), document.getElementById('img').src, document.querySelectorAll('#cross line').length, document.querySelectorAll('#cross circle').length]; }), [520, 293, 0, 0, 'http://127.0.0.1:81/stream', 8, 2]);
+check('still one viewer on the camera', sim.streams, 1);
+check('nothing on the floating picture is animated', await panel.evaluate(() => Array.from(document.querySelectorAll('#cam, #cam img, #cam svg')).every((e) => { const c = getComputedStyle(e); return c.animationName === 'none' && c.transitionDuration.split(',').every((t) => parseFloat(t) === 0); })), true);
+await page.screenshot({ path: path.join(SHOTS, '17-floating-window.png') });
+await panel.click('#b-size');
+await sleep(1600);
+check('its size button: next size, saved and reshaped', [sim.settings.floatSize, sim.overlay.shape, await panel.$eval('#cam', (e) => Math.round(e.getBoundingClientRect().width))], [640, 'inset(0px 0px 0px 0px round 10px)', 640]);
+await panel.click('#b-size');
+await sleep(1600);
+check('after the largest comes the smallest', [sim.settings.floatSize, sim.overlay.shape], [280, 'inset(202px 0px 0px 360px round 10px)']);
+check('the floating window never sends anything to the machine', sim.sent.length, sentBeforeFloat);
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await panel.waitForFunction(() => document.getElementById('cam').className === 'off', { timeout: 6000 });
+check('camera window opened again: the floating window gives way', [await panel.$eval('#note', (e) => e.textContent), sim.streams], ['The picture is in the Spindle Camera window while it is open.', 1]);
+await page.evaluate(() => window.closePlugin());
+await panel.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 8000 });
+await panel.click('#b-hide');
+await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
+check('its hide button: switched off, saved, and taken off the screen', [sim.settings.float, sim.overlay.shown], [false, false]);
+await sleep(800);
+check('and the camera has no viewer left', sim.streams, 0);
+// An ncSender without the floating panel.
+sim.hasOverlay = false;
+host.restart();
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await tab('view');
+await sleep(900);
+check('ncSender without the floating panel: the switch is off and says why', [await page.$eval('#sc-float', (e) => e.disabled), await text('sc-float-note')], [true, 'This ncSender has no floating panel. It needs ncSender Pro 2.0.317 or newer.']);
+await page.$eval('#sc-float', (e) => e.scrollIntoView());
+await shot('18-view-float-settings');
+
+// Expected in the browser's console: the refused test addresses, and the first camera firmware's "not found" for /api/picture.
+check('no page errors', errors.filter((e) => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(e) && !/api\/picture.*blocked by CORS policy/.test(e)), []);
 
 await browser.close();
 await host.close();
