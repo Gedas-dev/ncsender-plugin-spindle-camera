@@ -1,0 +1,4 @@
+# Extra settings for ESP32-P4 chips older than revision v3.0.
+# Waveshare has shipped modules with both old and new chips, and one firmware
+# image cannot run on both, so the flash kit carries two builds.
+CONFIG_ESP32P4_SELECTS_REV_LESS_V3=y

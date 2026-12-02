@@ -47,4 +47,10 @@ With the machine idle and no job loaded:
 - Only two kinds of line: `G10 L20 P0 X.. Y..` (set X/Y zero) and one `$J=` jog in X and Y by the camera offset (at most 400 mm). Never Z, never the spindle.
 - The move does not raise Z for you. Raise Z first.
 
-GPL-3.0. See [LICENSE](LICENSE). Tests: `npm install`, `npm test`, `npm run test:page`; `npm run demo` records the animations.
+## In this repo
+
+- `plugin/`: the ncSender plugin.
+- `firmware/`: the camera firmware, with its own [README](firmware/README.md) for flashing and building.
+- `docs/flasher/` and `flasher/`: the web flasher and the script flasher. The live web flasher is at [gedas-dev.github.io/camflasher](https://gedas-dev.github.io/camflasher/).
+
+GPL-3.0. See [LICENSE](LICENSE). Tests: `npm install`, `npm test`, `npm run test:page`, `tests/firmware/run.sh`; `npm run demo` records the animations.

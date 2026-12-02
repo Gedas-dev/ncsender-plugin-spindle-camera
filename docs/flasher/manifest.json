@@ -1,0 +1,114 @@
+{
+  "firmwares": [
+    {
+      "id": "cnc-cam",
+      "kind": "camera",
+      "name": "CNC Spindle Camera",
+      "version": "0.2",
+      "description": "Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B). Full HD live view and snapshots over WiFi. Up to 4 viewers can watch at the same time.",
+      "device": "Waveshare ESP32-P4-Module-DEV-KIT",
+      "builds": {
+        "ESP32-P4": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "rev3",
+              "label": "chip revision v3.0 or newer",
+              "minRevision": 300,
+              "maxRevision": 399,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev3/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev3/app.bin",
+                  "address": 65536
+                }
+              ]
+            },
+            {
+              "id": "rev1",
+              "label": "chip revision older than v3.0",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev1/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev1/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.2/ESP32-P4-rev1/app.bin",
+                  "address": 65536
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cnc-cam-0.1",
+      "kind": "camera",
+      "name": "CNC Spindle Camera, first version",
+      "version": "0.1",
+      "description": "The first version, to go back to if 0.2 gives trouble. One viewer at a time.",
+      "device": "Waveshare ESP32-P4-Module-DEV-KIT",
+      "builds": {
+        "ESP32-P4": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "rev3",
+              "label": "chip revision v3.0 or newer",
+              "minRevision": 300,
+              "maxRevision": 399,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev3/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev3/app.bin",
+                  "address": 65536
+                }
+              ]
+            },
+            {
+              "id": "rev1",
+              "label": "chip revision older than v3.0",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev1/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev1/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.1/ESP32-P4-rev1/app.bin",
+                  "address": 65536
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
