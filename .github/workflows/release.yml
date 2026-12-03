@@ -84,10 +84,11 @@ jobs:
               --notes-file latest_release.md --repo "$GITHUB_REPOSITORY" dist/*
           fi
 
-      # Posts once per new version (not when an existing release is refreshed).
-      # A pre-release is never announced.
+      # Nothing is posted by a push. A version is announced only when asked:
+      # Actions > Run workflow > "Post this version to Discord", after the
+      # post's text has been read and approved. A pre-release is never announced.
       - name: Announce on Discord
-        if: success() && env.DISCORD_WEBHOOK_URL != '' && (steps.release.outputs.NEW == 'true' || inputs.announce)
+        if: success() && env.DISCORD_WEBHOOK_URL != '' && inputs.announce
         env:
           NAME: ${{ steps.info.outputs.NAME }}
           TAG: ${{ steps.info.outputs.TAG }}

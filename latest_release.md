@@ -1,8 +1,4 @@
 ## What's Changed
 
 ### Improvements
-- **Tabs in one row**: on usual monitors the seven tabs now sit in one row, and a clicked tab no longer gets a blue box around it.
-- **Animation**: the README animation now shows the jog buttons, with steps of 0.1, 1 or 10 mm.
-
-### Bug Fixes
-- **Saving message**: while the view settings save, the window now says it is saving the settings instead of the calibration.
+- **ncSender version**: the plugin now says it needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer), so an older ncSender refuses it instead of loading it and failing.
