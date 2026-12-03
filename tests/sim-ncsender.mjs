@@ -28,6 +28,10 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     sandbox: null,
     hasOverlay: true,                               // ncSender Pro's floating panel; false = an ncSender without it
     overlay: { shown: null, shape: null, calls: [] },
+    hasStorage: true,                               // pluginContext.storage (one JSON value kept over restarts); false = an ncSender without it
+    stored: null,
+    closesPanelOnRestart: 800,                      // ms after a script restart at which a panel that was shown is closed (0 = never)
+    restarts: 0,
     timers: [],
     // The camera's own picture settings, as camera firmware 0.2 keeps them (firmware: false = the first firmware, without them).
     picture: { firmware: true, red: 1000, blue: 1000, brightness: 0, exposure: 80, saved: null, calls: [] },
@@ -40,7 +44,17 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     const source = fs.readFileSync(path.join(PLUGIN_DIR, 'commands.js'), 'utf8').replace(/^export\s*\{[^}]*\}\s*;?\s*$/m, '');
     // A reload stops the old script's timers, as ncSender does.
     sim.timers.forEach((t) => clearInterval(t)); sim.timers = [];
+    sim.restarts++;
+    // The worst an ncSender can do to the floating panel: close it a moment after the script restarted,
+    // when the new script has already asked for it to be shown.
+    if (sim.closesPanelOnRestart && sim.overlay.shown === true) {
+      setTimeout(() => { sim.overlay.shown = false; sim.overlay.calls.push('closed by ncSender'); }, sim.closesPanelOnRestart);
+    }
     const pluginContext = {
+      storage: sim.hasStorage ? {
+        get: () => (sim.stored === null ? null : JSON.parse(JSON.stringify(sim.stored))),
+        set: (v) => { sim.stored = JSON.parse(JSON.stringify(v)); return true; }
+      } : undefined,
       setInterval: (fn, ms) => { const t = setInterval(() => { try { fn(); } catch (e) { sim.timerError = String(e); } }, ms); sim.timers.push(t); return t; },
       overlay: sim.hasOverlay ? {
         show: () => { sim.overlay.shown = true; sim.overlay.calls.push('show'); },

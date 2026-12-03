@@ -559,6 +559,7 @@
     if (!c) return null;
     return {
       overlay: r.overlay !== false,
+      panelError: typeof r.panelError === 'string' ? r.panelError : '',
       blocked: r.blocked,
       machine: {
         connected: m.connected === true,
@@ -713,14 +714,22 @@
     $('sc-float').disabled = !has;
     $('sc-float-size').disabled = !has || !cfg.float;
     $('sc-float-note').textContent = !has ? 'This ncSender has no floating panel. It needs ncSender Pro 2.0.317 or newer.'
+      : cfg.float && st && st.panelError ? 'ncSender could not show the floating window: ' + st.panelError
       : cfg.float ? 'It shows when this window is closed. While this window is open it waits, so the camera has one viewer.'
       : 'Off. Switch it on to keep an eye on the camera while you use ncSender.';
   }
+  // The plugin script switches the floating window and keeps the choice in its own storage, so nothing is
+  // saved and the script does not restart. Only an ncSender without plugin storage keeps it in the settings.
   function floatChanged() {
     cfg.float = $('sc-float').checked;
     cfg.floatSize = parseInt($('sc-float-size').value, 10) || 400;
+    holdUntil = Math.max(holdUntil, Date.now() + 1500);     // an answer already on its way has the old choice
     renderFloat();
-    saveSoon();
+    ask({ action: 'float', from: 'window', on: cfg.float, size: cfg.floatSize }).then(function (res) {
+      if (closed) return;
+      if (!res || res.ok !== true) { say(res && typeof res.error === 'string' && res.error ? res.error : 'ncSender refused the request.', 'err'); return; }
+      if (res.stored !== true) saveSoon();
+    }).catch(function () { if (!closed) saveSoon(); });
   }
   $('sc-float').addEventListener('change', floatChanged);
   $('sc-float-size').addEventListener('change', floatChanged);

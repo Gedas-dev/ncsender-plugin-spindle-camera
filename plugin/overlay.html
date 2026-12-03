@@ -203,23 +203,56 @@
       });
   }
 
+  // Size and Hide go to the plugin script, which changes the panel at once and keeps the choice in its own
+  // storage. No settings are saved, so the script does not restart (a restart can make ncSender close the panel).
+  // Only on an ncSender without plugin storage is the choice saved in the settings instead.
+  function change(patch) {
+    if (saving || !cfg) return;
+    saving = true;
+    var before = {}, k;
+    for (k in patch) { before[k] = cfg[k]; cfg[k] = patch[k]; }
+    render(null);
+    var asked = { action: 'float', from: 'float' };
+    if (patch.float !== undefined) asked.on = patch.float;
+    if (patch.floatSize !== undefined) asked.size = patch.floatSize;
+    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(asked) })
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (r) {
+        if (!r || typeof r !== 'object' || r.ok !== true || !usable(r.cfg)) throw new Error('not done');
+        saving = false;
+        if (r.stored === true) { cfg = r.cfg; render(r); return; }
+        for (var b in before) cfg[b] = before[b];
+        save(patch);
+        render(null);
+      })
+      .catch(function () {
+        for (var b in before) cfg[b] = before[b];     // put the window back as it was
+        saving = false;
+        warn('Could not change it: ncSender did not answer. Nothing was changed.');
+        render(null);
+      });
+  }
+
   document.getElementById('b-size').addEventListener('click', function () {
     if (!cfg) return;
     var w = widthOf(cfg), next = SIZES[0];
     for (var i = 0; i < SIZES.length; i++) { if (SIZES[i] > w) { next = SIZES[i]; break; } }
-    save({ floatSize: next });
-    render(null);
+    change({ floatSize: next });
   });
   document.getElementById('b-hide').addEventListener('click', function () {
     if (!cfg) return;
-    save({ float: false });
-    render(null);
+    change({ float: false });
   });
+
+  // False when ncSender keeps this page but does not show it (a hidden panel has no size).
+  function onScreen() {
+    try { return window.innerWidth > 0 && window.innerHeight > 0; } catch (e) { return true; }
+  }
 
   function tick() {
     if (busy) return;
     busy = true;
-    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float' }) })
+    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float', seen: onScreen() }) })
       .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
       .then(function (r) { if (!r || typeof r !== 'object' || r.ok !== true) throw new Error('not a status answer'); fails = 0; render(r); })
       .catch(function () { fails++; if (fails >= 3 && cfg && cfg.float) stop('Cannot reach ncSender.'); })

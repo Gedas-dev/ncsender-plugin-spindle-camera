@@ -17,7 +17,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.1.0';
+var SC_VERSION = '0.1.1';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -36,6 +36,14 @@ var SC_FLOAT_W = 640, SC_FLOAT_H = 360, SC_FLOAT_MIN = 240, SC_FLOAT_DEFAULT = 4
 // The camera window counts as open while it keeps asking; then the floating
 // window lets go of the camera, so only one of the two is a viewer.
 var SC_WINDOW_ALIVE_MS = 1500;
+// The floating window's page asks for the status every 0.7 s while it is on a
+// screen. When it has been quiet this long, ncSender is not showing the panel
+// (it can close the panel when this script restarts), so it is shown again:
+// a few tries close together, then one try now and then.
+var SC_PANEL_QUIET_MS = 1600;
+var SC_PANEL_RETRY_MS = 2000;
+var SC_PANEL_TRIES = 5;
+var SC_PANEL_SLOW_MS = 30000;
 
 var SC = {
   cfg: null,
@@ -45,7 +53,12 @@ var SC = {
   lastMoveAt: 0,
   windowAt: 0,                 // when the camera window last asked for the status
   panelApplied: false,         // the floating window was shown or hidden after this start
-  panelError: ''
+  panelError: '',              // what ncSender said when showing or hiding it failed
+  panelSince: 0,               // when it was last switched on, resized or applied after a start
+  panelSeenAt: 0,              // when its page last asked for the status from a visible panel
+  panelTryAt: 0,               // when it was last shown
+  panelTries: 0,               // how often it was shown since its page was last seen
+  panelStored: false           // on/off and size are kept in the plugin's own storage (no restart on a change)
 };
 
 function scNum(v, fallback, min, max) {
@@ -124,6 +137,11 @@ function buildInitialConfig(raw) {
     float: raw.float === true,                                // the floating camera window; off until switched on
     floatSize: Math.round(scNum(raw.floatSize, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W))   // its width in pixels
   };
+  // On/off and size of the floating window are kept in the plugin's own storage
+  // when ncSender has it; what is kept there is newer than these settings.
+  var kept = scFloatStored();
+  if (kept) { cfg.float = kept.on; cfg.floatSize = kept.size; }
+  SC.panelStored = !!kept;
   SC.cfg = cfg;
   return cfg;
 }
@@ -280,19 +298,96 @@ function scPanelShape(size) {
   return 'inset(' + (SC_FLOAT_H - h) + 'px 0px 0px ' + (SC_FLOAT_W - w) + 'px round 10px)';
 }
 
-function scPanelApply() {
-  if (SC.panelApplied || !SC.cfg || !scHasOverlay()) return;
-  SC.panelApplied = true;
-  if (SC.cfg.float) {
+// On/off and size are kept in the plugin's own storage when ncSender has it:
+// changing them then needs no settings save, and so no restart of this script.
+function scStorage() {
+  try {
+    var st = typeof pluginContext !== 'undefined' ? pluginContext.storage : null;
+    return st && typeof st.get === 'function' && typeof st.set === 'function' ? st : null;
+  } catch (e) { return null; }
+}
+
+// What the storage holds for the floating window, or null. Never throws.
+function scFloatStored() {
+  try {
+    var st = scStorage();
+    if (!st) return null;
+    var all = st.get();
+    var f = all && typeof all === 'object' ? all.float : null;
+    if (!f || typeof f !== 'object' || typeof f.on !== 'boolean') return null;
+    return { on: f.on, size: Math.round(scNum(f.size, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W)) };
+  } catch (e) { return null; }
+}
+
+function scFloatStore(on, size) {
+  try {
+    var st = scStorage();
+    if (!st) return false;
+    var all = st.get();
+    if (!all || typeof all !== 'object' || Object.prototype.toString.call(all) === '[object Array]') all = {};
+    all.float = { on: on, size: size };
+    return st.set(all) === true;
+  } catch (e) { return false; }
+}
+
+function scPanelShow(now) {
+  SC.panelTryAt = now;
+  SC.panelTries++;
+  try {
     pluginContext.overlay.set({ shape: scPanelShape(SC.cfg.floatSize) });
     pluginContext.overlay.show();
-  } else {
-    pluginContext.overlay.hide();
+    SC.panelError = '';
+  } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+}
+
+function scPanelHide() {
+  try { pluginContext.overlay.hide(); SC.panelError = ''; }
+  catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+}
+
+// Once after every start: on shows the panel, off hides it. After that only a
+// panel that is on and has gone quiet is shown again. Nothing here goes to the machine.
+function scPanelStep(now) {
+  if (!SC.cfg || !scHasOverlay()) return;
+  if (!SC.panelApplied) {
+    SC.panelApplied = true;
+    SC.panelSince = now;
+    SC.panelTries = 0;
+    if (SC.cfg.float) scPanelShow(now); else scPanelHide();
+    return;
   }
+  if (!SC.cfg.float) return;
+  var last = Math.max(SC.panelSeenAt, SC.panelSince);
+  if (now - last < SC_PANEL_QUIET_MS) return;
+  if (now - SC.panelTryAt < (SC.panelTries < SC_PANEL_TRIES ? SC_PANEL_RETRY_MS : SC_PANEL_SLOW_MS)) return;
+  scPanelShow(now);
 }
 
 function scTick() {
-  try { scPanelApply(); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+  try { scPanelStep(Date.now()); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+}
+
+// Switch the floating window on or off, or change its size, without a restart.
+// The choice is kept in the plugin storage first. If that is not possible
+// (an ncSender without plugin storage), nothing changes here and "stored" is
+// false: the asking page then saves it in the settings, which restarts this script.
+function scFloat(payload, now) {
+  if (!SC.cfg) return { ok: false, error: 'The plugin has no settings yet.' };
+  if (!scHasOverlay()) return { ok: false, error: 'This ncSender has no floating panel.' };
+  var on = payload && typeof payload.on === 'boolean' ? payload.on : SC.cfg.float;
+  var size = Math.round(scNum(payload ? payload.size : null, SC.cfg.floatSize, SC_FLOAT_MIN, SC_FLOAT_W));
+  SC.panelStored = scFloatStore(on, size);
+  if (SC.panelStored) {
+    SC.cfg.float = on;
+    SC.cfg.floatSize = size;
+    SC.panelApplied = true;
+    SC.panelSince = now;
+    SC.panelTries = 0;
+    if (on) scPanelShow(now); else scPanelHide();
+  }
+  var answer = scStatus(now);
+  answer.stored = SC.panelStored;
+  return answer;
 }
 
 function onRequest(payload) {
@@ -306,12 +401,23 @@ function onRequest(payload) {
     try { return scMove(payload, now); }
     catch (e2) { return { ok: false, error: 'Could not move: ' + String(e2 && e2.message ? e2.message : e2) }; }
   }
+  if (action === 'float') {
+    try { return scFloat(payload, now); }
+    catch (e3) { return { ok: false, error: 'Could not change the floating window: ' + String(e3 && e3.message ? e3.message : e3) }; }
+  }
   if (payload && payload.from === 'window') SC.windowAt = now;
+  // The floating window's page is on a screen and can be seen: no need to show it again.
+  if (payload && payload.from === 'float' && payload.seen !== false) { SC.panelSeenAt = now; SC.panelTries = 0; }
+  return scStatus(now);
+}
+
+function scStatus(now) {
   var m = scMachine();
   return {
     ok: true,
     version: SC_VERSION,
     overlay: scHasOverlay(),
+    panelError: SC.panelError,
     windowOpen: SC.windowAt > 0 && now - SC.windowAt <= SC_WINDOW_ALIVE_MS && now >= SC.windowAt,
     machine: m,
     blocked: scBlocked(m),
@@ -325,5 +431,5 @@ function onRequest(payload) {
 // Note: the host's log function is deliberately not used anywhere in this file.
 // Calling it crashes the packaged (native) ncSender build.
 
-// The only timer: it shows or hides the floating camera window once after a start.
+// The only timer: it shows or hides the floating camera window after a start, and shows it again when it has gone.
 try { if (typeof pluginContext !== 'undefined' && pluginContext.setInterval) pluginContext.setInterval(scTick, 500); } catch (e) {}
