@@ -4,7 +4,7 @@
   "author": "Gedas-dev",
   "description": "A WiFi camera on the spindle: live view with a crosshair under Tools, set X/Y zero at the point you see, and measure distances, angles and circles by jogging the crosshair.",
   "category": "utility",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "iconUrl": "https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-spindle-camera/main/plugin/icon.png",
   "repository": "https://github.com/Gedas-dev/ncsender-plugin-spindle-camera",
   "releaseUrl": "https://github.com/Gedas-dev/ncsender-plugin-spindle-camera/releases",

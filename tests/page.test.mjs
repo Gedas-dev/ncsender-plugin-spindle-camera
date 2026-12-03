@@ -621,12 +621,13 @@ const sentBeforeFloat = sim.sent.length;
 await tab('view');
 check('floating window: off at first, and not on the screen', [await page.$eval('#sc-float', (e) => e.checked), await page.$eval('#sc-float-size', (e) => e.disabled), sim.overlay.shown, await page.$('#floating-panel')], [false, true, false, null]);
 check('and the note says so', await text('sc-float-note'), /^Off\./);
+const restartsBeforeFloat = sim.restarts;
 await page.click('#sc-float');
 await page.select('#sc-float-size', '520');
 await page.waitForSelector('#floating-panel', { timeout: 6000 });
 await sleep(800);
 // 520 wide, 16:9 -> 293 high, in the bottom-right of the 640 x 360 box.
-check('switched on: saved, shaped and shown by ncSender', [sim.settings.float, sim.settings.floatSize, sim.overlay.shown, sim.overlay.shape], [true, 520, true, 'inset(67px 0px 0px 120px round 10px)']);
+check('switched on: kept by the plugin, shaped and shown by ncSender, with no restart of the plugin script', [sim.stored.float, sim.overlay.shown, sim.overlay.shape, sim.restarts - restartsBeforeFloat], [{ on: true, size: 520 }, true, 'inset(67px 0px 0px 120px round 10px)', 0]);
 const panel = await (await page.$('#floating-panel')).contentFrame();
 await panel.waitForFunction(() => /Spindle Camera window/.test(document.getElementById('note').textContent), { timeout: 6000 });
 check('while the camera window is open the floating window waits: one viewer', [await panel.$eval('#cam', (e) => e.className), await panel.$eval('#note', (e) => e.textContent), sim.streams], ['off', 'The picture is in the Spindle Camera window while it is open.', 1]);
@@ -638,12 +639,23 @@ check('window closed: the floating window shows the camera, with the crosshair',
 check('still one viewer on the camera', sim.streams, 1);
 check('nothing on the floating picture is animated', await panel.evaluate(() => Array.from(document.querySelectorAll('#cam, #cam img, #cam svg')).every((e) => { const c = getComputedStyle(e); return c.animationName === 'none' && c.transitionDuration.split(',').every((t) => parseFloat(t) === 0); })), true);
 await page.screenshot({ path: path.join(SHOTS, '17-floating-window.png') });
+// Found on the real ncSender: the floating window went away when its size was changed. The size button must
+// leave the window on the screen: the same panel, never taken away, and the plugin script is not restarted.
+await page.$eval('#floating-panel', (e) => { e.dataset.mark = 'same panel'; });
+const onScreen = [];
+const watch = setInterval(() => { page.$eval('#floating-panel', (e) => e.dataset.mark).then((m) => onScreen.push(m), () => onScreen.push('gone')); }, 150);
 await panel.click('#b-size');
 await sleep(1600);
-check('its size button: next size, saved and reshaped', [sim.settings.floatSize, sim.overlay.shape, await panel.$eval('#cam', (e) => Math.round(e.getBoundingClientRect().width))], [640, 'inset(0px 0px 0px 0px round 10px)', 640]);
+check('its size button: next size, kept and reshaped', [sim.stored.float, sim.overlay.shape, await panel.$eval('#cam', (e) => Math.round(e.getBoundingClientRect().width))], [{ on: true, size: 640 }, 'inset(0px 0px 0px 0px round 10px)', 640]);
 await panel.click('#b-size');
 await sleep(1600);
-check('after the largest comes the smallest', [sim.settings.floatSize, sim.overlay.shape], [280, 'inset(202px 0px 0px 360px round 10px)']);
+check('after the largest comes the smallest', [sim.stored.float, sim.overlay.shape], [{ on: true, size: 280 }, 'inset(202px 0px 0px 360px round 10px)']);
+await panel.click('#b-size');
+await sleep(1600);
+clearInterval(watch);
+check('while the size changes the floating window never leaves the screen, the picture stays live, and the script is not restarted',
+  [onScreen.length > 20, onScreen.filter((m) => m !== 'same panel'), await panel.$eval('#cam', (e) => e.className), sim.streams, sim.restarts - restartsBeforeFloat, sim.overlay.calls.indexOf('closed by ncSender')], [true, [], '', 1, 0, -1]);
+check('and the size is 400 again', [sim.stored.float, sim.overlay.shape], [{ on: true, size: 400 }, 'inset(135px 0px 0px 240px round 10px)']);
 check('the floating window never sends anything to the machine', sim.sent.length, sentBeforeFloat);
 await page.evaluate(() => window.openPlugin());
 await waitText('sc-cam-text', /Camera live/);
@@ -653,11 +665,55 @@ await page.evaluate(() => window.closePlugin());
 await panel.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 8000 });
 await panel.click('#b-hide');
 await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
-check('its hide button: switched off, saved, and taken off the screen', [sim.settings.float, sim.overlay.shown], [false, false]);
+check('its hide button: switched off, kept, and taken off the screen', [sim.stored.float.on, sim.overlay.shown, sim.restarts - restartsBeforeFloat], [false, false, 0]);
 await sleep(800);
 check('and the camera has no viewer left', sim.streams, 0);
+
+// A settings save restarts the plugin script, and an ncSender may then close the floating window a moment later
+// (this simulated one does, 0.8 s after the restart). The window must come back by itself.
+await page.evaluate(() => window.openPlugin());
+await waitText('sc-cam-text', /Camera live/);
+await tab('view');
+await page.click('#sc-float');
+await page.waitForSelector('#floating-panel', { timeout: 6000 });
+await sleep(1200);
+const closedBefore = sim.overlay.calls.filter((c) => c === 'closed by ncSender').length, restartsBeforeSave = sim.restarts;
+await page.$eval('#sc-zoom', (e) => { e.value = '1.5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
+check('a settings save restarted the script and this ncSender closed the floating window', [sim.restarts - restartsBeforeSave >= 1, sim.overlay.calls.filter((c) => c === 'closed by ncSender').length - closedBefore >= 1], [true, true]);
+await page.waitForSelector('#floating-panel', { timeout: 8000 });
+check('and the floating window came back by itself', [sim.overlay.shown, sim.overlay.calls[sim.overlay.calls.length - 1]], [true, 'show']);
+await page.$eval('#sc-zoom', (e) => { e.value = '1'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(1500);
+await page.evaluate(() => window.closePlugin());
+const back = await (await page.waitForSelector('#floating-panel', { timeout: 8000 })).contentFrame();
+await back.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 10000 });
+await sleep(4000);
+check('after that it stays, with the live picture and one viewer', [await page.$eval('#floating-panel', () => true), await back.$eval('#cam', (e) => e.className), sim.streams], [true, '', 1]);
+
+// An ncSender without plugin storage: the size is saved in the settings, which restarts the script, and this
+// ncSender closes the window. It comes back by itself, in the new size, and nothing else in the settings is lost.
+sim.hasStorage = false; sim.stored = null;
+sim.settings = { camera: '127.0.0.1', offset: { x: 40, y: -20 }, toolMark: null, points: [{ x: 1, y: 2 }], float: true, floatSize: 400, zoom: 2 };
+host.restart();
+await sleep(3500);
+const plain = await (await page.waitForSelector('#floating-panel', { timeout: 8000 })).contentFrame();
+await plain.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 10000 });
+await plain.click('#b-size');
+await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
+const plain2 = await (await page.waitForSelector('#floating-panel', { timeout: 8000 })).contentFrame();
+await plain2.waitForFunction(() => document.getElementById('cam').className === '', { timeout: 10000 });
+check('without plugin storage: the size is saved in the settings, the window comes back by itself in the new size, and the calibration is kept',
+  [sim.settings.floatSize, sim.settings.float, sim.settings.offset, sim.settings.points, sim.overlay.shape, await plain2.$eval('#cam', (e) => Math.round(e.getBoundingClientRect().width))],
+  [520, true, { x: 40, y: -20 }, [{ x: 1, y: 2 }], 'inset(67px 0px 0px 120px round 10px)', 520]);
+await plain2.click('#b-hide');
+await page.waitForFunction(() => !document.getElementById('floating-panel'), { timeout: 6000 });
+await sleep(4500);
+check('without plugin storage: Hide is saved, and a window that was switched off does not come back', [sim.settings.float, sim.overlay.shown, await page.$('#floating-panel')], [false, false, null]);
+check('none of this sends anything to the machine', sim.sent.length, sentBeforeFloat);
 // ---- Bug hunt: the floating window when ncSender cannot be read or does not answer ------------
 const WHOLE = { camera: '127.0.0.1', offset: { x: 40, y: -20 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: 30, y: 40 }], float: true, floatSize: 400, zoom: 2 };
+sim.hasStorage = false; sim.stored = null;           // these are about the settings path, used when ncSender has no plugin storage
 sim.settings = JSON.parse(JSON.stringify(WHOLE));
 host.restart();
 const panel2 = await (await page.waitForSelector('#floating-panel', { timeout: 6000 })).contentFrame();

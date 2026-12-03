@@ -31,6 +31,11 @@ function boot(saved, state, opts) {
     getServerState: () => { if (h.stateThrows) throw new Error('host fault'); return h.state === null ? null : JSON.parse(JSON.stringify(h.state)); },
     setInterval: (fn, ms) => { h.timers.push({ fn, ms }); return h.timers.length; }
   };
+  // Like the host's plugin storage: one JSON value, kept over restarts (opts.storage = { value }).
+  if (opts.storage) pluginContext.storage = {
+    get: () => { if (opts.storage.broken) throw new Error('storage fault'); return opts.storage.value === undefined ? null : JSON.parse(JSON.stringify(opts.storage.value)); },
+    set: (v) => { if (opts.storage.broken) throw new Error('storage fault'); if (opts.storage.readOnly) return false; opts.storage.value = JSON.parse(JSON.stringify(v)); return true; }
+  };
   if (!opts.noOverlay) pluginContext.overlay = { show: () => h.panel.push('show'), hide: () => h.panel.push('hide'), set: (o) => h.panel.push('set ' + (o && o.shape)) };
   if (opts.noTimer) delete pluginContext.setInterval;
   const sandbox = { pluginContext, Date: { now: () => h.now }, JSON, Math, parseInt, parseFloat, isFinite, String, Object, Array, RegExp };
@@ -276,13 +281,148 @@ test('bug hunt: nonsense requests in every machine state never throw and never s
   assert.ok(asked > 15000);
 });
 
-test('bug hunt: an hour of the timer changes nothing and calls the floating panel once', () => {
+test('bug hunt: an hour of the timer changes nothing and calls the floating panel once while its page is on a screen', () => {
   for (const saved of [null, { float: true }, { float: false }, { float: true, floatSize: 'x' }]) {
     const h = boot(saved);
-    for (let i = 0; i < 7200; i++) { h.now += 500; h.tick(); }
+    for (let i = 0; i < 7200; i++) { h.now += 500; h.ask({ action: 'status', from: 'float', seen: true }); h.tick(); }
     assert.deepStrictEqual([h.sent.length, h.notices.length], [0, 0]);
     assert.ok(h.panel.length <= 2, 'the floating panel was called ' + h.panel.length + ' times');
   }
+});
+
+// ---- the floating window stays ---------------------------------------------------
+
+const SHOWN = (w) => ['set inset(' + (360 - Math.round(w * 9 / 16)) + 'px 0px 0px ' + (640 - w) + 'px round 10px)', 'show'];
+
+test('floating window: when its page goes quiet it is shown again, a few times close together, then now and then', () => {
+  // ncSender can close the panel when the plugin script restarts (every settings save does that).
+  const h = boot({ float: true, floatSize: 400 });
+  const shows = () => h.panel.filter((c) => c === 'show').length;
+  h.tick();
+  assert.deepStrictEqual(h.panel, SHOWN(400));
+  // Its page is on the screen and asks every 0.7 s: nothing more happens.
+  for (let i = 0; i < 100; i++) { h.now += 700; h.ask({ action: 'status', from: 'float', seen: true }); h.now += 0; h.tick(); }
+  assert.strictEqual(shows(), 1, 'a panel that is there is left alone');
+  // The page stops asking (the panel was closed).
+  const at = [];
+  for (let i = 0; i < 400; i++) { h.now += 500; const before = shows(); h.tick(); if (shows() > before) at.push(i * 0.5 + 0.5); }
+  assert.deepStrictEqual(at.slice(0, 5), [2, 4, 6, 8, 10], 'five tries, 2 s apart, starting 2 s after it went quiet');
+  assert.deepStrictEqual(at.slice(5, 8), [40, 70, 100], 'then one try every 30 s');
+  assert.deepStrictEqual(h.panel.slice(-2), SHOWN(400), 'each try sets the shape and shows');
+  // It is back: left alone again, and the next time it goes it gets the quick tries again.
+  h.ask({ action: 'status', from: 'float', seen: true });
+  const n = shows();
+  for (let i = 0; i < 20; i++) { h.now += 700; h.ask({ action: 'status', from: 'float', seen: true }); h.tick(); }
+  assert.strictEqual(shows(), n);
+  for (let i = 0; i < 9; i++) { h.now += 500; h.tick(); }
+  assert.strictEqual(shows(), n + 2, 'quiet again for 4.5 s: two quick tries');
+  assert.deepStrictEqual([h.sent.length, h.notices.length], [0, 0], 'none of this goes to the machine');
+});
+
+test('floating window: right after a start it is shown again if its page never asks', () => {
+  const h = boot({ float: true });
+  h.now += 500; h.tick();
+  assert.strictEqual(h.panel.filter((c) => c === 'show').length, 1);
+  h.now += 500; h.tick(); h.now += 500; h.tick();
+  assert.strictEqual(h.panel.filter((c) => c === 'show').length, 1, 'not before it has had time to load');
+  h.now += 500; h.tick(); h.now += 500; h.tick();
+  assert.strictEqual(h.panel.filter((c) => c === 'show').length, 2, 'shown again 2 s after the first time');
+});
+
+test('floating window: a page that asks from a panel that is not on the screen does not count; a window that is off is never shown', () => {
+  const h = boot({ float: true });
+  h.tick();
+  for (let i = 0; i < 10; i++) { h.now += 700; h.ask({ action: 'status', from: 'float', seen: false }); h.tick(); }
+  assert.ok(h.panel.filter((c) => c === 'show').length >= 3, 'hidden page: shown again');
+  for (const from of ['window', undefined]) {
+    const g = boot({ float: true });
+    g.tick();
+    for (let i = 0; i < 10; i++) { g.now += 700; g.ask({ action: 'status', from }); g.tick(); }
+    assert.ok(g.panel.filter((c) => c === 'show').length >= 3, 'the camera window asking is not the floating window');
+  }
+  const off = boot({ float: false });
+  for (let i = 0; i < 400; i++) { off.now += 500; off.tick(); }
+  assert.deepStrictEqual(off.panel, ['hide']);
+});
+
+test('floating window: size and on/off change at once, without a restart, and are kept in the plugin storage', () => {
+  const storage = {};
+  const h = boot(Object.assign({ float: true, floatSize: 400 }, CALIBRATED), IDLE, { storage });
+  h.tick();
+  h.panel.length = 0;
+  const r = h.ask({ action: 'float', from: 'float', size: 520 });
+  assert.deepStrictEqual([r.ok, r.stored, r.cfg.float, r.cfg.floatSize], [true, true, true, 520]);
+  assert.deepStrictEqual(h.panel, SHOWN(520), 'the new shape is set and the panel shown, in that order');
+  assert.deepStrictEqual(storage.value, { float: { on: true, size: 520 } });
+  assert.deepStrictEqual(r.cfg.offset, CALIBRATED.offset, 'nothing else changes');
+  // Off.
+  h.panel.length = 0;
+  const off = h.ask({ action: 'float', on: false });
+  assert.deepStrictEqual([off.ok, off.stored, off.cfg.float, off.cfg.floatSize, h.panel], [true, true, false, 520, ['hide']]);
+  assert.deepStrictEqual(storage.value, { float: { on: false, size: 520 } });
+  for (let i = 0; i < 100; i++) { h.now += 500; h.tick(); }
+  assert.deepStrictEqual(h.panel, ['hide'], 'off stays off');
+  // On again with a size in one request.
+  const on = h.ask({ action: 'float', on: true, size: 280 });
+  assert.deepStrictEqual([on.cfg.float, on.cfg.floatSize, h.panel.slice(-2)], [true, 280, SHOWN(280)]);
+  // What is kept is newer than the saved settings: after a restart it wins.
+  const again = boot(Object.assign({ float: false, floatSize: 400 }, CALIBRATED), IDLE, { storage });
+  assert.deepStrictEqual([again.cfg.float, again.cfg.floatSize], [true, 280]);
+  again.tick();
+  assert.deepStrictEqual(again.panel, SHOWN(280));
+  // Other things already in the storage are kept.
+  const shared = { value: { token: 'abc', float: { on: false, size: 400 } } };
+  boot(CALIBRATED, IDLE, { storage: shared }).ask({ action: 'float', on: true, size: 640 });
+  assert.deepStrictEqual(shared.value, { token: 'abc', float: { on: true, size: 640 } });
+  assert.deepStrictEqual(h.sent, [], 'nothing goes to the machine');
+});
+
+test('floating window: on an ncSender without plugin storage nothing changes in the script and it says so, so the page saves it in the settings', () => {
+  for (const opts of [{}, { storage: { readOnly: true } }, { storage: { broken: true } }]) {
+    const h = boot({ float: true, floatSize: 400 }, IDLE, opts);
+    h.tick(); h.panel.length = 0;
+    const r = h.ask({ action: 'float', size: 640, on: false });
+    assert.deepStrictEqual([r.ok, r.stored, r.cfg.float, r.cfg.floatSize, h.panel], [true, false, true, 400, []], JSON.stringify(opts));
+  }
+  const none = boot({ float: true }, IDLE, { noOverlay: true }).ask({ action: 'float', size: 640 });
+  assert.deepStrictEqual([none.ok, none.error], [false, 'This ncSender has no floating panel.']);
+});
+
+test('floating window: nonsense in a change request or in the storage changes nothing', () => {
+  for (const junk of [null, 'x', {}, [], true, NaN, { toString: 1 }]) {
+    const h = boot({ float: true, floatSize: 400 }, IDLE, { storage: {} });
+    const r = h.ask({ action: 'float', size: junk, on: junk === true ? 'yes' : junk });
+    assert.strictEqual(r.stored, true);
+    assert.deepStrictEqual([r.ok, r.cfg.float, r.cfg.floatSize], [true, true, 400], JSON.stringify(junk));
+  }
+  const sized = (size) => boot({ float: true }, IDLE, { storage: {} }).ask({ action: 'float', size }).cfg.floatSize;
+  assert.deepStrictEqual([sized(5), sized(1e9), sized('520')], [240, 640, 520]);
+  for (const value of [null, 5, 'x', [], {}, { float: 'on' }, { float: [] }, { float: { on: 'yes', size: 520 } }, { float: { size: 520 } }]) {
+    const h = boot({ float: true, floatSize: 400 }, IDLE, { storage: { value } });
+    assert.deepStrictEqual([h.cfg.float, h.cfg.floatSize], [true, 400], JSON.stringify(value));
+  }
+  assert.deepStrictEqual(boot({ float: false }, IDLE, { storage: { value: { float: { on: true, size: 'big' } } } }).cfg.floatSize, 400, 'a kept size that is not a number becomes the default');
+  assert.deepStrictEqual(boot({ float: true, floatSize: 520 }, IDLE, { storage: { broken: true } }).cfg.floatSize, 520, 'a storage that fails is ignored');
+});
+
+test('floating window: a change is allowed in every machine state and never sends a line', () => {
+  for (const [name, state] of [['idle', IDLE]].concat(BLOCKED_STATES.map((b) => [b[0], b[1]]))) {
+    const h = boot(Object.assign({ float: false }, CALIBRATED), state, { storage: {} });
+    assert.strictEqual(h.ask({ action: 'float', on: true, size: 520 }).ok, true, name);
+    assert.strictEqual(h.ask({ action: 'float', on: false }).ok, true, name);
+    assert.deepStrictEqual([h.sent, h.notices], [[], []], name);
+  }
+});
+
+test('floating window: when ncSender fails to show it, the reason is reported and it is tried again', () => {
+  const h = boot({ float: true });
+  let fail = true; const calls = [];
+  h.panel.push = (c) => { calls.push(c); if (fail) throw new Error('panel fault'); return calls.length; };
+  h.tick();
+  assert.strictEqual(h.ask({ action: 'status' }).panelError, 'panel fault');
+  fail = false;
+  for (let i = 0; i < 5; i++) { h.now += 500; h.tick(); }
+  assert.deepStrictEqual([h.ask({ action: 'status' }).panelError, calls.slice(-2)], ['', SHOWN(400)]);
 });
 
 test('bad settings are replaced by safe ones, never trusted', () => {
