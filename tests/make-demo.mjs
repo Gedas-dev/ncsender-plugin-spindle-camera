@@ -169,7 +169,7 @@ for (const [x, y] of [[180, 95], [170, 105], [160, 95]]) {
 await page.waitForFunction(() => { const b = document.getElementById("sc-zero-centre"); return b && !b.disabled; }, { timeout: 8000 });
 await hold(4);
 
-gif('demo.gif', 930);
+gif('demo.gif', 760, 8);            // the longest one: smaller and fewer frames a second keep it under about 2 MB
 
 // ======== docs/demo-float.gif: the floating camera window ==============================
 await click('#sc-tab-view');
@@ -251,12 +251,12 @@ fs.rmSync(TMP, { recursive: true, force: true });
 }
 
 // ---- frames -> gif -------------------------------------------------------------
-function gif(name, width) {
+function gif(name, width, fps = 10) {
   const out = path.join(DOCS, name);
   const list = frames.map(([f, d]) => `file '${f}'\nduration ${d}`).join('\n') + `\nfile '${frames[frames.length - 1][0]}'\n`;
   fs.writeFileSync(path.join(TMP, 'list.txt'), list);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(TMP, 'list.txt'),
-    '-vf', 'fps=10,scale=' + width + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
+    '-vf', 'fps=' + fps + ',scale=' + width + ':-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle',
     '-loop', '0', out]);
   console.log(name + ': ' + frames.length + ' frames, ' + frames.reduce((a, f) => a + f[1], 0).toFixed(1) + ' s, ' + (fs.statSync(out).size / 1e6).toFixed(2) + ' MB');
   frames.forEach(([f]) => fs.rmSync(f, { force: true }));

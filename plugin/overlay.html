@@ -21,6 +21,8 @@
   #note { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: none; align-items: center; justify-content: center; text-align: center;
     padding: 12px 14px; font-size: 12px; line-height: 1.4; background: #0d1217; }
   #cam.off #note { display: flex; }
+  #warn { position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 6px 9px; font-size: 12px; line-height: 1.35; text-align: center; border-radius: 7px;
+    background: rgba(120, 20, 20, 0.92); color: #ffffff; }
   .tools { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; padding: 1px; border-radius: 8px; background: rgba(13, 18, 23, 0.6); opacity: 0.55; }
   #cam:hover .tools, .tools:focus-within { opacity: 1; }
   .tools button { width: 30px; height: 30px; border: 0; background: none; color: #ffffff; font-size: 17px; line-height: 1; cursor: pointer; border-radius: 6px; }
@@ -32,6 +34,7 @@
   <img id="img" alt="Live camera picture">
   <svg id="cross" viewBox="0 0 1600 900" aria-hidden="true"></svg>
   <div id="note">Connecting to the camera</div>
+  <div id="warn" role="alert" style="display:none"></div>
   <div class="tools">
     <button type="button" id="b-size" title="Change size" aria-label="Change the size of the camera window">&#10530;</button>
     <button type="button" id="b-hide" title="Hide" aria-label="Hide the floating camera window">&times;</button>
@@ -44,7 +47,34 @@
   var BOX_W = 640, MIN_W = 240, SIZES = [280, 400, 520, 640];
   var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de1ff', white: '#ffffff' };
   var cam = document.getElementById('cam'), img = document.getElementById('img'), note = document.getElementById('note');
-  var cfg = null, busy = false, fails = 0, saving = false;
+  var cfg = null, busy = false, fails = 0, saving = false, trouble = '', troubleTimer = null;
+  var WAIT_MS = 4000;                     // ncSender is on this computer or this network: no answer by then is no answer
+
+  // fetch with a time limit, so one request that never ends cannot stop this window for good
+  function get(url, opts) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    opts = opts || {};
+    opts.cache = 'no-store';
+    if (ctl) opts.signal = ctl.signal;
+    var wait = new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error('no answer in time')); if (ctl) ctl.abort(); }, WAIT_MS);
+    });
+    return Promise.race([fetch(url, opts), wait]);
+  }
+  // Settings from the plugin script are used only in the shape this window expects.
+  function usable(c) {
+    return !!c && typeof c === 'object' && typeof c.camera === 'string' && typeof c.float === 'boolean' && typeof c.floatSize === 'number' && isFinite(c.floatSize) &&
+      [0, 90, 180, 270].indexOf(c.rotate) >= 0 && typeof c.zoom === 'number' && isFinite(c.zoom) && typeof c.circle === 'number' && isFinite(c.circle);
+  }
+  // Something the user asked for did not work: shown over the picture for a few seconds.
+  function warn(text) {
+    trouble = text;
+    var el = document.getElementById('warn');
+    el.textContent = text;
+    el.style.display = text ? '' : 'none';
+    if (troubleTimer) { clearTimeout(troubleTimer); troubleTimer = null; }
+    if (text) troubleTimer = setTimeout(function () { troubleTimer = null; warn(''); }, 6000);
+  }
   var streamUrl = '', live = false, retry = null, slow = null;
 
   function apiBase() {
@@ -95,7 +125,7 @@
   }
 
   img.addEventListener('load', function () {
-    if (!streamUrl) return;
+    if (!streamUrl || live) return;         // some browsers say "loaded" for every video frame
     live = true;
     if (slow) { clearTimeout(slow); slow = null; }
     cam.className = '';
@@ -132,7 +162,7 @@
   function widthOf(c) { return Math.min(BOX_W, Math.max(MIN_W, Math.round(parseFloat(c && c.floatSize) || 400))); }
 
   function render(r) {
-    if (r && r.cfg && !saving) cfg = r.cfg;
+    if (r && !saving && usable(r.cfg)) cfg = r.cfg;
     if (!cfg || !cfg.float) { cam.style.display = 'none'; stop(''); return; }
     var w = widthOf(cfg);
     cam.style.display = '';
@@ -140,7 +170,7 @@
     cam.style.height = Math.round(w * 9 / 16) + 'px';
     view();
     // One viewer at a time from this ncSender: while the camera window is open, it has the picture.
-    if (r && r.windowOpen) { if (streamUrl || note.textContent.indexOf('camera window') < 0) stop('The picture is in the Spindle Camera window while it is open.'); return; }
+    if (r && r.windowOpen === true) { if (streamUrl || note.textContent.indexOf('camera window') < 0) stop('The picture is in the Spindle Camera window while it is open.'); return; }
     var url = streamOf(cfg.camera);
     if (!url) { stop('Set the camera address in the Spindle Camera window, under Setup.'); return; }
     if (url !== streamUrl && !retry) start(url);
@@ -151,17 +181,26 @@
   function save(patch) {
     if (saving) return;
     saving = true;
-    for (var k in patch) cfg[k] = patch[k];
-    fetch(PLUGIN + '/settings', { cache: 'no-store' })
-      .then(function (res) { return res.ok ? res.json() : {}; })
+    var before = {}, k;
+    for (k in patch) { before[k] = cfg[k]; cfg[k] = patch[k]; }
+    // ncSender replaces all saved settings with what is sent, so the change is put into the settings as they are
+    // saved now. If those cannot be read, nothing is sent: a save of only this change would wipe the calibration.
+    get(PLUGIN + '/settings')
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
       .then(function (cur) {
+        if (!cur || typeof cur !== 'object' || Array.isArray(cur) || typeof cur.camera !== 'string') throw new Error('not the saved settings');
         var next = {}, a;
         for (a in cur) next[a] = cur[a];
         for (a in patch) next[a] = patch[a];
-        return fetch(PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
+        return get(PLUGIN + '/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) });
       })
-      .catch(function () {})
-      .then(function () { setTimeout(function () { saving = false; }, 600); });
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); setTimeout(function () { saving = false; }, 600); })
+      .catch(function () {
+        for (var b in before) cfg[b] = before[b];     // put the window back as it was
+        saving = false;
+        warn('Could not save: ncSender did not answer. Nothing was changed.');
+        render(null);
+      });
   }
 
   document.getElementById('b-size').addEventListener('click', function () {
@@ -180,9 +219,9 @@
   function tick() {
     if (busy) return;
     busy = true;
-    fetch(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float' }), cache: 'no-store' })
+    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float' }) })
       .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
-      .then(function (r) { fails = 0; render(r); })
+      .then(function (r) { if (!r || typeof r !== 'object' || r.ok !== true) throw new Error('not a status answer'); fails = 0; render(r); })
       .catch(function () { fails++; if (fails >= 3 && cfg && cfg.float) stop('Cannot reach ncSender.'); })
       .then(function () { busy = false; });
   }

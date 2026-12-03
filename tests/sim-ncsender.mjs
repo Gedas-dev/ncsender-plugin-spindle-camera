@@ -31,7 +31,9 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     timers: [],
     // The camera's own picture settings, as camera firmware 0.2 keeps them (firmware: false = the first firmware, without them).
     picture: { firmware: true, red: 1000, blue: 1000, brightness: 0, exposure: 80, saved: null, calls: [] },
-    capture: null                                   // async () => a JPEG for /api/capture_image; default: the stream's frame
+    capture: null,                                  // async () => a JPEG for /api/capture_image; default: the stream's frame
+    pictureHook: null,                              // async (url, res, cors) => true when it answered /api/picture itself (bad answers for the bug hunt)
+    hook: null                                      // async (kind, req, res, body) => true when it answered itself; kind: 'request' (body = what was asked), 'settings-get', 'settings-put'
   };
 
   function loadPlugin() {
@@ -164,6 +166,9 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); return;
     }
     if (p === '/sim/overlay') { json(res, 200, { shown: sim.overlay.shown === true, shape: sim.overlay.shape || MANIFEST.overlay.shape, width: MANIFEST.overlay.width, height: MANIFEST.overlay.height }); return; }
+    const kind = p === `/api/plugins/${ID}/request` && req.method === 'POST' ? 'request' : p === `/api/plugins/${ID}/settings` ? (req.method === 'GET' ? 'settings-get' : req.method === 'PUT' ? 'settings-put' : '') : '';
+    const asked = kind === 'request' ? await readBody(req) : null;
+    if (kind && sim.hook && await sim.hook(kind, req, res, asked)) return;
     if (p === `/api/plugins/${ID}/settings` && req.method === 'GET') { json(res, 200, sim.settings); return; }
     if (p === `/api/plugins/${ID}/settings` && req.method === 'PUT') {
       try { sim.settings = JSON.parse(await readBody(req)); } catch (e) { json(res, 400, { error: 'Invalid settings' }); return; }
@@ -172,7 +177,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     }
     if (p === `/api/plugins/${ID}/request` && req.method === 'POST') {
       sim.requests++;
-      sim.sandbox.__req = await readBody(req);
+      sim.sandbox.__req = asked;
       const out = vm.runInContext("typeof onRequest === 'function' ? JSON.stringify(onRequest(JSON.parse(__req))) : undefined", sim.sandbox);
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(out === undefined ? 'null' : out); return;
     }
@@ -200,6 +205,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       if (!jpeg) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg;name=image0.jpg' }, sim.picture.firmware ? cors : {})); res.end(jpeg); return;
     }
+    if (url.pathname === '/api/picture' && sim.pictureHook && await sim.pictureHook(url, res, cors)) return;
     if (url.pathname === '/api/picture' && sim.picture.firmware) {
       const pic = sim.picture, q = url.searchParams, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       const num = (k) => (q.has(k) && /^-?\d+$/.test(q.get(k)) ? parseInt(q.get(k), 10) : null);
