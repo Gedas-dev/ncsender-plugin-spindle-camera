@@ -61,6 +61,7 @@ function evalWord(line, axis, metric) {
 
 const ZERO_LINE = /^G10 L20 P0 X\[0[+-]\d+\.\d{3}\/\[25\.4-24\.4\*#<_metric>\]\] Y\[0[+-]\d+\.\d{3}\/\[25\.4-24\.4\*#<_metric>\]\]$/;
 const MOVE_LINE = /^\$J=G91 G21 X-?\d+\.\d{3} Y-?\d+\.\d{3} F1500$/;
+const JOG_LINE = /^\$J=G91 G21 [XY]-?(0\.1|1|10) F(500|1000|2000)$/;
 
 const BLOCKED_STATES = [
   ['not connected', { connected: false, machineStatus: 'Idle', jobStatus: null, mpos: { x: 0, y: 0, z: 0 } }, /not connected/],
@@ -260,25 +261,25 @@ test('bug hunt: a points list that lies about its length is not walked to the en
   assert.deepStrictEqual(boot({ points: [null, 'x', { x: 1, y: 2 }, {}, { x: 3, y: 4 }] }).cfg.points, [{ x: 1, y: 2 }, { x: 3, y: 4 }], 'bad entries are skipped, good ones kept');
 });
 
-test('bug hunt: nonsense requests in every machine state never throw and never send a line that is not one of the two', () => {
+test('bug hunt: nonsense requests in every machine state never throw and never send a line that is not one of the three', () => {
   const junk = [null, 0, -1, 1e308, 'x', '', true, [], [1], {}, { x: 1 }, { x: 'a', y: null }, { x: 1e9, y: 1e9 }, { length: 1e9 }, '__proto__', { toString: 1 }];
   const states = [IDLE, null, {}, { connected: 'yes' }, { connected: true, machineStatus: 5, mpos: 'a' }, Object.assign({}, IDLE, { mpos: { x: 'a', y: null, z: [] } }), Object.assign({}, IDLE, { mpos: { x: 1e12, y: 2, z: 3 } }), Object.assign({}, IDLE, { wco: 'x' })];
   let asked = 0;
   for (const state of states) {
-    for (const action of ['zero', 'move', 'status', 'nope', null, 5, {}]) for (const target of ['crosshair', 'point', 'tool', 'camera', null, 5, {}, '__proto__']) for (const j of junk) {
+    for (const action of ['zero', 'move', 'jog', 'status', 'nope', null, 5, {}]) for (const target of ['crosshair', 'point', 'tool', 'camera', null, 5, {}, '__proto__']) for (const j of junk) {
       const h = boot(Object.assign({ points: [{ x: 1, y: 2 }], float: true }, CALIBRATED), state);
-      for (const req of [{ action, target, point: j }, { action, target, index: j, from: j }, j]) {
+      for (const req of [{ action, target, point: j }, { action, target, index: j, from: j }, { action, dir: target, step: j, feed: j }, { action, dir: 'x+', step: 1, feed: j }, { action, dir: 'y-', step: j, feed: 2000 }, j]) {
         const r = h.ask(req); asked++; h.now += 2000;
         assert.ok(r && typeof r === 'object', JSON.stringify(req));
         assert.ok(r.ok === true || typeof r.error === 'string', 'refused without a reason: ' + JSON.stringify(req));
       }
       for (const { line } of h.sent) {
-        assert.ok(ZERO_LINE.test(line) || MOVE_LINE.test(line), 'unexpected line: ' + line);
+        assert.ok(ZERO_LINE.test(line) || MOVE_LINE.test(line) || JOG_LINE.test(line), 'unexpected line: ' + line);
         assert.ok(state === IDLE || state.wco === 'x', 'sent with the machine in a state that is not understood: ' + JSON.stringify(state));
       }
     }
   }
-  assert.ok(asked > 15000);
+  assert.ok(asked > 40000);
 });
 
 test('bug hunt: an hour of the timer changes nothing and calls the floating panel once while its page is on a screen', () => {
@@ -643,9 +644,122 @@ test('a double click moves once', () => {
   assert.strictEqual(h.sent.length, 1);
 });
 
+// ---- jog buttons -----------------------------------------------------------------
+
+test('jog: each button sends one X or Y jog line, the same as ncSender\'s own jog panel', () => {
+  const h = boot();
+  const want = { 'x+': '$J=G91 G21 X1 F2000', 'x-': '$J=G91 G21 X-1 F2000', 'y+': '$J=G91 G21 Y1 F2000', 'y-': '$J=G91 G21 Y-1 F2000' };
+  for (const dir of Object.keys(want)) {
+    const r = h.ask({ action: 'jog', dir, step: 1, feed: 2000 });
+    assert.strictEqual(r.ok, true, dir);
+    h.now += 1000;
+  }
+  assert.deepStrictEqual(h.sent.map((s) => s.line), Object.values(want));
+  for (const s of h.sent) assert.ok(/\(Spindle Camera: jog\)$/.test(s.shown), s.shown);
+});
+
+test('jog: every allowed step and feed, and nothing else', () => {
+  const h = boot();
+  for (const step of [0.1, 1, 10]) for (const feed of [500, 1000, 2000]) {
+    assert.strictEqual(h.ask({ action: 'jog', dir: 'x-', step, feed }).ok, true);
+    h.now += 1000;
+  }
+  assert.strictEqual(h.sent.length, 9);
+  assert.strictEqual(h.sent[0].line, '$J=G91 G21 X-0.1 F500');
+  assert.strictEqual(h.sent[8].line, '$J=G91 G21 X-10 F2000');
+  for (const s of h.sent) assert.ok(JOG_LINE.test(s.line), s.line);
+  const bad = [[0, 2000], [-1, 2000], [100, 2000], [0.5, 2000], ['1', 2000], [null, 2000], [NaN, 2000], [1, 3000], [1, 0], [1, '2000'], [1, null], [1, 1e9]];
+  for (const [step, feed] of bad) {
+    h.now += 1000;
+    const r = h.ask({ action: 'jog', dir: 'x+', step, feed });
+    assert.strictEqual(r.ok, false, JSON.stringify([step, feed]));
+    assert.ok(/not allowed/.test(r.error) && /was not moved/.test(r.error), r.error);
+  }
+  assert.strictEqual(h.sent.length, 9);
+});
+
+test('jog: never Z, never the spindle, only the four directions', () => {
+  const h = boot();
+  for (const dir of ['z+', 'z-', 'Z+', 'X+', 'x', '+', 'xy+', 'x+ ', '', null, 5, {}, ['x+']]) {
+    h.now += 1000;
+    const r = h.ask({ action: 'jog', dir, step: 1, feed: 2000 });
+    assert.strictEqual(r.ok, false, JSON.stringify(dir));
+    assert.ok(/Unknown jog direction/.test(r.error), r.error);
+  }
+  assert.strictEqual(h.sent.length, 0);
+  h.ask({ action: 'jog', dir: 'y+', step: 10, feed: 2000 });
+  assert.ok(!/Z|M\d|S\d|G90|G0\b|G1\b/.test(h.sent[0].line), h.sent[0].line);
+});
+
+test('jog: refused, with nothing sent, whenever the machine is not idle and free (a jog still running is fine)', () => {
+  for (const [name, state, why] of BLOCKED_STATES) {
+    const h = boot(undefined, state);
+    const r = h.ask({ action: 'jog', dir: 'x+', step: 1, feed: 2000 });
+    if (name === 'jogging') {
+      assert.strictEqual(r.ok, true, 'the next press while a jog runs is sent, like ncSender does');
+      assert.strictEqual(h.sent.length, 1);
+      continue;
+    }
+    assert.strictEqual(r.ok, false, name);
+    assert.ok(why.test(r.error) && /was not moved/.test(r.error), name + ': ' + r.error);
+    assert.strictEqual(h.sent.length, 0, name);
+  }
+});
+
+test('jog: needs no calibration; zero and move still refuse while jogging', () => {
+  const h = boot(undefined, Object.assign({}, IDLE, { machineStatus: 'Jog' }));
+  assert.strictEqual(h.ask({ action: 'jog', dir: 'y-', step: 0.1, feed: 500 }).ok, true);
+  const st = h.ask({ action: 'status' });
+  assert.strictEqual(st.jogBlocked, '');
+  assert.ok(/must be idle/.test(st.blocked), 'zero and move need the machine to stand still');
+  const h2 = boot(CALIBRATED, Object.assign({}, IDLE, { machineStatus: 'Jog' }));
+  assert.strictEqual(h2.ask({ action: 'move', target: 'tool' }).ok, false);
+  assert.strictEqual(h2.ask({ action: 'zero', target: 'crosshair' }).ok, false);
+  assert.strictEqual(h2.sent.length, 0);
+});
+
+test('jog: one event that arrives twice is one jog; quick presses are each sent', () => {
+  const h = boot();
+  assert.strictEqual(h.ask({ action: 'jog', dir: 'x+', step: 1, feed: 2000 }).ok, true);
+  h.now += 30;
+  const r = h.ask({ action: 'jog', dir: 'x+', step: 1, feed: 2000 });
+  assert.strictEqual(r.ok, false);
+  assert.ok(/a moment ago/.test(r.error));
+  h.now += 100;
+  assert.strictEqual(h.ask({ action: 'jog', dir: 'x+', step: 1, feed: 2000 }).ok, true, 'a second press a little later is a second step');
+  assert.strictEqual(h.sent.length, 2);
+  h.now -= 60000;
+  assert.strictEqual(h.ask({ action: 'jog', dir: 'x-', step: 1, feed: 2000 }).ok, true, 'a clock that went back does not block jogging');
+});
+
+test('jog: the status reports the last jog, and a host fault while sending is reported, not thrown', () => {
+  const h = boot();
+  h.ask({ action: 'jog', dir: 'y+', step: 10, feed: 1000 });
+  const st = h.ask({ action: 'status' });
+  assert.deepStrictEqual({ dir: st.lastJog.dir, step: st.lastJog.step, feed: st.lastJog.feed }, { dir: 'y+', step: 10, feed: 1000 });
+  const h2 = boot();
+  h2.stateThrows = true;
+  const r = h2.ask({ action: 'jog', dir: 'y+', step: 1, feed: 2000 });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(h2.sent.length, 0);
+});
+
+test('jog: the window offers exactly the steps and feeds the script accepts', () => {
+  const page = fs.readFileSync(path.join(PLUGIN_DIR, 'config.html'), 'utf8');
+  const arr = (src, name) => JSON.parse(new RegExp(name + ' = (\\[[^\\]]*\\])').exec(src)[1]);
+  assert.deepStrictEqual(arr(page, 'JOG_STEPS'), arr(RAW_SOURCE, 'SC_JOG_STEPS'));
+  assert.deepStrictEqual(arr(page, 'JOG_FEEDS'), arr(RAW_SOURCE, 'SC_JOG_FEEDS'));
+  const steps = [...page.matchAll(/data-step="([\d.]+)"/g)].map((m) => Number(m[1]));
+  const feeds = [...page.matchAll(/<option value="(\d+)">\d+ mm\/min<\/option>/g)].map((m) => Number(m[1]));
+  assert.deepStrictEqual(steps, arr(RAW_SOURCE, 'SC_JOG_STEPS'));
+  assert.deepStrictEqual(feeds, arr(RAW_SOURCE, 'SC_JOG_FEEDS'));
+  const dirs = [...page.matchAll(/data-dir="([^"]+)"/g)].map((m) => m[1]).sort();
+  assert.deepStrictEqual(dirs, ['x+', 'x-', 'y+', 'y-']);
+});
+
 // ---- everything at once ------------------------------------------------------
 
-test('whatever is asked, only the two known lines are ever sent, and only when idle and free', () => {
+test('whatever is asked, only the three known lines are ever sent, and only when idle and free', () => {
   let seed = 12345;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const pick = (a) => a[Math.floor(rnd() * a.length)];
@@ -654,19 +768,22 @@ test('whatever is asked, only the two known lines are ever sent, and only when i
     const state = pick([IDLE, IDLE, IDLE].concat(BLOCKED_STATES.map((b) => b[1])));
     const saved = pick([undefined, CALIBRATED, { offset: { x: num(), y: num() } }, { offset: pick([null, 'x', 7, []]) }]);
     const h = boot(saved, state);
-    const req = { action: pick(['zero', 'move', 'status', 'x', undefined]), target: pick(['crosshair', 'point', 'tool', 'camera', 'x', undefined]), point: pick([undefined, null, { x: num(), y: num() }]) };
+    const req = { action: pick(['zero', 'move', 'jog', 'status', 'x', undefined]), target: pick(['crosshair', 'point', 'tool', 'camera', 'x', undefined]), point: pick([undefined, null, { x: num(), y: num() }]),
+      dir: pick(['x+', 'x-', 'y+', 'y-', 'z+', 'z-', undefined]), step: pick([0.1, 1, 10, num()]), feed: pick([500, 1000, 2000, num()]) };
     const res = h.ask(req);
     const free = state && state.connected === true && state.machineStatus === 'Idle' && state.jobStatus === null;
-    if (!free || !h.cfg.offset) assert.strictEqual(h.sent.length, 0, JSON.stringify({ req, state, saved }));
+    const jogFree = state && state.connected === true && (state.machineStatus === 'Idle' || state.machineStatus === 'Jog') && state.jobStatus === null;
+    if (req.action === 'jog' ? !jogFree : (!free || !h.cfg.offset)) assert.strictEqual(h.sent.length, 0, JSON.stringify({ req, state, saved }));
     assert.ok(h.sent.length <= 1);
     if (h.sent.length) {
       const line = h.sent[0].line;
       assert.strictEqual(res.ok, true);
-      assert.ok(req.action === 'zero' ? ZERO_LINE.test(line) : req.action === 'move' && MOVE_LINE.test(line), line);
+      assert.ok(req.action === 'zero' ? ZERO_LINE.test(line) : req.action === 'move' ? MOVE_LINE.test(line) : req.action === 'jog' && JOG_LINE.test(line), line);
       assert.ok(!/Z|M\d|S\d/.test(line), line);
-      if (req.action === 'zero') for (const axis of ['X', 'Y']) assert.ok(Math.abs(evalWord(line, axis, true)) <= 5000, line);
+      if (req.action === 'jog') assert.ok(line.includes(req.dir.charAt(0).toUpperCase() + (req.dir.charAt(1) === '-' ? '-' : '') + req.step + ' F' + req.feed), line);
+      else if (req.action === 'zero') for (const axis of ['X', 'Y']) assert.ok(Math.abs(evalWord(line, axis, true)) <= 5000, line);
       else for (const v of /X(-?[\d.]+) Y(-?[\d.]+)/.exec(line).slice(1)) assert.ok(Math.abs(Number(v)) <= 400, line);
-    } else if (req.action === 'zero' || req.action === 'move') {
+    } else if (req.action === 'zero' || req.action === 'move' || req.action === 'jog') {
       assert.strictEqual(res.ok, false);
       assert.ok(typeof res.error === 'string' && res.error.length > 0);
     }

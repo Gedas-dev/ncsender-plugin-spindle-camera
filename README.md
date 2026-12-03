@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.2.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.3.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
 
@@ -13,6 +13,12 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 ![The tool touches a mark, the crosshair goes onto the mark, then onto a corner, and X0 Y0 is set there](docs/how-it-works.svg)
 
 Touch a mark with the tool, then jog the crosshair onto the same mark: now the plugin knows where the camera is. After that, X0 Y0 goes wherever the crosshair points. Z is never changed.
+
+## Jog buttons
+
+![The Jog tab: X and Y arrows, step 0.1, 1 or 10 mm, and the feed](docs/jog.png)
+
+Under **Jog**, one press moves one step in X or Y, the same as ncSender's own jog panel: steps 0.1, 1 or 10 mm, feed 500, 1000 or 2000 mm/min. Z is not on this pad: raise or lower Z in ncSender.
 
 ## Floating window
 
@@ -35,7 +41,7 @@ Under **Setup**, press **Look for new firmware**, then **Update the camera**. Th
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.2.0.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.3.0.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Setup**, type the camera address and do the two calibration steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
@@ -49,8 +55,8 @@ With the machine idle and no job loaded:
 
 ## Safety
 
-- A line is sent only when you press a button and confirm, with the machine connected, idle, and no job running or paused.
-- Only two kinds of line: `G10 L20 P0 X.. Y..` (set X/Y zero) and one `$J=` jog in X and Y by the camera offset (at most 400 mm). Never Z, never the spindle.
+- A line is sent only when you press a button, with the machine connected, idle, and no job running or paused. Set zero and the two moves ask you to confirm first; a jog button does not, like ncSender's own (a jog press is also sent while the last jog still runs).
+- Only three kinds of line: `G10 L20 P0 X.. Y..` (set X/Y zero), one `$J=` jog in X and Y by the camera offset (at most 400 mm), and one `$J=` jog step in X or Y (at most 10 mm). Never Z, never the spindle.
 - The move does not raise Z for you. Raise Z first.
 
 ## In this repo
