@@ -18,7 +18,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.3.0';
+var SC_VERSION = '0.3.1';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];

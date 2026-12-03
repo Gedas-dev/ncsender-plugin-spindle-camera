@@ -18,11 +18,14 @@
   #sc-root .sc-head .sc-sub { flex: 1; min-width: 0; font-size: calc(0.86 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #sc-root .sc-left { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; min-height: 0; }
   #sc-root .sc-side { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--sc-line); }
-  #sc-root .sc-panes { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; }
+  #sc-root .sc-panes { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 12px 16px 16px; }
   #sc-root .sc-card { position: relative; border: 1px solid var(--sc-line); border-radius: 8px; background: var(--color-surface-muted, #1c252e); overflow: hidden; min-width: 0; min-height: 0; }
   #sc-root .sc-cap { flex: none; padding: 7px 10px 0; text-align: center; font-size: calc(0.7 * var(--sc-f)); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
-  /* The motion window: small, in the bottom corner of the side column. */
-  #sc-root .sc-motion { flex: none; margin: 0 14px 14px; aspect-ratio: 4 / 3; max-height: 40vh; display: flex; flex-direction: column; }
+  /* The motion window: small, in the bottom corner of the side column. It gets the
+     height the open tab leaves, so the side column never scrolls; when too little is
+     left it is put away (sc-nomap) until there is room again. */
+  #sc-root .sc-motion { flex: 1 1 0; min-height: 0; margin: auto 14px 14px; max-height: 40vh; display: flex; flex-direction: column; }
+  #sc-root.sc-nomap .sc-motion { display: none; }
   #sc-root .sc-mapbar { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 8px; font-size: calc(0.78 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); }
   #sc-root .sc-mapbar input[type="range"] { flex: 1; min-width: 0; }
   #sc-root .sc-mapbar .sc-btn { padding: 0.15em 0.6em; font-size: calc(0.8 * var(--sc-f)); line-height: 1.3; }
@@ -71,8 +74,8 @@
   #sc-root .sc-pos { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #sc-root .sc-pos span { color: var(--color-text-secondary, #9aa7b3); margin-right: 3px; }
   #sc-root .sc-pos b { font-weight: 600; margin-right: 10px; }
-  #sc-root .sc-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--sc-line); margin-bottom: 12px; }
-  #sc-root .sc-tab { transition: color 0.18s ease, border-color 0.18s ease; padding: 0.55em 0.7em; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  #sc-root .sc-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.9em, 1fr)); gap: 2px; border-bottom: 1px solid var(--sc-line); margin-bottom: 12px; }
+  #sc-root .sc-tab { transition: color 0.18s ease, border-color 0.18s ease; padding: 0.55em 0.3em; border: 0; border-bottom: 2px solid transparent; text-align: center; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; white-space: nowrap; }
   #sc-root .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-pane { display: none; }
   #sc-root .sc-pane.sc-on { display: block; }
@@ -199,11 +202,13 @@
     #sc-root .sc-tabs { display: none; }
     #sc-root .sc-pane { display: block; animation: none; }
     #sc-root #sc-pane-view { grid-column: 1; grid-row: 1; }
+    #sc-root #sc-pane-colour { grid-column: 1; grid-row: 2; }
+    #sc-root #sc-pane-measure { grid-column: 1; grid-row: 3; }
     #sc-root #sc-pane-jog { grid-column: 2; grid-row: 1; }
     #sc-root #sc-pane-zero { grid-column: 2; grid-row: 2; }
-    #sc-root #sc-pane-measure { grid-column: 1; grid-row: 2; }
-    #sc-root #sc-pane-setup { grid-column: 2; grid-row: 3 / span 2; }
-    #sc-root .sc-motion { grid-column: 1; grid-row: 3 / span 2; margin: 0; max-height: none; }
+    #sc-root #sc-pane-setup { grid-column: 2; grid-row: 3; }
+    #sc-root #sc-pane-camera { grid-column: 2; grid-row: 4; }
+    #sc-root .sc-motion { grid-column: 1; grid-row: 4; margin: 0; max-height: none; aspect-ratio: 4 / 3; }
   }
   @media (max-width: 900px) and (orientation: landscape), (orientation: portrait) and (max-height: 899px) {
     #sc-root { overflow-y: auto; }
@@ -212,7 +217,7 @@
     #sc-root .sc-panes { overflow: visible; }
     #sc-root .sc-foot { position: sticky; bottom: 0; background: var(--color-surface, #161d24); z-index: 2; }
     #sc-root .sc-stage { flex: none; aspect-ratio: var(--sc-ar, 16 / 9); max-height: 70vh; }
-    #sc-root .sc-motion { height: 250px; aspect-ratio: auto; max-height: none; }
+    #sc-root .sc-motion { height: 250px; aspect-ratio: auto; max-height: none; margin: 0 14px 14px; }
   }
   @media (pointer: coarse) {
     #sc-root .sc-btn, #sc-root .sc-tab, #sc-root select, #sc-root input[type="text"] { min-height: 44px; }
@@ -247,10 +252,12 @@
       <div class="sc-panes">
       <div class="sc-tabs" role="tablist" aria-label="Spindle camera">
         <button class="sc-tab" role="tab" type="button" id="sc-tab-view" data-pane="view" aria-selected="true">View</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-colour" data-pane="colour" aria-selected="false">Colour</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-jog" data-pane="jog" aria-selected="false">Jog</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-zero" data-pane="zero" aria-selected="false">Zero</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-measure" data-pane="measure" aria-selected="false">Measure</button>
-        <button class="sc-tab" role="tab" type="button" id="sc-tab-setup" data-pane="setup" aria-selected="false">Setup</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-setup" data-pane="setup" aria-selected="false">Calibrate</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-camera" data-pane="camera" aria-selected="false">Camera</button>
       </div>
 
       <div class="sc-pane sc-on" id="sc-pane-view" role="tabpanel" aria-labelledby="sc-tab-view">
@@ -294,11 +301,25 @@
         </div>
         <label class="sc-check"><input id="sc-fliph" type="checkbox"> Mirror left to right</label>
         <label class="sc-check"><input id="sc-flipv" type="checkbox"> Mirror top to bottom</label>
-        <div class="sc-note">Turn and mirror the picture until jogging X+ moves the work to the left in the picture and jogging Y+ moves it down. Then the picture matches the machine.</div>
-        <div class="sc-note">Tilt the camera to watch a job. Point it straight down to set zero or measure.</div>
+        <div class="sc-note">Turn and mirror until jogging X+ moves the work left in the picture and Y+ moves it down. Point the camera straight down to set zero or measure.</div>
+        <h4>Floating window</h4>
+        <label class="sc-check"><input id="sc-float" type="checkbox"> Show the camera in a small window on top of ncSender</label>
+        <div class="sc-row">
+          <label for="sc-float-size">Size</label>
+          <select id="sc-float-size">
+            <option value="280">Small</option>
+            <option value="400">Medium</option>
+            <option value="520">Large</option>
+            <option value="640">Largest</option>
+          </select>
+        </div>
+        <div class="sc-note" id="sc-float-note"></div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-colour" role="tabpanel" aria-labelledby="sc-tab-colour">
         <h4>Colour and brightness</h4>
         <button class="sc-btn sc-block" id="sc-pic-white" type="button">Set white balance from white paper</button>
-        <div class="sc-note">Put a sheet of white paper under the crosshair so that it fills the circle, then press. Use this when the picture looks yellow or blue. The camera keeps the result.</div>
+        <div class="sc-note">Fill the crosshair circle with white paper, then press. Use it when the picture looks yellow or blue. The camera keeps the result.</div>
         <div class="sc-row">
           <label for="sc-pic-red">Red <span id="sc-pic-red-text"></span></label>
           <input id="sc-pic-red" type="range" min="300" max="3999" step="1" value="1000">
@@ -319,18 +340,6 @@
           <button class="sc-btn" id="sc-pic-reset" type="button">Back to the camera's own picture</button>
         </div>
         <div class="sc-note" id="sc-pic-note"></div>
-        <h4>Floating window</h4>
-        <label class="sc-check"><input id="sc-float" type="checkbox"> Show the camera in a small window on top of ncSender</label>
-        <div class="sc-row">
-          <label for="sc-float-size">Size</label>
-          <select id="sc-float-size">
-            <option value="280">Small</option>
-            <option value="400">Medium</option>
-            <option value="520">Large</option>
-            <option value="640">Largest</option>
-          </select>
-        </div>
-        <div class="sc-note" id="sc-float-note"></div>
       </div>
 
       <div class="sc-pane" id="sc-pane-jog" role="tabpanel" aria-labelledby="sc-tab-jog">
@@ -366,7 +375,7 @@
 
       <div class="sc-pane" id="sc-pane-measure" role="tabpanel" aria-labelledby="sc-tab-measure">
         <h4>Points</h4>
-        <div class="sc-note" style="margin-top:0">Jog the crosshair onto a mark, a corner or an edge and press <b>Save this point</b> at the bottom. Measuring works without calibration. Points are machine positions: clear them after the machine was switched off, unless it homes.</div>
+        <div class="sc-note" style="margin-top:0">Put the crosshair on a mark, corner or edge and press <b>Save this point</b> at the bottom. No calibration needed. Clear the points after the machine was off, unless it homes.</div>
         <div class="sc-actions">
           <button class="sc-btn" id="sc-point-clear" type="button">Clear all points</button>
         </div>
@@ -376,16 +385,31 @@
       </div>
 
       <div class="sc-pane" id="sc-pane-setup" role="tabpanel" aria-labelledby="sc-tab-setup">
-        <h4>Camera</h4>
+        <h4>Camera offset</h4>
+        <ol class="sc-steps">
+          <li id="sc-step1">Camera straight down. Make a small mark with the tool (a V-bit touch or a shallow hole) and leave the tool on it.
+            <button class="sc-btn sc-block" id="sc-cal-tool" type="button">The tool is on the mark</button></li>
+          <li id="sc-step2">Raise Z. Jog until the crosshair is exactly on the mark.
+            <button class="sc-btn sc-block" id="sc-cal-cam" type="button">The crosshair is on the mark</button></li>
+        </ol>
+        <div class="sc-kv" id="sc-cal-info"></div>
+        <div class="sc-actions">
+          <button class="sc-btn" id="sc-cal-clear" type="button">Clear the calibration</button>
+        </div>
+        <div class="sc-warnbox">Calibrate again after moving or tilting the camera. Set zero and measure at the same camera height as when calibrating.</div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-camera" role="tabpanel" aria-labelledby="sc-tab-camera">
+        <h4>Camera address</h4>
         <div class="sc-row sc-wide">
-          <label for="sc-camera">Camera address</label>
+          <label for="sc-camera">Name or IP address</label>
           <input id="sc-camera" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="cnc-cam.local">
         </div>
         <div class="sc-actions">
           <button class="sc-btn sc-primary" id="sc-camera-save" type="button">Save address</button>
           <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
         </div>
-        <div class="sc-note">The name or IP address of the camera, for example cnc-cam.local or 192.168.1.60. For another kind of camera, type its full MJPEG stream address.</div>
+        <div class="sc-note">For example cnc-cam.local or 192.168.1.60, or the full MJPEG stream address of another camera.</div>
 
         <h4>Camera firmware</h4>
         <div class="sc-note sc-first" id="sc-fw-now"></div>
@@ -396,19 +420,6 @@
         </div>
         <progress class="sc-bar" id="sc-fw-bar" value="0" max="1" hidden></progress>
         <div class="sc-note" id="sc-fw-note" role="status"></div>
-
-        <h4>Camera offset</h4>
-        <ol class="sc-steps">
-          <li id="sc-step1">Point the camera straight down. Make a small mark with the tool, such as a V-bit touch or a shallow drilled hole, and leave the tool on the mark.
-            <button class="sc-btn sc-block" id="sc-cal-tool" type="button">The tool is on the mark</button></li>
-          <li id="sc-step2">Raise Z. Jog X and Y until the crosshair is exactly on the mark.
-            <button class="sc-btn sc-block" id="sc-cal-cam" type="button">The crosshair is on the mark</button></li>
-        </ol>
-        <div class="sc-kv" id="sc-cal-info"></div>
-        <div class="sc-actions">
-          <button class="sc-btn" id="sc-cal-clear" type="button">Clear the calibration</button>
-        </div>
-        <div class="sc-warnbox">Calibrate again after you move or tilt the camera bracket. Set zero and measure with the camera at the same height above the work as during calibration.</div>
       </div>
       </div>
       <div class="sc-card sc-motion" id="sc-motion">
@@ -483,7 +494,8 @@
     var box = root.closest ? root.closest('.plugin-dialog-container') : null;
     if (box) { box.style.maxWidth = 'none'; box.style.maxHeight = 'none'; }
   } catch (e) {}
-  function $(id) { return document.getElementById(id); }
+  // Found inside this window even after it was taken out of the page (a late answer can still arrive then).
+  function $(id) { return document.getElementById(id) || root.querySelector('#' + id); }
 
   function apiBase() {
     try {
@@ -657,7 +669,7 @@
       $('sc-camera-open').href = urls.page;
     }
     img.removeAttribute('src');
-    if (!urls) { noPicture('The camera address is not valid. Change it under Setup.'); return; }
+    if (!urls) { noPicture('The camera address is not valid. Change it under Camera.'); return; }
     noPicture('Trying ' + cfg.camera + ' …', 'Connecting to the camera');
     img.src = urls.stream;
     // The first camera firmware shows its picture to one viewer at a time and lets the others wait.
@@ -895,7 +907,7 @@
   function canAct() {
     var s = steady();
     if (!s.ok) return s.why;
-    if (!cfg.offset) return 'Calibrate the camera first, under Setup.';
+    if (!cfg.offset) return 'Calibrate the camera first, under Calibrate.';
     if (!inStep()) return 'Saving the calibration …';
     return '';
   }
@@ -1100,6 +1112,7 @@
       });
       closeConfirm();
       say('');
+      fitSide();
     });
   });
 
@@ -1698,6 +1711,23 @@
   $('sc-fw-check').addEventListener('click', fwLook);
   $('sc-fw-go').addEventListener('click', fwStart);
 
+  // The side column never scrolls when it does not have to: the motion window takes
+  // the height the open tab leaves, and is put away when that is too little.
+  var MAP_MIN_PX = 140, MAP_BACK_PX = 170;
+  function fitSide() {
+    var side = root.querySelector('.sc-side'), panes = root.querySelector('.sc-panes'), card = $('sc-motion');
+    if (!document.body.contains(root)) return;
+    var off = root.classList.contains('sc-nomap');
+    // Only where the tabs sit beside the picture: the upright and small layouts show everything.
+    if (getComputedStyle(side).display !== 'flex' || getComputedStyle(root.querySelector('.sc-tabs')).display === 'none') {
+      if (off) root.classList.remove('sc-nomap');
+      return;
+    }
+    var left = side.clientHeight - panes.scrollHeight - 14;
+    if (!off && (card.getBoundingClientRect().height < MAP_MIN_PX || panes.scrollHeight > panes.clientHeight + 1)) root.classList.add('sc-nomap');
+    else if (off && left >= MAP_BACK_PX) root.classList.remove('sc-nomap');
+  }
+
   function renderAll() {
     renderMachine();
     renderSetup();
@@ -1710,6 +1740,7 @@
     picLoad();
     renderPic();
     fwLoad();
+    fitSide();
     renderFw();
   }
 
@@ -1723,6 +1754,7 @@
     try { var pic = root.querySelector('#sc-img'); if (pic) pic.removeAttribute('src'); } catch (e) {}
     cam.url = null;
     window.removeEventListener('resize', applyView);
+    window.removeEventListener('resize', fitSide);
     if (map.raf) { (window.cancelAnimationFrame || clearTimeout)(map.raf); map.raf = 0; }
     if (cam.slow) { clearTimeout(cam.slow); cam.slow = null; }
   }
@@ -1766,6 +1798,7 @@
   applyView();
   renderAll();
   window.addEventListener('resize', applyView);
+  window.addEventListener('resize', fitSide);
   timer = setInterval(tick, POLL_MS);
   tick();
 })();

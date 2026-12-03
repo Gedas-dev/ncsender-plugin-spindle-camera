@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.3.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.3.1** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
 
@@ -30,19 +30,19 @@ A small camera window on top of ncSender. Switch it on under **View**. Needs ncS
 
 ![White paper under the crosshair, one press, and the yellow picture turns right](docs/demo-colour.gif)
 
-Put white paper under the crosshair and press **Set white balance from white paper**. Needs camera firmware 0.2 or newer.
+Under **Colour**, put white paper under the crosshair and press **Set white balance from white paper**. Needs camera firmware 0.2 or newer.
 
 ## Camera firmware over Wi-Fi
 
 ![Look for new firmware, press Update, and the camera restarts with the new firmware](docs/demo-firmware.gif)
 
-Under **Setup**, press **Look for new firmware**, then **Update the camera**. The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
+Under **Camera**, press **Look for new firmware**, then **Update the camera**. The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
 
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.3.0.zip`. Do not unzip it.
-3. **Open it:** **Tools -> Spindle Camera**. Under **Setup**, type the camera address and do the two calibration steps with the camera pointing straight down.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.3.1.zip`. Do not unzip it.
+3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
 

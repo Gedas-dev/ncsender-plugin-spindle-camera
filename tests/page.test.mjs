@@ -46,6 +46,19 @@ host.restart();
 
 const page = await browser.newPage();
 await page.setViewport({ width: 1320, height: 900 });
+// Controls live on seven tabs. A step that presses, types into or chooses in a control
+// on a tab that is not open first opens that tab, the way a user would.
+const openTabOf = (sel) => page.evaluate((sel) => {
+  const el = document.querySelector(sel), pane = el && el.closest('.sc-pane');
+  if (!pane || pane.classList.contains('sc-on')) return false;
+  const t = document.getElementById('sc-tab-' + pane.id.replace('sc-pane-', ''));
+  if (!t || getComputedStyle(t).display === 'none') return false;
+  t.click(); return true;
+}, sel).catch(() => false);
+for (const name of ['click', 'select', 'type', 'focus']) {
+  const real = page[name].bind(page);
+  page[name] = async (sel, ...rest) => { if (await openTabOf(sel)) await sleep(80); return real(sel, ...rest); };
+}
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -153,7 +166,7 @@ await sleep(1200);
 // ---- Zero, before calibration -------------------------------------------------
 await tab('zero');
 check('zero is off before calibration', [await disabled('sc-zero-cross'), await disabled('sc-move-tool'), await disabled('sc-move-cam')], [true, true, true]);
-check('and says why', await text('sc-zero-why'), 'Calibrate the camera first, under Setup.');
+check('and says why', await text('sc-zero-why'), 'Calibrate the camera first, under Calibrate.');
 await shot('3-zero-not-calibrated');
 
 // ---- Setup: calibrate ---------------------------------------------------------
