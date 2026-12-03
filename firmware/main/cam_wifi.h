@@ -34,6 +34,9 @@ esp_err_t cam_wifi_start(const char *hostname);
 /** true when running as the fallback access point instead of joining Wi-Fi. */
 bool cam_wifi_is_ap_mode(void);
 
+/** true while the camera is joined to the Wi-Fi network and has an address. */
+bool cam_wifi_has_ip(void);
+
 #ifdef __cplusplus
 }
 #endif

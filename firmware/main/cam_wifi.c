@@ -36,6 +36,11 @@ bool cam_wifi_is_ap_mode(void)
     return s_ap_mode;
 }
 
+bool cam_wifi_has_ip(void)
+{
+    return s_events != NULL && (xEventGroupGetBits(s_events) & GOT_IP_BIT) != 0;
+}
+
 /* Reads the block the flasher wrote. Leaves empty settings when there is none. */
 static void load_settings(void)
 {

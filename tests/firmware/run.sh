@@ -54,5 +54,78 @@ node make_block.mjs "$tmp/full.bin" 1 "MyWifi" "password123" ""
 head -c 20 "$tmp/full.bin" > "$tmp/short.bin"
 check "cut-off block is rejected" "$("$tmp/parse" "$tmp/short.bin")" "ok=0"
 
+# ---- Firmware update over Wi-Fi: the checks the camera makes before it takes a file ----
+${CC:-cc} -std=c11 -Wall -Wextra -Werror -I ../../firmware/main -o "$tmp/upd" update_check.c ../../firmware/main/cam_update_check.c
+
+# Who may start an update: no Origin (a script), or a page on this network. Never a page on the internet.
+for o in - "http://localhost:8090" "http://127.0.0.1:8090" "http://cnc-cam.local" "http://CNC-CAM.local" "http://shop-pc:8090" \
+         "http://192.168.1.50:8090" "http://10.0.0.7" "http://172.16.0.1" "http://172.31.255.255:81" "http://169.254.3.4" "http://100.100.1.2:8090" \
+         "https://ncsender.lan" "http://box.home.arpa" "http://[::1]:8090" "http://[fe80::1]" "http://[fd12:3456::1]:8090" "http://app.localhost:3000"; do
+  check "update allowed from $o" "$("$tmp/upd" origin "$o")" "local=1"
+done
+for o in "https://gedas-dev.github.io" "http://example.com" "https://evil.example/local" "http://8.8.8.8" "http://172.32.0.1" "http://172.15.0.1" \
+         "http://192.169.1.1" "http://11.0.0.1" "http://100.128.0.1" "http://1.2.3" "http://192.168.1" "http://192.168.1.50.evil.com" "http://999.1.1.1" \
+         "http://local.evil.com" "http://cnc-cam.local.evil.com" "http://localhost.evil.com" "null" "file://" "chrome-extension://abc" "" \
+         "http://" "http://:8090" "http://[2001:db8::1]" "http://[::1" "ftp://192.168.1.5" "http://192.168.1.5@evil.com" \
+         "http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.local"; do
+  want="local=0"; [ -z "$o" ] && want="local=1"      # an empty Origin is the same as none
+  check "update refused from '$o'" "$("$tmp/upd" origin "$o")" "$want"
+done
+
+# The real firmware files: each is taken by its own chip revisions and refused by the other.
+fw=../../docs/flasher/firmware
+latest=$(sed -n 's/^VERSION=//p' ../../firmware/build.sh)
+MAX=4194304
+for dir in "$fw"/cnccam-*/; do
+  v=$(basename "$dir")
+  check "$v rev3 file on a v3.1 chip" "$("$tmp/upd" head "$dir/ESP32-P4-rev3/app.bin" $MAX 301 | cut -d' ' -f1,3-)" "ok project=cnc_cam min=300 max=399"
+  check "$v rev1 file on a v1.3 chip" "$("$tmp/upd" head "$dir/ESP32-P4-rev1/app.bin" $MAX 103 | cut -d' ' -f1,3-)" "ok project=cnc_cam min=0 max=199"
+  check "$v rev3 file on a v1.3 chip is refused" "$("$tmp/upd" head "$dir/ESP32-P4-rev3/app.bin" $MAX 103)" "refused: This firmware is for a newer chip revision than this camera has. Use the other file (for chip revisions older than v3.0)."
+  check "$v rev1 file on a v3.0 chip is refused" "$("$tmp/upd" head "$dir/ESP32-P4-rev1/app.bin" $MAX 300)" "refused: This firmware is for an older chip revision than this camera has. Use the other file (for chip revision v3.0 or newer)."
+done
+app="$fw/cnccam-$latest/ESP32-P4-rev3/app.bin"
+check "the newest firmware file carries its version" "$("$tmp/upd" head "$app" $MAX 300 | cut -d' ' -f2)" "version=$latest"
+check "a file larger than the slot is refused" "$("$tmp/upd" head "$app" 1000000 300)" "refused: The file is larger than the space for firmware on the camera."
+check "firmware of another project is refused" "$("$tmp/upd" head "$app" $MAX 300 vacuum_gauge)" "refused: This firmware is for another device, not the CNC spindle camera."
+check "a project name that only starts the same is refused" "$("$tmp/upd" head "$app" $MAX 300 cnc_ca)" "refused: This firmware is for another device, not the CNC spindle camera."
+check "the bootloader is not taken as firmware" "$("$tmp/upd" head "$fw/cnccam-$latest/ESP32-P4-rev3/bootloader.bin" $MAX 300)" "refused: This is not a firmware file. Use the file named app.bin."
+check "the partition table is not taken as firmware" "$("$tmp/upd" head "$fw/cnccam-$latest/ESP32-P4-rev3/partitions.bin" $MAX 300)" "refused: This is not a firmware file. Use the file named app.bin."
+: > "$tmp/empty.bin"
+check "an empty file is refused" "$("$tmp/upd" head "$tmp/empty.bin" $MAX 300)" "refused: The file is empty."
+head -c 100 "$app" > "$tmp/cut.bin"
+check "a file cut off in its head is refused" "$("$tmp/upd" head "$tmp/cut.bin" $MAX 300)" "refused: This is not a firmware file (it is too small)."
+head -c 4096 /dev/urandom > "$tmp/noise.bin"; printf '\000' | dd of="$tmp/noise.bin" bs=1 seek=0 conv=notrunc status=none
+check "random bytes are refused" "$("$tmp/upd" head "$tmp/noise.bin" $MAX 300)" "refused: This is not a firmware file. Use the file named app.bin."
+cp "$app" "$tmp/chip.bin"; printf '\011' | dd of="$tmp/chip.bin" bs=1 seek=12 conv=notrunc status=none
+check "firmware for another kind of chip is refused" "$("$tmp/upd" head "$tmp/chip.bin" $MAX 300)" "refused: This firmware is for another kind of chip, not the ESP32-P4."
+printf '<html><body>Not Found</body></html>' > "$tmp/page.bin"
+check "a web page saved as app.bin is refused" "$("$tmp/upd" head "$tmp/page.bin" $MAX 300)" "refused: This is not a firmware file (it is too small)."
+
+# One version everywhere, and the flasher writes what the partition table expects.
+check "the version in CMakeLists.txt is the version in build.sh" "$(sed -n 's/^set(PROJECT_VER "\(.*\)")$/\1/p' ../../firmware/CMakeLists.txt)" "$latest"
+check "the version in cam_update.h is the version in build.sh" "$(sed -n 's/^#define CAM_FW_VERSION "\(.*\)"$/\1/p' ../../firmware/main/cam_update.h)" "$latest"
+check "the flasher's newest firmware is that version, with the right addresses" "$(node -e '
+  const m = require("../../docs/flasher/manifest.json").firmwares[0], csv = require("fs").readFileSync("../../firmware/partitions.csv", "utf8");
+  const at = (name) => parseInt(new RegExp("^" + name + ",[^,]*,[^,]*,\\s*(0x[0-9a-fA-F]+)", "m").exec(csv)[1], 16);
+  const b = m.builds["ESP32-P4"], out = [m.version, b.settingsAddress === at("camcfg")];
+  for (const v of b.variants) { const p = Object.fromEntries(v.parts.map((x) => [x.path.split("/").pop(), x.address])); out.push(v.id, p["app.bin"] === at("ota_0"), p["otadata.bin"] === at("otadata"), p["partitions.bin"] === 0x8000, p["bootloader.bin"] === 0x2000, v.parts.every((x) => x.path.includes("cnccam-" + m.version + "/") && require("fs").existsSync("../../docs/flasher/" + x.path))); }
+  console.log(out.join(" "));')" "$latest true rev3 true true true true true rev1 true true true true true"
+check "the blank otadata the flasher writes is the size of its partition, all erased" "$(node -e '
+  const fs = require("fs"); const out = [];
+  for (const v of ["rev3", "rev1"]) { const b = fs.readFileSync("../../docs/flasher/firmware/cnccam-'"$latest"'/ESP32-P4-" + v + "/otadata.bin"); out.push(b.length, b.every((x) => x === 0xff)); }
+  console.log(out.join(" "));')" "8192 true 8192 true"
+check "the firmware slots do not overlap and fit the 16 MB flash" "$(node -e '
+  const rows = require("fs").readFileSync("../../firmware/partitions.csv", "utf8").split("\n").filter((l) => l && l[0] !== "#").map((l) => l.split(",").map((x) => x.trim()));
+  const size = (s) => /M$/.test(s) ? parseInt(s) * 1048576 : parseInt(s, 16);
+  const p = rows.map((r) => ({ name: r[0], type: r[1], at: parseInt(r[3], 16), end: parseInt(r[3], 16) + size(r[4]) })).sort((a, b) => a.at - b.at);
+  let ok = p[0].at >= 0x9000 && p[p.length - 1].end <= 16 * 1048576;
+  for (let i = 1; i < p.length; i++) ok = ok && p[i].at >= p[i - 1].end;
+  ok = ok && p.filter((x) => x.type === "app").every((x) => x.at % 0x10000 === 0);
+  console.log(ok, p.filter((x) => x.type === "app").map((x) => x.name + "=" + (x.end - x.at)).join(" "));')" "true ota_0=4194304 ota_1=4194304"
+
+# What the firmware README promises is what the code does.
+check "new firmware has 2 minutes to get on the network, as the README says" "$(sed -n 's/^#define CONFIRM_WAIT_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_update.c) $(grep -c 'does not get on the network within 2 minutes' ../../firmware/README.md)" "120 1"
+check "the update needs the header the README names" "$(grep -c '#define UPDATE_HEADER       "X-CncCam-Update"' ../../firmware/main/cam_update.c) $(grep -c 'curl -H "X-CncCam-Update: 1" --data-binary @app.bin http://cnc-cam.local/api/update' ../../firmware/README.md)" "1 1"
+
 echo
-if [ "$fails" -eq 0 ]; then echo "All settings block checks passed."; else echo "$fails check(s) FAILED."; exit 1; fi
+if [ "$fails" -eq 0 ]; then echo "All firmware checks passed."; else echo "$fails check(s) FAILED."; exit 1; fi

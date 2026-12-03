@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import puppeteer from 'puppeteer-core';
-import { startSim } from './sim-ncsender.mjs';
+import { startSim, makeFirmware, FIRMWARE_SITE } from './sim-ncsender.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(HERE, 'shots');
@@ -616,6 +616,212 @@ await page.evaluate(() => window.openPlugin());
 await waitText('sc-cam-text', /Camera live/);
 await sleep(1300);
 
+// ---- Camera firmware over Wi-Fi --------------------------------------------------------
+// The window gets the firmware file from the project's page (simulated here) and sends it to the camera.
+const sentBeforeFirmware = sim.sent.length;
+const fwm = sim.firmware;
+const listOf = (version, more) => Object.assign({ firmwares: [{ id: 'cnc-cam', kind: 'camera', version, builds: { 'ESP32-P4': { settingsAddress: 4259840, variants: [
+  { id: 'rev3', parts: [{ path: `firmware/cnccam-${version}/ESP32-P4-rev3/bootloader.bin`, address: 8192 }, { path: `firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`, address: 65536 }, { path: `firmware/cnccam-${version}/ESP32-P4-rev3/otadata.bin`, address: 4263936 }] },
+  { id: 'rev1', parts: [{ path: `firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`, address: 65536 }] }] } } },
+  { id: 'cnc-cam-0.2', kind: 'camera', version: '0.2', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.2/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] }, more || {});
+const publish = (version, files) => { sim.site.manifest = listOf(version); sim.site.files = files || { [`firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`]: makeFirmware({ version }), [`firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`]: makeFirmware({ version, min: 0, max: 199 }) }; sim.site.asked = []; };
+const fwState = async () => [await text('sc-fw-now'), await text('sc-fw-note'), await disabled('sc-fw-check'), await page.$eval('#sc-fw-go', (e) => (getComputedStyle(e).display === 'none' ? null : e.textContent))];
+const reopenSetup = async () => {
+  await page.evaluate(() => window.closePlugin()); await sleep(300);
+  await page.evaluate(() => window.openPlugin()); await waitText('sc-cam-text', /Camera live/); await tab('setup');
+};
+const look = async () => { await page.click('#sc-fw-check'); await page.waitForFunction(() => !/Looking for/.test(document.getElementById('sc-fw-note').textContent) && !document.getElementById('sc-fw-check').disabled, { timeout: 8000 }); };
+const update = async (answer) => { await page.click('#sc-fw-go'); await page.click(answer === 'cancel' ? '#sc-confirm-no' : '#sc-confirm-yes'); };
+const RUNS3 = 'The camera runs firmware 0.3 (for chip revision v3.0 or newer).';
+check('the real address of the firmware page is in the window once (the simulator points it at its own copy)', fs.readFileSync(path.join(HERE, '..', 'plugin', 'config.html'), 'utf8').split(FIRMWARE_SITE).length - 1, 1);
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+// Found by looking at the recorded animation: a button marked hidden was still on the screen.
+check('nothing marked as hidden can be seen, on any tab', await (async () => { const seen = []; for (const t of ['view', 'zero', 'measure', 'setup']) { await tab(t); seen.push(...await page.evaluate(() => Array.from(document.querySelectorAll('#sc-root [hidden]')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id || e.className))); } return seen; })(), []);
+check('camera firmware: the window says which firmware the camera runs, and offers its update page', [await fwState(), await page.$eval('#sc-fw-page', (e) => [getComputedStyle(e).display === 'none', e.getAttribute('href')])], [[RUNS3, '', false, null], [false, 'http://127.0.0.1/update']]);
+publish('0.3');
+await look();
+check('camera firmware: the newest is already on the camera', await fwState(), [RUNS3, 'The camera has the newest firmware.', false, 'Send firmware 0.3 again']);
+publish('0.2');
+await look();
+check('camera firmware: the camera is ahead of the published firmware, so nothing is offered', await fwState(), [RUNS3, 'The camera has newer firmware than the published one (0.2).', false, null]);
+publish('0.4');
+await look();
+check('camera firmware: a newer one is offered', await fwState(), [RUNS3, 'Firmware 0.4 is available.', false, 'Update the camera to 0.4']);
+await shot('20-firmware-available');
+await update('cancel');
+await sleep(500);
+check('camera firmware: it asks first, and Cancel sends nothing', [fwm.uploads.length, sim.site.asked.filter((n) => /app\.bin/.test(n)).length, await fwState()], [0, 0, [RUNS3, 'Firmware 0.4 is available.', false, 'Update the camera to 0.4']]);
+await page.click('#sc-fw-go');
+check('camera firmware: the question says what happens', await text('sc-confirm-text'), 'Send firmware 0.4 to the camera over Wi-Fi? The picture stops for about half a minute. Do not switch the camera off.');
+await page.evaluate(() => { window.fwSteps = []; new MutationObserver(() => window.fwSteps.push(document.getElementById('sc-fw-note').textContent)).observe(document.getElementById('sc-fw-note'), { childList: true, characterData: true, subtree: true }); });
+await page.click('#sc-confirm-yes');
+await page.click('#sc-confirm-yes').catch(() => {});                      // a double click must not send it twice
+await sleep(150);
+check('camera firmware: during the update its buttons are off', [await disabled('sc-fw-check'), await page.$eval('#sc-fw-go', (e) => getComputedStyle(e).display === 'none')], [true, true]);
+await page.$eval('#sc-fw-go', (e) => e.click());                           // the hidden button, pressed by a script or a key
+check('camera firmware: during the update a second update cannot be started', await page.$eval('#sc-confirm', (e) => e.hidden), true);
+await waitText('sc-msg', /now runs firmware|did not|not finish|lost|went back/, 30000);
+const steps = new Set(await page.evaluate(() => window.fwSteps));
+check('camera firmware: sent once, marked as an update, the file for this chip revision, and the camera runs it', [await text('sc-msg'), fwm.version, fwm.running, fwm.uploads, sim.site.asked.filter((n) => /app\.bin/.test(n))],
+  ['The camera now runs firmware 0.4.', '0.4', 'ota_1', [{ bytes: 300000, marked: '1', version: '0.4' }], ['firmware/cnccam-0.4/ESP32-P4-rev3/app.bin']]);
+check('camera firmware: it said what it was doing on the way', ['Getting firmware 0.4 from the internet …', 'Sending the firmware to the camera …', 'The camera has checked the firmware and is restarting …'].filter((t) => !steps.has(t)), []);
+check('camera firmware: afterwards the window shows the new firmware and has nothing more to offer', await fwState(), ['The camera runs firmware 0.4 (for chip revision v3.0 or newer).', 'The camera has the newest firmware.', false, 'Send firmware 0.4 again']);
+await waitText('sc-cam-text', /Camera live/, 15000);
+check('camera firmware: the picture comes back by itself after the camera restarted', [await text('sc-cam-text'), sim.streams], ['Camera live', 1]);
+
+// A camera with an older chip gets the other file.
+fwm.build = 'rev1'; fwm.chipRevision = 103; fwm.uploads = [];
+publish('0.5');
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+await look();
+check('camera firmware: an older chip is told so, and offered the update', await fwState(), ['The camera runs firmware 0.4 (for chip revisions older than v3.0).', 'Firmware 0.5 is available.', false, 'Update the camera to 0.5']);
+await update();
+await waitText('sc-msg', /now runs firmware|did not|not finish|lost|went back/, 30000);
+check('camera firmware: the older chip got the file made for it', [await text('sc-msg'), sim.site.asked.filter((n) => /app\.bin/.test(n)), fwm.running], ['The camera now runs firmware 0.5.', ['firmware/cnccam-0.5/ESP32-P4-rev1/app.bin'], 'ota_0']);
+fwm.build = 'rev3'; fwm.chipRevision = 301; fwm.version = '0.3'; fwm.uploads = [];
+await waitText('sc-cam-text', /Camera live/, 15000);
+
+// Not while a job runs, and not when that is not known.
+publish('0.4');
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+await look();
+for (const [name, state, want] of [
+  ['a job is running', { machineStatus: 'Run', jobStatus: 'running' }, 'A job is running or paused. Update the camera when no job is running.'],
+  ['a job is paused', { machineStatus: 'Hold:0', jobStatus: 'paused' }, 'A job is running or paused. Update the camera when no job is running.'],
+  ['the job state is not known', { machineStatus: 'Idle', jobStatus: 'resuming' }, 'A job is running or paused. Update the camera when no job is running.']
+]) {
+  const keep = Object.assign({}, sim.state);
+  Object.assign(sim.state, state);
+  await sleep(1000);
+  await page.click('#sc-fw-go');
+  await sleep(400);
+  check('camera firmware, ' + name + ': refused with the reason, nothing fetched or sent', [await text('sc-msg'), await page.$eval('#sc-confirm', (e) => e.hidden), fwm.uploads.length, sim.site.asked.filter((n) => /app\.bin/.test(n)).length], [want, true, 0, 0]);
+  sim.state = keep;
+  await sleep(1000);
+}
+// The job starts between the question and the answer.
+await page.click('#sc-fw-go');
+Object.assign(sim.state, { machineStatus: 'Run', jobStatus: 'running' });
+await sleep(1000);
+await page.click('#sc-confirm-yes');
+await sleep(600);
+check('camera firmware, a job starts while the question is open: refused at Yes', [await text('sc-msg'), fwm.uploads.length], ['A job is running or paused. Update the camera when no job is running.', 0]);
+Object.assign(sim.state, { machineStatus: 'Idle', jobStatus: null });
+sim.hook = async (kind, req, res) => { if (kind !== 'request') return false; held.push(res); return true; };
+await sleep(3200);
+await page.click('#sc-fw-go');
+await sleep(400);
+check('camera firmware, ncSender is not answering: refused, because a job may be running', [await text('sc-msg'), fwm.uploads.length], ['ncSender is not answering, so it is not known whether a job is running. The camera is not updated now.', 0]);
+sim.hook = null; held.splice(0).forEach((res) => res.destroy());
+await waitText('sc-mach-text', /^Idle$/, 8000);
+
+// What can go wrong with the file, and with the camera's answer. The camera keeps its firmware every time.
+const rev3File = 'firmware/cnccam-0.4/ESP32-P4-rev3/app.bin';
+for (const [name, file, want] of [
+  ['the file is not on the page', null, 'Could not get the firmware file from the internet. Nothing was sent to the camera.'],
+  ['a web page comes instead of the file', Buffer.from('<html><body>Not Found</body></html>'.repeat(20)), 'What came from the internet is not a firmware file. Nothing was sent to the camera.'],
+  ['the file is empty', Buffer.alloc(0), 'What came from the internet is not a firmware file. Nothing was sent to the camera.'],
+  ['the file is larger than the camera has room for', makeFirmware({ version: '0.4', size: 4194304 + 4096 }), 'The firmware file is larger than the space for firmware on the camera. Nothing was sent.'],
+  ['the file is for a newer chip than the camera has', makeFirmware({ version: '0.4', min: 400, max: 499 }), 'This firmware is for a newer chip revision than this camera has. Use the other file (for chip revisions older than v3.0).'],
+  ['the file is for another device', makeFirmware({ version: '0.4', project: 'vacuum_gauge' }), 'This firmware is for another device, not the CNC spindle camera.'],
+  ['the file is for another kind of chip', makeFirmware({ version: '0.4', chip: 9 }), 'This firmware is for another kind of chip, not the ESP32-P4.'],
+  ['the file arrives damaged', makeFirmware({ version: '0.4', damaged: true }), 'The file arrived damaged or is not complete. The camera keeps its firmware. Try again.']
+]) {
+  sim.site.files = file === null ? {} : { [rev3File]: file };
+  const before = fwm.uploads.length;
+  await update();
+  await waitText('sc-msg', /now runs firmware|Nothing was sent|This firmware|damaged|did not|not finish|lost|went back/, 30000);
+  await sleep(300);
+  check('camera firmware, ' + name + ': it says what is wrong and the camera keeps its firmware', [await text('sc-msg'), fwm.version, fwm.running, fwm.uploads.length - before <= 1, await fwState()], [want, '0.3', 'ota_0', true, [RUNS3, 'Firmware 0.4 is available.', false, 'Update the camera to 0.4']]);
+}
+sim.site.files = { [rev3File]: makeFirmware({ version: '0.4' }) };
+// The camera's answer.
+for (const [name, hook, want] of [
+  ['the connection breaks while sending', async (req) => { if (req.method !== 'POST') return false; req.socket.destroy(); return true; }, 'The connection to the camera was lost while sending. The camera keeps the firmware it has.'],
+  ['the camera answers with nonsense', async (req, res, url, cors) => { if (req.method !== 'POST') return false; for await (const c of req) { void c; } res.writeHead(200, Object.assign({ 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': req.headers.origin }, {})); res.end('{"ok":true}'); return true; }, 'The camera did not take the firmware. It keeps the firmware it has.'],
+  ['the camera answers with a web page', async (req, res) => { if (req.method !== 'POST') return false; for await (const c of req) { void c; } res.writeHead(500, { 'Content-Type': 'text/html', 'Access-Control-Allow-Origin': req.headers.origin }); res.end('<h1>Error</h1>'); return true; }, 'The camera did not take the firmware. It keeps the firmware it has.'],
+  ['an update is already running on the camera', async (req, res) => { if (req.method !== 'POST') return false; for await (const c of req) { void c; } res.writeHead(409, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': req.headers.origin }); res.end(JSON.stringify({ ok: false, error: 'An update is already running.' })); return true; }, 'An update is already running.']
+]) {
+  fwm.hook = hook;
+  await update();
+  await waitText('sc-msg', /now runs firmware|lost|did not take|already running|not finish|went back/, 30000);
+  check('camera firmware, ' + name + ': it says so and the camera keeps its firmware', [await text('sc-msg'), fwm.version, fwm.running], [want, '0.3', 'ota_0']);
+  fwm.hook = null;
+  await sleep(300);
+}
+
+// The list of firmware on the internet.
+const noList = 'Could not get the list of firmware from the internet. On a computer with internet, download the firmware file and send it from the camera\'s update page.';
+const wrongPath = (p) => { const m = listOf('0.4'); m.firmwares[0].builds['ESP32-P4'].variants[0].parts[1].path = p; return m; };
+for (const [name, manifest] of [
+  ['no internet (not found)', null], ['a web page instead of the list', '<html><body>Sign in</body></html>'], ['an empty object', {}], ['a list that is text', { firmwares: 'x' }],
+  ['no camera firmware in it', { firmwares: [{ id: 'vacuum-gauge', version: '9.9' }] }], ['a version that is not a version', listOf('newest')],
+  ['no file for this chip revision', (() => { const m = listOf('0.4'); m.firmwares[0].builds['ESP32-P4'].variants.shift(); return m; })()],
+  ['a file address that leaves the project\'s page', wrongPath('https://evil.example/app.bin')], ['a file address that climbs out of its folder', wrongPath('firmware/../../other/app.bin')],
+  ['a file address from the top of the site', wrongPath('/other-project/app.bin')], ['a file address with odd characters', wrongPath('firmware/app.bin?x=<script>/app.bin')]
+]) {
+  sim.site.manifest = manifest;
+  await look();
+  check('camera firmware, the list from the internet is ' + name + ': it says so and offers nothing', await fwState(), [RUNS3, noList, false, null]);
+}
+publish('0.4');
+
+// Cameras that cannot take an update over Wi-Fi.
+fwm.possible = false;
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+check('camera firmware, a camera with one firmware slot: told to flash once by USB, nothing to press', await fwState(), [RUNS3, 'This camera has one firmware slot only. Flash it once by USB with the camera flasher. After that, updates go over Wi-Fi.', true, null]);
+fwm.possible = true; fwm.has = false;
+await reopenSetup();
+await waitText('sc-fw-now', /cannot take/);
+check('camera firmware, firmware 0.2 or older: told to flash 0.3 once by USB, nothing to press', [await fwState(), await page.$eval('#sc-fw-page', (e) => getComputedStyle(e).display === 'none')], [['This camera\'s firmware cannot take new firmware over Wi-Fi yet. Flash camera firmware 0.3 or newer once by USB with the camera flasher. After that, updates go over Wi-Fi.', '', true, null], true]);
+fwm.has = true;
+for (const [name, body] of [['a version that is not a version', { ok: true, firmware: 'latest', build: 'rev3', update: { possible: true, max: 4194304, running: 'ota_0' } }], ['an unknown chip build', { ok: true, firmware: '0.3', build: 'rev9', update: { possible: true } }],
+  ['"ok" missing', { firmware: '0.3', build: 'rev3' }], ['a list', [1, 2]], ['a web page', '<html>']]) {
+  fwm.hook = async (req, res, url, cors) => { res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(typeof body === 'string' ? body : JSON.stringify(body)); return true; };
+  await reopenSetup();
+  await waitText('sc-fw-now', /does not understand|runs firmware|cannot take/);
+  check('camera firmware, the camera answers with ' + name + ': not understood, nothing to press', await fwState(), ['The camera gave an answer about its firmware that this plugin does not understand.', '', true, null]);
+}
+fwm.hook = null;
+// An answer that only lacks the update details counts as a camera that cannot update.
+fwm.hook = async (req, res, url, cors) => { res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(JSON.stringify({ ok: true, firmware: '0.3', build: 'rev3', update: 'yes' })); return true; };
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+check('camera firmware, no update details in the answer: treated as one firmware slot', (await fwState()).slice(2), [true, null]);
+fwm.hook = null;
+
+// The new firmware does not start and the camera goes back; and a camera that does not come back at all.
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+await look();
+fwm.after = 'old';
+await update();
+await waitText('sc-msg', /now runs firmware|went back|not come back|not finish/, 45000);
+check('camera firmware, the new firmware does not start: it says the camera went back to its firmware', [await text('sc-msg'), await fwState()], ['The new firmware did not start, so the camera went back to firmware 0.3.', [RUNS3, 'Firmware 0.4 is available.', false, 'Update the camera to 0.4']]);
+await waitText('sc-cam-text', /Camera live/, 15000);
+fwm.after = 'gone';
+await update();
+await waitText('sc-msg', /now runs firmware|went back|not come back|not finish/, 110000);
+check('camera firmware, the camera does not come back: it says so after a minute and a half and the buttons work again', [await text('sc-msg'), await disabled('sc-fw-check')], ['The camera has not come back yet. Give it a minute. If it does not come back, switch it off and on.', false]);
+fwm.after = 'new'; fwm.down = false; fwm.busy = false; fwm.version = '0.3'; fwm.running = 'ota_0';
+
+// Another kind of camera.
+await page.$eval('#sc-camera', (e) => { e.value = 'http://127.0.0.1:81/stream'; });
+await page.click('#sc-camera-save');
+await sleep(800);
+check('camera firmware, another kind of camera: no update over Wi-Fi is offered', [await fwState(), await page.$eval('#sc-fw-page', (e) => getComputedStyle(e).display === 'none')], [['Updating over Wi-Fi is for this project\'s camera. Another kind of camera is updated its own way.', '', true, null], true]);
+await page.$eval('#sc-camera', (e) => { e.value = '127.0.0.1'; });
+await page.click('#sc-camera-save');
+await waitText('sc-cam-text', /Camera live/, 15000);
+await waitText('sc-fw-now', /runs firmware/);
+check('camera firmware: none of this sends anything to the machine', sim.sent.length, sentBeforeFirmware);
+await tab('view');
+await sleep(1500);                       // the address save above restarts the plugin script half a second later
+
 // ---- The floating camera window -------------------------------------------------------
 const sentBeforeFloat = sim.sent.length;
 await tab('view');
@@ -819,7 +1025,7 @@ await page.$eval('#sc-float', (e) => e.scrollIntoView());
 await shot('18-view-float-settings');
 
 // Expected in the browser's console: the refused test addresses, and the first camera firmware's "not found" for /api/picture.
-check('no page errors', errors.filter((e) => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(e) && !/api\/picture.*blocked by CORS policy/.test(e)), []);
+check('no page errors', errors.filter((e) => !/ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE|ERR_CONNECTION_RESET|Failed to load resource/.test(e) && !/api\/(picture|firmware).*blocked by CORS policy/.test(e)), []);
 
 await browser.close();
 await host.close();

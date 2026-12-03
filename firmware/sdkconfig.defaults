@@ -9,3 +9,7 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 
 CONFIG_VFS_MAX_COUNT=10
+
+# Firmware update over Wi-Fi: new firmware is kept only after it has started and
+# got on the network; otherwise the bootloader goes back to the one before.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
