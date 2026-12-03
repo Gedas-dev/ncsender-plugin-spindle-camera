@@ -5,6 +5,8 @@
   "scripts": {
     "test": "node tests/commands.test.cjs",
     "test:page": "node tests/page.test.mjs",
+    "test:fit": "node tests/fit.test.mjs",
+    "test:all": "node tests/all.mjs",
     "demo": "node tests/make-demo.mjs"
   },
   "devDependencies": {
