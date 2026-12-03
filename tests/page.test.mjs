@@ -584,8 +584,13 @@ await sleep(3000);
 await tab('view');
 check('bug hunt, camera address changed during the white balance: it stops and sends nothing more', [saidAtChange, sim.picture.calls.length - callsAtChange, await disabled('sc-pic-white')], ['The camera address changed. The white balance was not finished.', 0, false]);
 await tab('setup');
-await page.$eval('#sc-camera', (e) => { e.value = '127.0.0.1'; });
-await page.click('#sc-camera-save');
+// From the moment a new address is saved the colour controls are off, until the new camera has given its settings:
+// a press in between would go to the camera that is no longer in the window.
+check('bug hunt, a new camera address: the colour controls are off at once, not at the next refresh', await page.evaluate(() => {
+  document.getElementById('sc-camera').value = '127.0.0.1';
+  document.getElementById('sc-camera-save').click();
+  return [document.getElementById('sc-pic-red').disabled, document.getElementById('sc-pic-reset').disabled, document.getElementById('sc-pic-white').disabled];
+}), [true, true, true]);
 await waitText('sc-cam-text', /Camera live/);
 await tab('view');
 await page.waitForFunction(() => !document.getElementById('sc-pic-white').disabled, { timeout: 6000 });

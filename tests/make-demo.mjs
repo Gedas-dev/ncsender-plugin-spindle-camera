@@ -169,7 +169,7 @@ for (const [x, y] of [[180, 95], [170, 105], [160, 95]]) {
 await page.waitForFunction(() => { const b = document.getElementById("sc-zero-centre"); return b && !b.disabled; }, { timeout: 8000 });
 await hold(4);
 
-gif('demo.gif', 840, 8);            // the longest one: smaller and fewer frames a second keep it under about 2 MB
+gif('demo.gif', 760, 8);            // the longest one: smaller and fewer frames a second keep it under about 2 MB
 
 // ======== docs/demo-float.gif: the floating camera window ==============================
 await click('#sc-tab-view');

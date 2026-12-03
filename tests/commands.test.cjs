@@ -179,7 +179,14 @@ test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window of
   assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize']).sort());
 });
 
-test('manifest: id, beta version, files that exist, no network permission', () => {
+test('settings saved by 0.1.0-beta.2 load unchanged', () => {
+  const old = { camera: 'cnc-cam.local', rotate: 180, flipH: false, flipV: true, crosshair: 'both', color: 'cyan', circle: 20, zoom: 1.5,
+    offset: { x: -35.5, y: 12.25, z: -8, at: 1760000000000 }, toolMark: { x: 100, y: 50, z: -8 }, points: [{ x: 1, y: 2 }], float: true, floatSize: 520 };
+  const h = boot(old);
+  assert.deepStrictEqual(h.cfg, old);
+});
+
+test('manifest: id, version, files that exist, no network permission', () => {
   assert.strictEqual(MANIFEST.id, 'community.spindle-camera');
   assert.ok(/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(MANIFEST.version), 'version: ' + MANIFEST.version);
   for (const f of [MANIFEST.commands, MANIFEST.configUi, MANIFEST.icon, MANIFEST.toolMenu[0].icon, MANIFEST.overlay.page]) {
