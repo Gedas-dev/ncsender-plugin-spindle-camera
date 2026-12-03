@@ -74,8 +74,11 @@
   #sc-root .sc-pos { font-variant-numeric: tabular-nums; white-space: nowrap; }
   #sc-root .sc-pos span { color: var(--color-text-secondary, #9aa7b3); margin-right: 3px; }
   #sc-root .sc-pos b { font-weight: 600; margin-right: 10px; }
-  #sc-root .sc-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.9em, 1fr)); gap: 2px; border-bottom: 1px solid var(--sc-line); margin-bottom: 12px; }
-  #sc-root .sc-tab { transition: color 0.18s ease, border-color 0.18s ease; padding: 0.55em 0.3em; border: 0; border-bottom: 2px solid transparent; text-align: center; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  #sc-root .sc-tabs { display: flex; flex-wrap: wrap; gap: 0 2px; border-bottom: 1px solid var(--sc-line); margin-bottom: 12px; }
+  #sc-root .sc-tab { transition: color 0.18s ease, border-color 0.18s ease; flex: 1 1 auto; padding: 0.55em 0.35em; border: 0; border-bottom: 2px solid transparent; border-radius: 0; text-align: center; background: none; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  /* No browser focus ring after a mouse click; a quiet one for the keyboard. */
+  #sc-root .sc-tab:focus, #sc-root .sc-btn:focus { outline: none; }
+  #sc-root .sc-tab:focus-visible, #sc-root .sc-btn:focus-visible { outline: 2px solid var(--color-accent, #1abc9c); outline-offset: -2px; }
   #sc-root .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-pane { display: none; }
   #sc-root .sc-pane.sc-on { display: block; }
@@ -908,7 +911,7 @@
     var s = steady();
     if (!s.ok) return s.why;
     if (!cfg.offset) return 'Calibrate the camera first, under Calibrate.';
-    if (!inStep()) return 'Saving the calibration …';
+    if (!inStep()) return 'Saving the settings …';
     return '';
   }
 

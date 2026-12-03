@@ -65,7 +65,7 @@ async function picture(x, y) {
   return painter.screenshot({ type: 'jpeg', quality: 82 });
 }
 
-const start = { x: 127, y: 73 };
+const start = { x: 120, y: 60 };
 const host = await startSim({ port: 8090, cameraPort: 81, frame: await picture(start.x, start.y) });
 const sim = host.sim;
 sim.settings = { camera: '127.0.0.1', offset: { x: 40, y: -20, z: -10, at: Date.now() } };
@@ -135,10 +135,21 @@ async function zoom(v) {
   await sleep(120); await snap(0.14);
 }
 
-// 1. Jog the crosshair onto the mark.
+// 1. Jog the crosshair onto the mark with the jog buttons, in 10 mm steps.
 await hold(1.2);
-await jog(140, 80, 12);
+async function press(sel, times) {
+  for (let i = 0; i < times; i++) {
+    await click(sel);
+    host.setFrame(await picture(sim.state.mpos.x, sim.state.mpos.y));
+    await sleep(450); await snap(0.15);
+  }
+}
+await click('#sc-tab-jog');
+await click('#sc-jog-steps [data-step="10"]');
+await press('#sc-jog-xp', 2);
+await press('#sc-jog-yp', 2);
 await hold(0.8);
+await click('#sc-tab-view');
 
 // 2. Zoom in to see it is exact, and back.
 await pointAt('#sc-zoom');
@@ -147,13 +158,11 @@ await hold(1.2);
 for (const v of [3, 2, 1]) await zoom(v);
 await sleep(1300);                      // let the view settings save
 
-// The small window: from the "How it works" loop to the live map.
+// 3. Set X/Y zero there. The small window goes from the "How it works" loop to the live map.
+await click('#sc-tab-zero');
 await watch(1.5);
 await click('#sc-motion-mode');
 await watch(0.8);
-
-// 3. Set X/Y zero there.
-await click('#sc-tab-zero');
 await click('#sc-zero-cross');
 await hold(1.4);
 await click('#sc-confirm-yes');
@@ -211,6 +220,7 @@ sim.capture = async (pic) => { gains = { red: pic.red, blue: pic.blue }; return 
 host.setFrame(await picture(sim.state.mpos.x, sim.state.mpos.y));
 await page.evaluate(() => window.openPlugin());
 await page.waitForFunction(() => /Camera live/.test(document.getElementById('sc-cam-text').textContent), { timeout: 8000 });
+await click('#sc-tab-colour');
 await page.waitForFunction(() => !document.getElementById('sc-pic-white').disabled, { timeout: 8000 });
 await page.$eval('#sc-pic-white', (e) => e.scrollIntoView({ block: 'start' }));
 // While the balance runs, the video follows the camera's gains.
@@ -236,7 +246,7 @@ await page.evaluate(() => window.closePlugin());
 await sleep(400);
 await page.evaluate(() => window.openPlugin());
 await page.waitForFunction(() => /Camera live/.test(document.getElementById('sc-cam-text').textContent), { timeout: 8000 });
-await click('#sc-tab-setup');
+await click('#sc-tab-camera');
 await page.waitForFunction(() => /runs firmware/.test(document.getElementById('sc-fw-now').textContent), { timeout: 8000 });
 await page.$eval('#sc-fw-now', (e) => e.scrollIntoView({ block: 'center' }));
 await watch(1.4);
