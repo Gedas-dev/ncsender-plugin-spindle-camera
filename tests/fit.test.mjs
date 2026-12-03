@@ -5,7 +5,7 @@ import puppeteer from 'puppeteer-core';
 import { startSim } from './sim-ncsender.mjs';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
-const host = await startSim({ port: 8091, cameraPort: 82, frame: Buffer.alloc(10) });
+const host = await startSim({ port: 8091, cameraPort: 82, cameraPagePort: 8093, frame: Buffer.alloc(10) });
 host.sim.settings = { camera: '127.0.0.1', offset: { x: 15, y: 0 }, points: [{ x: 1, y: 2 }, { x: 5, y: 2 }, { x: 3, y: 6 }] };
 host.restart();
 const page = await browser.newPage();
