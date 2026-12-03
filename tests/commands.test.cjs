@@ -27,7 +27,7 @@ function boot(saved, state, opts) {
   const pluginContext = {
     log: () => { throw new Error('pluginContext.log must never be called: it crashes the packaged app'); },
     showNotice: (title, message, details) => h.notices.push({ title, message, details }),
-    sendCommand: (line, shown) => { h.sent.push({ line, shown }); },
+    sendCommand: (line, shown) => { if (h.sendThrows) throw new Error('host fault while sending'); h.sent.push({ line, shown }); },
     getServerState: () => { if (h.stateThrows) throw new Error('host fault'); return h.state === null ? null : JSON.parse(JSON.stringify(h.state)); },
     setInterval: (fn, ms) => { h.timers.push({ fn, ms }); return h.timers.length; }
   };
@@ -742,6 +742,21 @@ test('jog: the status reports the last jog, and a host fault while sending is re
   const r = h2.ask({ action: 'jog', dir: 'y+', step: 1, feed: 2000 });
   assert.strictEqual(r.ok, false);
   assert.strictEqual(h2.sent.length, 0);
+  // Found in the bug hunt: a host that fails while sending must give an answer, not an exception.
+  const h3 = boot();
+  h3.sendThrows = true;
+  const r3 = h3.ask({ action: 'jog', dir: 'x-', step: 1, feed: 2000 });
+  assert.strictEqual(r3.ok, false);
+  assert.ok(/Could not jog: host fault while sending/.test(r3.error), r3.error);
+});
+
+test('jog: the status says when and why the jog buttons are off', () => {
+  assert.strictEqual(boot().ask({ action: 'status' }).jogBlocked, '');
+  for (const [name, state, why] of BLOCKED_STATES) {
+    const st = boot(undefined, state).ask({ action: 'status' });
+    if (name === 'jogging') { assert.strictEqual(st.jogBlocked, '', name); continue; }
+    assert.ok(why.test(st.jogBlocked), name + ': ' + st.jogBlocked);
+  }
 });
 
 test('jog: the window offers exactly the steps and feeds the script accepts', () => {
@@ -837,6 +852,12 @@ test('numbers the README gives are the numbers in the code', () => {
   assert.ok(readme.includes('ncSender ' + MANIFEST.platforms.v2 + ' or newer (Pro ' + MANIFEST.platforms['pro-v2'] + ' or newer)'), 'the ncSender versions');
   assert.strictEqual(Number(/var MAX_POINTS = (\d+)/.exec(page)[1]), num('SC_MAX_POINTS'), 'the window and the script allow the same number of points');
   assert.ok(num('SC_MAX_POINTS') === 12 && page.includes('Twelve points at most.'), 'the window says how many points');
+  const arr = (name) => JSON.parse(new RegExp('var ' + name + ' = (\\[[^\\]]*\\])').exec(RAW_SOURCE)[1]);
+  const steps = arr('SC_JOG_STEPS'), feeds = arr('SC_JOG_FEEDS');
+  assert.ok(readme.includes('steps ' + steps.slice(0, -1).join(', ') + ' or ' + steps[steps.length - 1] + ' mm, feed ' + feeds.slice(0, -1).join(', ') + ' or ' + feeds[feeds.length - 1] + ' mm/min'), 'the jog steps and feeds');
+  assert.ok(readme.includes('(at most ' + Math.max.apply(null, steps) + ' mm)'), 'the largest jog step');
+  const notes = readText('latest_release.md');
+  if (/Jog/.test(notes)) assert.ok(notes.includes(steps.slice(0, -1).join(', ') + ' or ' + steps[steps.length - 1] + ' mm'), 'the release notes give the same steps');
   // The colour sliders have the ends the camera firmware has.
   const fw = readText('firmware/main/cam_picture.c');
   const def = (name) => Number(new RegExp('#define ' + name + '\\s+\\(?(-?\\d+)').exec(fw)[1]);

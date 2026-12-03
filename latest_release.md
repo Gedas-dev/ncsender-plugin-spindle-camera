@@ -1,5 +1,8 @@
 ## What's Changed
 
 ### Improvements
-- **Window fits the screen**: every tab now fits beside the picture without scrolling on usual monitors, and the motion window steps aside when a tab needs the room.
-- **Clearer tabs**: colour settings have their own Colour tab, Setup is split into Calibrate and Camera, and the help texts are shorter.
+- **Tabs in one row**: on usual monitors the seven tabs now sit in one row, and a clicked tab no longer gets a blue box around it.
+- **Animation**: the README animation now shows the jog buttons, with steps of 0.1, 1 or 10 mm.
+
+### Bug Fixes
+- **Saving message**: while the view settings save, the window now says it is saving the settings instead of the calibration.

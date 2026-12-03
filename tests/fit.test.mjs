@@ -21,13 +21,21 @@ for (const [w, h] of [[2576, 1235], [2560, 1440], [1920, 1080], [1440, 900], [13
       const p = document.querySelector('.sc-panes'), m = document.getElementById('sc-motion').getBoundingClientRect();
       const off = document.getElementById('sc-root').classList.contains('sc-nomap');
       const tabs = Array.from(document.querySelectorAll('.sc-tab')).map((e) => e.getBoundingClientRect());
-      return { scroll: p.scrollHeight - p.clientHeight, map: off ? 0 : Math.round(m.height), tabsIn: tabs.every((b) => b.width > 20 && b.right <= p.getBoundingClientRect().right + 1) };
+      return { scroll: p.scrollHeight - p.clientHeight, map: off ? 0 : Math.round(m.height), tabsIn: tabs.every((b) => b.width > 20 && b.right <= p.getBoundingClientRect().right + 1), rows: new Set(tabs.map((b) => Math.round(b.top))).size };
     });
     count++;
-    const ok = r.scroll <= 1 && (r.map === 0 || r.map >= 140) && r.tabsIn;
+    const ok = r.scroll <= 1 && (r.map === 0 || r.map >= 140) && r.tabsIn && (w < 1440 || r.rows === 1) && (w < 1920 || r.map > 0);
     if (!ok) fails++;
-    console.log((ok ? 'ok   ' : 'FAIL ') + w + ' x ' + h + ' ' + t + ': ' + (r.scroll <= 1 ? 'no scrolling' : 'scrolls ' + r.scroll + ' px') + ', motion window ' + (r.map ? r.map + ' px' : 'put away') + (r.tabsIn ? '' : ', a tab is cut off'));
+    console.log((ok ? 'ok   ' : 'FAIL ') + w + ' x ' + h + ' ' + t + ': ' + (r.scroll <= 1 ? 'no scrolling' : 'scrolls ' + r.scroll + ' px') + ', motion window ' + (r.map ? r.map + ' px' : 'put away') + (r.tabsIn ? '' : ', a tab is cut off') + ', tabs in ' + r.rows + (r.rows === 1 ? ' row' : ' rows'));
   }
+}
+// Back on a big screen after a small one: the motion window that was put away comes back.
+await page.setViewport({ width: 1920, height: 1080 }); await sleep(500);
+await page.click('#sc-tab-zero'); await sleep(600);
+{
+  const back = await page.evaluate(() => !document.getElementById('sc-root').classList.contains('sc-nomap') && document.getElementById('sc-motion').getBoundingClientRect().height >= 140);
+  count++; if (!back) fails++;
+  console.log((back ? 'ok   ' : 'FAIL ') + 'back on 1920 x 1080 after a small screen: the motion window is shown again');
 }
 await browser.close();
 console.log('\n' + (count - fails) + ' of ' + count + ' fit checks passed.');
