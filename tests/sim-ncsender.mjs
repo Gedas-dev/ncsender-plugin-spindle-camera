@@ -92,6 +92,8 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
           }
         }
         const jog = /^\$J=G91 G21 X(-?[\d.]+) Y(-?[\d.]+) F\d+$/.exec(line);
+        const jog1 = /^\$J=G91 G21 ([XY])(-?[\d.]+) F\d+$/.exec(line);
+        if (jog1) { const k = jog1[1].toLowerCase(); sim.state.mpos[k] = Math.round((sim.state.mpos[k] + Number(jog1[2])) * 1000) / 1000; }
         if (jog) { sim.state.mpos.x = Math.round((sim.state.mpos.x + Number(jog[1])) * 1000) / 1000; sim.state.mpos.y = Math.round((sim.state.mpos.y + Number(jog[2])) * 1000) / 1000; }
       }
     };

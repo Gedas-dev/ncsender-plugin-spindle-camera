@@ -98,6 +98,12 @@
   #sc-root .sc-bar { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-bar[hidden] { display: none; }
   #sc-root .sc-btn[hidden] { display: none; }
+  #sc-root .sc-jogpad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 260px; margin: 10px auto 4px; }
+  #sc-root .sc-jogpad .sc-btn { padding: 0.7em 0; font-size: calc(0.95 * var(--sc-f)); }
+  #sc-root .sc-jogpad .sc-jogmid { display: flex; align-items: center; justify-content: center; font-size: calc(0.75 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); text-align: center; }
+  #sc-root .sc-seg { display: flex; gap: 4px; }
+  #sc-root .sc-seg .sc-btn { flex: 1; padding-left: 0; padding-right: 0; }
+  #sc-root .sc-seg .sc-btn[aria-pressed="true"] { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
   #sc-root .sc-note { margin-top: 8px; font-size: calc(0.8 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); line-height: 1.45; }
   #sc-root .sc-warnbox { margin-top: 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #8a6d1a; background: rgba(245, 184, 61, 0.12); font-size: calc(0.82 * var(--sc-f)); line-height: 1.45; }
   #sc-root .sc-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 6px 8px 6px 12px; border-radius: 6px; border: 1px solid var(--color-accent, #1abc9c); font-size: calc(0.86 * var(--sc-f)); line-height: 1.4; max-width: 100%; }
@@ -193,10 +199,11 @@
     #sc-root .sc-tabs { display: none; }
     #sc-root .sc-pane { display: block; animation: none; }
     #sc-root #sc-pane-view { grid-column: 1; grid-row: 1; }
-    #sc-root #sc-pane-zero { grid-column: 2; grid-row: 1; }
+    #sc-root #sc-pane-jog { grid-column: 2; grid-row: 1; }
+    #sc-root #sc-pane-zero { grid-column: 2; grid-row: 2; }
     #sc-root #sc-pane-measure { grid-column: 1; grid-row: 2; }
-    #sc-root #sc-pane-setup { grid-column: 2; grid-row: 2 / span 2; }
-    #sc-root .sc-motion { grid-column: 1; grid-row: 3; margin: 0; max-height: none; }
+    #sc-root #sc-pane-setup { grid-column: 2; grid-row: 3 / span 2; }
+    #sc-root .sc-motion { grid-column: 1; grid-row: 3 / span 2; margin: 0; max-height: none; }
   }
   @media (max-width: 900px) and (orientation: landscape), (orientation: portrait) and (max-height: 899px) {
     #sc-root { overflow-y: auto; }
@@ -240,6 +247,7 @@
       <div class="sc-panes">
       <div class="sc-tabs" role="tablist" aria-label="Spindle camera">
         <button class="sc-tab" role="tab" type="button" id="sc-tab-view" data-pane="view" aria-selected="true">View</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-jog" data-pane="jog" aria-selected="false">Jog</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-zero" data-pane="zero" aria-selected="false">Zero</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-measure" data-pane="measure" aria-selected="false">Measure</button>
         <button class="sc-tab" role="tab" type="button" id="sc-tab-setup" data-pane="setup" aria-selected="false">Setup</button>
@@ -323,6 +331,27 @@
           </select>
         </div>
         <div class="sc-note" id="sc-float-note"></div>
+      </div>
+
+      <div class="sc-pane" id="sc-pane-jog" role="tabpanel" aria-labelledby="sc-tab-jog">
+        <h4>Jog X and Y</h4>
+        <div class="sc-note" style="margin-top:0">One press moves one step, the same as ncSender's own jog panel. Z is not here: raise or lower Z in ncSender.</div>
+        <div class="sc-jogpad" role="group" aria-label="Jog X and Y">
+          <span></span><button class="sc-btn" id="sc-jog-yp" type="button" data-dir="y+" aria-label="Jog Y plus">&uarr; Y+</button><span></span>
+          <button class="sc-btn" id="sc-jog-xm" type="button" data-dir="x-" aria-label="Jog X minus">&larr; X&minus;</button>
+          <span class="sc-jogmid" id="sc-jog-mid"></span>
+          <button class="sc-btn" id="sc-jog-xp" type="button" data-dir="x+" aria-label="Jog X plus">X+ &rarr;</button>
+          <span></span><button class="sc-btn" id="sc-jog-ym" type="button" data-dir="y-" aria-label="Jog Y minus">&darr; Y&minus;</button><span></span>
+        </div>
+        <div class="sc-row"><label>Step</label>
+          <div class="sc-seg" id="sc-jog-steps" role="group" aria-label="Step">
+            <button class="sc-btn" type="button" data-step="0.1">0.1</button><button class="sc-btn" type="button" data-step="1">1</button><button class="sc-btn" type="button" data-step="10">10</button>
+          </div>
+        </div>
+        <div class="sc-row"><label for="sc-jog-feed">Feed</label>
+          <select id="sc-jog-feed"><option value="500">500 mm/min</option><option value="1000">1000 mm/min</option><option value="2000">2000 mm/min</option></select>
+        </div>
+        <div class="sc-note" id="sc-jog-why"></div>
       </div>
 
       <div class="sc-pane" id="sc-pane-zero" role="tabpanel" aria-labelledby="sc-tab-zero">
@@ -576,6 +605,8 @@
       overlay: r.overlay !== false,
       panelError: typeof r.panelError === 'string' ? r.panelError : '',
       blocked: r.blocked,
+      // Jogging is also allowed while a jog is still running. Without the plugin's own answer, the stricter rule holds.
+      jogBlocked: typeof r.jogBlocked === 'string' ? r.jogBlocked : r.blocked,
       machine: {
         connected: m.connected === true,
         status: typeof m.status === 'string' ? m.status : '',
@@ -909,6 +940,46 @@
   }
   $('sc-move-tool').addEventListener('click', moveClick('tool', 'Move the tool over the point that is under the crosshair now?'));
   $('sc-move-cam').addEventListener('click', moveClick('camera', 'Move the camera over the point the tool is over now?'));
+
+  // ---- jog buttons --------------------------------------------------------------
+  // The same steps and feeds the plugin script accepts (SC_JOG_STEPS, SC_JOG_FEEDS in commands.js).
+  var JOG_STEPS = [0.1, 1, 10], JOG_FEEDS = [500, 1000, 2000];
+  var jog = { step: 1, feed: 2000 };
+  function jogWhy() {
+    if (!st || Date.now() - stAt > 2000) return 'No answer from ncSender.';
+    if (st.jogBlocked) return st.jogBlocked;
+    return '';
+  }
+  function renderJog() {
+    var why = jogWhy();
+    Array.prototype.forEach.call(root.querySelectorAll('#sc-pane-jog [data-dir]'), function (b) { b.disabled = !!why; });
+    Array.prototype.forEach.call(root.querySelectorAll('#sc-jog-steps [data-step]'), function (b) {
+      b.setAttribute('aria-pressed', Number(b.getAttribute('data-step')) === jog.step ? 'true' : 'false');
+    });
+    if ($('sc-jog-feed').value !== String(jog.feed)) $('sc-jog-feed').value = String(jog.feed);
+    $('sc-jog-mid').textContent = jog.step + ' mm';
+    $('sc-jog-why').textContent = why;
+  }
+  Array.prototype.forEach.call(root.querySelectorAll('#sc-jog-steps [data-step]'), function (b) {
+    b.addEventListener('click', function () {
+      var v = Number(b.getAttribute('data-step'));
+      if (JOG_STEPS.indexOf(v) >= 0) { jog.step = v; renderJog(); }
+    });
+  });
+  $('sc-jog-feed').addEventListener('change', function () {
+    var v = Number($('sc-jog-feed').value);
+    if (JOG_FEEDS.indexOf(v) >= 0) jog.feed = v;
+    renderJog();
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('#sc-pane-jog [data-dir]'), function (b) {
+    b.addEventListener('click', function () {
+      var why = jogWhy();
+      if (why) { say(why, 'err'); return; }
+      var dir = b.getAttribute('data-dir');
+      var text = dir.charAt(0).toUpperCase() + ' ' + (dir.charAt(1) === '-' ? '-' : '+') + jog.step + ' mm';
+      send({ action: 'jog', dir: dir, step: jog.step, feed: jog.feed }, function () { return 'Jog sent: ' + text + '.'; });
+    });
+  });
 
   // ---- points and measuring --------------------------------------------------
   // The circle through three points: { x, y, d } or null when they are in a line.
@@ -1630,6 +1701,7 @@
   function renderAll() {
     renderMachine();
     renderSetup();
+    renderJog();
     renderZero();
     renderMeasure();
     renderReadout();

@@ -5,19 +5,20 @@
  * the camera-to-tool offset, reports the machine position to the camera
  * window, and sets the X/Y work zero when the user asks for it.
  *
- * It sends exactly two kinds of line to the controller, and each only when
+ * It sends exactly three kinds of line to the controller, and each only when
  * the user pressed its button in the camera window, the machine is connected
  * and idle, and no job is running or paused:
- *   - one G10 L20 (set work zero, X and Y only), and
+ *   - one G10 L20 (set work zero, X and Y only),
  *   - one X/Y jog by the camera offset, to put the tool where the crosshair
- *     was, or the camera where the tool was.
+ *     was, or the camera where the tool was, and
+ *   - one X or Y jog step (the jog buttons, like ncSender's own).
  * It never moves Z, never starts the spindle, and never acts on a timer.
  *
  * It does not hook the G-code or the command pipeline, so a fault here cannot
  * block machine commands.
  */
 
-var SC_VERSION = '0.2.0';
+var SC_VERSION = '0.3.0';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -26,6 +27,11 @@ var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (d
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
 var SC_MOVE_FEED = 1500;       // mm/min for the X/Y move
 var SC_MAX_MOVE_MM = 400;      // a camera offset is never larger than this
+// The jog buttons: the same line and the same first steps as ncSender's own jog panel.
+var SC_JOG_STEPS = [0.1, 1, 10];       // mm
+var SC_JOG_FEEDS = [500, 1000, 2000];  // mm/min (2000 is ncSender's own default)
+var SC_JOG_DIRS = ['x-', 'x+', 'y-', 'y+'];
+var SC_JOG_GAP_MS = 100;       // an event that comes twice inside this time is one press
 var SC_CROSSHAIRS = ['both', 'cross', 'circle', 'off'];
 var SC_COLORS = ['green', 'red', 'yellow', 'cyan', 'white'];
 
@@ -51,6 +57,8 @@ var SC = {
   lastZeroAt: 0,
   lastMove: null,              // { at, target, dx, dy, command }
   lastMoveAt: 0,
+  lastJog: null,               // { at, dir, step, feed, command }
+  lastJogAt: 0,
   windowAt: 0,                 // when the camera window last asked for the status
   panelApplied: false,         // the floating window was shown or hidden after this start
   panelError: '',              // what ncSender said when showing or hiding it failed
@@ -166,12 +174,13 @@ function scMachine() {
 
 // Why the position cannot be trusted or the zero cannot be set right now.
 // '' when the machine is connected, idle and not in a job.
-function scBlocked(m) {
+function scBlocked(m, allowJog) {
   if (!m.connected) return 'The machine is not connected.';
   if (m.job === 'running' || m.job === 'paused') return 'A job is running or paused.';
   // Only the job states known to mean "no job is active" let anything through.
   if (SC_JOB_OVER.indexOf(m.job) < 0) return 'The job state is not known (' + m.job + '), so nothing is sent.';
-  if (m.status.indexOf('Idle') !== 0) return 'The machine must be idle. It is now: ' + (m.status || 'unknown') + '.';
+  // A jog that is still running is no reason to refuse the next jog press (ncSender allows it too).
+  if (m.status.indexOf('Idle') !== 0 && !(allowJog && m.status.indexOf('Jog') === 0)) return 'The machine must be idle. It is now: ' + (m.status || 'unknown') + '.';
   if (!m.mpos) return 'The machine position is not known.';
   return '';
 }
@@ -276,6 +285,37 @@ function scMove(payload, now) {
   SC.lastMoveAt = now;
   SC.lastMove = { at: now, target: target, dx: v.dx, dy: v.dy, command: shown };
   return { ok: true, dx: v.dx, dy: v.dy, command: shown };
+}
+
+// One X or Y jog step, like a press on ncSender's own jog panel. Only the
+// listed steps and feeds are accepted, X and Y only, never Z.
+function scPick(list, v) {
+  if (typeof v !== 'number') return null;
+  for (var i = 0; i < list.length; i++) if (list[i] === v) return list[i];
+  return null;
+}
+
+function scJog(payload, now) {
+  var m = scMachine();
+  var why = scBlocked(m, true);
+  if (why) return { ok: false, error: why + ' The machine was not moved.' };
+  var dir = payload && typeof payload.dir === 'string' ? payload.dir : '';
+  if (SC_JOG_DIRS.indexOf(dir) < 0) return { ok: false, error: 'Unknown jog direction. The machine was not moved.' };
+  var step = scPick(SC_JOG_STEPS, payload.step);
+  if (step === null) return { ok: false, error: 'That step size is not allowed. The machine was not moved.' };
+  var feed = scPick(SC_JOG_FEEDS, payload.feed);
+  if (feed === null) return { ok: false, error: 'That feed rate is not allowed. The machine was not moved.' };
+  if (SC.lastJogAt && now - SC.lastJogAt < SC_JOG_GAP_MS && now >= SC.lastJogAt) {
+    return { ok: false, error: 'A jog was sent a moment ago. Nothing more was sent.' };
+  }
+  var axis = dir.charAt(0).toUpperCase();
+  var dist = (dir.charAt(1) === '-' ? '-' : '') + String(step);
+  var line = '$J=G91 G21 ' + axis + dist + ' F' + feed;
+  var shown = line + ' (Spindle Camera: jog)';
+  pluginContext.sendCommand(line, shown);
+  SC.lastJogAt = now;
+  SC.lastJog = { at: now, dir: dir, step: step, feed: feed, command: shown };
+  return { ok: true, command: shown };
 }
 
 // Called by ncSender for POST /api/plugins/community.spindle-camera/request
@@ -401,6 +441,10 @@ function onRequest(payload) {
     try { return scMove(payload, now); }
     catch (e2) { return { ok: false, error: 'Could not move: ' + String(e2 && e2.message ? e2.message : e2) }; }
   }
+  if (action === 'jog') {
+    try { return scJog(payload, now); }
+    catch (e4) { return { ok: false, error: 'Could not jog: ' + String(e4 && e4.message ? e4.message : e4) }; }
+  }
   if (action === 'float') {
     try { return scFloat(payload, now); }
     catch (e3) { return { ok: false, error: 'Could not change the floating window: ' + String(e3 && e3.message ? e3.message : e3) }; }
@@ -421,9 +465,11 @@ function scStatus(now) {
     windowOpen: SC.windowAt > 0 && now - SC.windowAt <= SC_WINDOW_ALIVE_MS && now >= SC.windowAt,
     machine: m,
     blocked: scBlocked(m),
+    jogBlocked: scBlocked(m, true),
     calibrated: !!(SC.cfg && SC.cfg.offset),
     lastZero: SC.lastZero,
     lastMove: SC.lastMove,
+    lastJog: SC.lastJog,
     cfg: SC.cfg
   };
 }

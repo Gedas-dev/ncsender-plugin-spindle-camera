@@ -1,4 +1,4 @@
 ## What's Changed
 
 ### New Features
-- **Camera firmware over Wi-Fi**: the Setup tab shows which firmware the camera runs, looks for a newer one and sends it to the camera over Wi-Fi, and the camera goes back to the firmware it had if the new one does not start. It needs camera firmware 0.3, put on the camera once by USB with the camera flasher. This has only been tested in simulation so far.
+- **Jog buttons**: a new Jog tab moves X and Y one step per press, like ncSender's own jog panel, with steps of 0.1, 1 or 10 mm and a feed of 500, 1000 or 2000 mm/min. Z and the spindle are never moved, and the buttons are off while a job runs. This has only been tested in simulation so far.

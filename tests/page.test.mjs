@@ -237,6 +237,44 @@ sim.state.machineStatus = 'Idle';
 await page.waitForFunction(() => !document.getElementById('sc-motion').classList.contains('sc-jog'), { timeout: 4000 });
 check('motion: "Moving" goes away when it stops', await page.$eval('#sc-moving', (e) => getComputedStyle(e).display), 'none');
 
+// ---- Jog buttons ------------------------------------------------------------------
+await page.click('#sc-tab-jog'); await sleep(80);
+check('jog: step 1 mm and feed 2000 to start with, like ncSender', [await page.$eval('#sc-jog-steps [aria-pressed="true"]', (e) => e.textContent), await page.$eval('#sc-jog-feed', (e) => e.value), await text('sc-jog-mid')], ['1', '2000', '1 mm']);
+check('jog: the four buttons are on while idle', [await disabled('sc-jog-xp'), await disabled('sc-jog-xm'), await disabled('sc-jog-yp'), await disabled('sc-jog-ym')], [false, false, false, false]);
+{
+  const n = sim.sent.length, x0 = sim.state.mpos.x, y0 = sim.state.mpos.y, z0 = sim.state.mpos.z;
+  await page.click('#sc-jog-xp');
+  await waitText('sc-msg', /Jog sent: X \+1 mm/);
+  check('jog: X+ sends one jog line, X only', [sim.sent.length - n, sim.sent[n].line], [1, '$J=G91 G21 X1 F2000']);
+  await waitText('sc-pos', new RegExp('X' + (x0 + 1).toFixed(3).replace('.', '\\.')));
+  await page.click('#sc-jog-steps [data-step="10"]');
+  await page.select('#sc-jog-feed', '500');
+  check('jog: the chosen step is shown', [await page.$eval('#sc-jog-steps [aria-pressed="true"]', (e) => e.textContent), await text('sc-jog-mid')], ['10', '10 mm']);
+  await page.click('#sc-jog-yp'); await waitText('sc-msg', /Jog sent: Y \+10 mm/);
+  await sleep(150);
+  await page.click('#sc-jog-ym'); await waitText('sc-msg', /Jog sent: Y -10 mm/);
+  await page.click('#sc-jog-steps [data-step="1"]'); await page.select('#sc-jog-feed', '2000');
+  await sleep(150);
+  await page.click('#sc-jog-xm'); await waitText('sc-msg', /Jog sent: X -1 mm/);
+  check('jog: the lines sent, with the chosen step and feed', sim.sent.slice(n).map((x) => x.line), ['$J=G91 G21 X1 F2000', '$J=G91 G21 Y10 F500', '$J=G91 G21 Y-10 F500', '$J=G91 G21 X-1 F2000']);
+  await page.waitForFunction((x) => document.getElementById('sc-pos').textContent.indexOf('X' + x) === 0, { timeout: 4000 }, x0.toFixed(3));
+  check('jog: back where it started, Z not touched', [sim.state.mpos.x, sim.state.mpos.y, sim.state.mpos.z], [x0, y0, z0]);
+  await shot('7c-jog');
+  sim.state.machineStatus = 'Jog';
+  await sleep(600);
+  check('jog: the buttons stay on while a jog still runs', await disabled('sc-jog-xp'), false);
+  sim.state.machineStatus = 'Idle';
+  sim.state.jobStatus = 'running'; sim.state.machineStatus = 'Run';
+  await waitText('sc-jog-why', /job is running or paused/);
+  check('jog: the buttons are off during a job', [await disabled('sc-jog-xp'), await disabled('sc-jog-xm'), await disabled('sc-jog-yp'), await disabled('sc-jog-ym')], [true, true, true, true]);
+  const n2 = sim.sent.length;
+  const r = await page.evaluate(() => fetch('/api/plugins/community.spindle-camera/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'jog', dir: 'x+', step: 1, feed: 2000 }) }).then((r) => r.json()));
+  check('jog: a jog request that skips the buttons is refused during a job', [r.ok, sim.sent.length - n2], [false, 0]);
+  sim.state.jobStatus = null; sim.state.machineStatus = 'Idle';
+  await waitText('sc-mach-text', /^Idle$/);
+  await page.click('#sc-tab-zero'); await sleep(80);
+}
+
 // ---- Zero while a job runs ----------------------------------------------------
 sim.state.jobStatus = 'running'; sim.state.machineStatus = 'Run';
 await waitText('sc-zero-why', /job is running or paused/);
