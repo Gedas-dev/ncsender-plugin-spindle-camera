@@ -16,8 +16,12 @@
 
 #include "esp_err.h"
 #include "esp_http_server.h"
+#include "cam_update.h"
 
-#define CAM_PICTURE_FW_VERSION "0.2"
+/* The first firmware with these settings. The plugin asks for at least this one. */
+#define CAM_PICTURE_SINCE "0.2"
+/* The "firmware" in the answer is the firmware that runs. */
+#define CAM_PICTURE_FW_VERSION CAM_FW_VERSION
 
 /* cam_fd: the open camera (sensor) video device. Loads the saved settings and applies them. */
 esp_err_t cam_picture_start(int cam_fd);

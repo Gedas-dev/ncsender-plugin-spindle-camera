@@ -93,6 +93,11 @@
   #sc-root .sc-btn.sc-block { display: block; width: 100%; margin-top: 8px; }
   #sc-root .sc-btn.sc-small { padding: 0.25em 0.6em; font-size: calc(0.78 * var(--sc-f)); }
   #sc-root .sc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #sc-root .sc-note.sc-first { margin-top: 0; }
+  #sc-root .sc-note:empty { display: none; }
+  #sc-root .sc-bar { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: var(--color-accent, #1abc9c); }
+  #sc-root .sc-bar[hidden] { display: none; }
+  #sc-root .sc-btn[hidden] { display: none; }
   #sc-root .sc-note { margin-top: 8px; font-size: calc(0.8 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); line-height: 1.45; }
   #sc-root .sc-warnbox { margin-top: 10px; padding: 8px 10px; border-radius: 6px; border: 1px solid #8a6d1a; background: rgba(245, 184, 61, 0.12); font-size: calc(0.82 * var(--sc-f)); line-height: 1.45; }
   #sc-root .sc-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 6px 8px 6px 12px; border-radius: 6px; border: 1px solid var(--color-accent, #1abc9c); font-size: calc(0.86 * var(--sc-f)); line-height: 1.4; max-width: 100%; }
@@ -352,6 +357,16 @@
           <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
         </div>
         <div class="sc-note">The name or IP address of the camera, for example cnc-cam.local or 192.168.1.60. For another kind of camera, type its full MJPEG stream address.</div>
+
+        <h4>Camera firmware</h4>
+        <div class="sc-note sc-first" id="sc-fw-now"></div>
+        <div class="sc-actions">
+          <button class="sc-btn" id="sc-fw-check" type="button">Look for new firmware</button>
+          <button class="sc-btn sc-primary" id="sc-fw-go" type="button" hidden>Update the camera</button>
+          <a class="sc-btn" id="sc-fw-page" target="_blank" rel="noopener" hidden>Open the camera's update page</a>
+        </div>
+        <progress class="sc-bar" id="sc-fw-bar" value="0" max="1" hidden></progress>
+        <div class="sc-note" id="sc-fw-note" role="status"></div>
 
         <h4>Camera offset</h4>
         <ol class="sc-steps">
@@ -644,6 +659,7 @@
     $('sc-cam-text').textContent = 'Camera live';
     applyView();                           // the picture's shape is known now
     if (first && typeof pic !== 'undefined' && !pic.have && !pic.asking) pic.asked = '';   // the camera answers now: ask for its colour settings again
+    if (first && typeof fw !== 'undefined' && !fw.info && !fw.asking && !fw.busy) fw.asked = '';   // and for its firmware
   });
   $('sc-img').addEventListener('error', function () {
     if (closed || !cam.url) return;
@@ -1404,6 +1420,213 @@
   });
 
   // ---- main loop -------------------------------------------------------------
+  // ---- camera firmware over Wi-Fi ---------------------------------------------------
+  // Camera firmware 0.3 and newer takes new firmware over Wi-Fi: this window gets the file from the project's
+  // page on the internet and sends it to the camera. The camera checks the file and keeps its old firmware when
+  // anything is wrong, so nothing here can leave the camera without firmware. Nothing goes to the machine.
+  var FW_SITE = 'https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/';
+  var FW_ID = 'cnc-cam';
+  var FW_GET_MS = 60000;                  // getting the file from the internet
+  var FW_SEND_MS = 180000;                // sending it to the camera
+  var FW_BACK_MS = 90000;                 // the camera restarting into it
+  var FW_JOB_OVER = ['', 'stopped', 'completed', 'error'];   // job states in which no job is active
+  var fw = { base: null, asked: '', asking: false, odd: false, info: null, latest: null, looking: false, lookError: '', busy: false, step: '', progress: -1 };
+
+  function fwBase() {
+    var u = cameraUrls(cfg.camera);
+    return u && u.snapshot ? u.page : null;                  // only this project's camera
+  }
+  function fwVersion(v) {
+    return typeof v === 'string' && /^\d{1,4}(\.\d{1,4}){0,2}$/.test(v) ? v.split('.').map(Number) : null;
+  }
+  // true when version a is newer than version b
+  function fwNewer(a, b) {
+    var x = fwVersion(a), y = fwVersion(b);
+    if (!x || !y) return false;
+    for (var i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+    return false;
+  }
+  // What the camera says about its firmware. Only an answer in the expected shape is used.
+  function fwClean(r) {
+    if (!r || typeof r !== 'object' || r.ok !== true || !fwVersion(r.firmware) || (r.build !== 'rev3' && r.build !== 'rev1')) return null;
+    var u = r.update && typeof r.update === 'object' ? r.update : {};
+    return { firmware: r.firmware, build: r.build, possible: u.possible === true, max: finite(u.max) && u.max > 0 ? u.max : 0, running: typeof u.running === 'string' ? u.running : '' };
+  }
+  function fwAsk(base) {
+    return picFetch(base + 'api/firmware').then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json().catch(function () { var e = new Error('not JSON'); e.odd = true; throw e; });
+    }).then(function (r) {
+      var c = fwClean(r);
+      if (!c) { var e = new Error('not a camera answer'); e.odd = true; throw e; }
+      return c;
+    });
+  }
+  // Ask the camera which firmware it runs: when the picture comes on, and when the address changes.
+  function fwLoad() {
+    var base = fwBase();
+    if (fw.busy || base === fw.asked) return;
+    fw.asked = base; fw.base = base; fw.info = null; fw.latest = null; fw.lookError = ''; fw.odd = false; fw.asking = !!base;
+    if (!base) return;
+    fwAsk(base).then(function (c) { if (fw.base === base) fw.info = c; }, function (e) { if (fw.base === base) fw.odd = !!(e && e.odd); })
+      .then(function () { if (fw.base === base) fw.asking = false; if (!closed) renderFw(); });
+  }
+
+  function renderFw() {
+    var i = fw.info, now, note = '', go = '';
+    if (!fw.base) now = cfg.camera ? 'Updating over Wi-Fi is for this project\'s camera. Another kind of camera is updated its own way.' : 'Set the camera address first.';
+    else if (fw.asking) now = 'Asking the camera which firmware it runs …';
+    else if (i) now = 'The camera runs firmware ' + i.firmware + (i.build === 'rev1' ? ' (for chip revisions older than v3.0).' : ' (for chip revision v3.0 or newer).');
+    else if (fw.odd) now = 'The camera gave an answer about its firmware that this plugin does not understand.';
+    else if (cam.live) now = 'This camera\'s firmware cannot take new firmware over Wi-Fi yet. Flash camera firmware 0.3 or newer once by USB with the camera flasher. After that, updates go over Wi-Fi.';
+    else now = 'Shown when the camera is connected.';
+    if (fw.busy) note = fw.step;
+    else if (i && !i.possible) note = 'This camera has one firmware slot only. Flash it once by USB with the camera flasher. After that, updates go over Wi-Fi.';
+    else if (fw.looking) note = 'Looking for new firmware …';
+    else if (fw.lookError) note = fw.lookError;
+    else if (i && fw.latest) {
+      if (fwNewer(fw.latest.version, i.firmware)) { note = 'Firmware ' + fw.latest.version + ' is available.'; go = 'Update the camera to ' + fw.latest.version; }
+      else if (fwNewer(i.firmware, fw.latest.version)) note = 'The camera has newer firmware than the published one (' + fw.latest.version + ').';
+      else { note = 'The camera has the newest firmware.'; go = 'Send firmware ' + fw.latest.version + ' again'; }
+    }
+    var can = !!i && i.possible && !fw.busy;
+    $('sc-fw-now').textContent = now;
+    $('sc-fw-note').textContent = note;
+    $('sc-fw-check').disabled = !can || fw.looking;
+    $('sc-fw-go').hidden = !go || !can;
+    if (go) $('sc-fw-go').textContent = go;
+    $('sc-fw-page').hidden = !i;
+    if (i) $('sc-fw-page').setAttribute('href', fw.base + 'update'); else $('sc-fw-page').removeAttribute('href');
+    $('sc-fw-bar').hidden = !(fw.busy && fw.progress >= 0);
+    if (fw.progress >= 0) $('sc-fw-bar').value = Math.min(1, fw.progress);
+  }
+
+  // The list of firmware on the project's page says which version is the newest and where its file is.
+  function fwLook() {
+    if (fw.looking || fw.busy || !fw.info) return;
+    var base = fw.base, build = fw.info.build;
+    fw.looking = true; fw.lookError = ''; fw.latest = null;
+    renderFw();
+    fwGet(FW_SITE + 'manifest.json?t=' + Date.now(), FW_GET_MS).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (m) {
+      var found = null, path = null;
+      (m && Array.isArray(m.firmwares) ? m.firmwares : []).forEach(function (f) { if (!found && f && f.id === FW_ID) found = f; });
+      var b = found && found.builds && typeof found.builds === 'object' ? found.builds['ESP32-P4'] : null;
+      (b && Array.isArray(b.variants) ? b.variants : []).forEach(function (v) {
+        if (!v || v.id !== build || !Array.isArray(v.parts)) return;
+        v.parts.forEach(function (p) { if (p && typeof p.path === 'string' && /(^|\/)app\.bin$/.test(p.path)) path = p.path; });
+      });
+      // The file must be one of the project's own, next to the list: no address from the list is followed elsewhere.
+      if (!found || !fwVersion(found.version) || !path || !/^[A-Za-z0-9._\/-]+$/.test(path) || path.indexOf('..') >= 0 || path.charAt(0) === '/') throw new Error('not the firmware list');
+      if (fw.base === base) fw.latest = { version: found.version, url: FW_SITE + path };
+    }).catch(function () {
+      if (fw.base === base) fw.lookError = 'Could not get the list of firmware from the internet. On a computer with internet, download the firmware file and send it from the camera\'s update page.';
+    }).then(function () { fw.looking = false; if (!closed) renderFw(); });
+  }
+  function fwGet(url, ms) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var wait = new Promise(function (resolve, reject) {
+      setTimeout(function () { reject(new Error('no answer in time')); if (ctl) ctl.abort(); }, ms);
+    });
+    return Promise.race([fetch(url, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' }), wait]);
+  }
+
+  // The camera restarts during an update and the picture stops: not while a job runs, and not when that is not known.
+  function fwBlocked() {
+    if (!st || Date.now() - stAt > 2000) return 'ncSender is not answering, so it is not known whether a job is running. The camera is not updated now.';
+    if (FW_JOB_OVER.indexOf(st.machine.job) < 0) return 'A job is running or paused. Update the camera when no job is running.';
+    return '';
+  }
+  function fwTold(text) { var e = new Error(text); e.told = true; return e; }
+  function fwStep(text, progress) { fw.step = text; fw.progress = progress; if (!closed) renderFw(); }
+
+  function fwStart() {
+    if (fw.busy || !fw.info || !fw.info.possible || !fw.latest) return;
+    var why = fwBlocked();
+    if (why) { say(why, 'err'); return; }
+    confirmBox('Send firmware ' + fw.latest.version + ' to the camera over Wi-Fi? The picture stops for about half a minute. Do not switch the camera off.', 'Update the camera', fwRun);
+  }
+  function fwRun() {
+    if (fw.busy || !fw.info || !fw.latest) return;
+    var why = fwBlocked();
+    if (why) { say(why, 'err'); return; }
+    var base = fw.base, want = fw.latest, before = fw.info;
+    fw.busy = true;
+    say('');
+    fwStep('Getting firmware ' + want.version + ' from the internet …', -1);
+    fwGet(want.url, FW_GET_MS).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.arrayBuffer();
+    }).catch(function () {
+      throw fwTold('Could not get the firmware file from the internet. Nothing was sent to the camera.');
+    }).then(function (buf) {
+      var bytes = new Uint8Array(buf);
+      // The camera checks the file properly. This only keeps an error page or an empty file from being sent at all.
+      if (bytes.length < 288 || bytes[0] !== 0xE9) throw fwTold('What came from the internet is not a firmware file. Nothing was sent to the camera.');
+      if (before.max && bytes.length > before.max) throw fwTold('The firmware file is larger than the space for firmware on the camera. Nothing was sent.');
+      return fwSend(base, bytes);
+    }).then(function (answer) {
+      return fwBack(base, answer, before);
+    }).then(function (now) {
+      fwEnd(now, 'The camera now runs firmware ' + now.firmware + '.', 'good');
+    }).catch(function (e) {
+      fwEnd(null, e && e.told ? e.message : 'The update did not finish. The camera keeps the firmware it has.', 'err');
+    });
+  }
+  // Sends the file. The camera answers only after it has stored and verified all of it.
+  function fwSend(base, bytes) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open('POST', base + 'api/update');
+      x.setRequestHeader('X-CncCam-Update', '1');
+      x.setRequestHeader('Content-Type', 'application/octet-stream');
+      x.timeout = FW_SEND_MS;
+      x.upload.onprogress = function (e) { if (e.lengthComputable && e.total > 0) fwStep('Sending the firmware to the camera …', e.loaded / e.total); };
+      x.onerror = function () { reject(fwTold('The connection to the camera was lost while sending. The camera keeps the firmware it has.')); };
+      x.ontimeout = function () { reject(fwTold('The camera did not finish taking the firmware in time. The camera keeps the firmware it has.')); };
+      x.onload = function () {
+        var r = null;
+        try { r = JSON.parse(x.responseText); } catch (e) { r = null; }
+        if (x.status === 200 && r && r.ok === true && fwVersion(r.version) && typeof r.slot === 'string' && r.slot) { resolve({ version: r.version, slot: r.slot }); return; }
+        reject(fwTold(r && r.ok === false && typeof r.error === 'string' && r.error ? r.error : 'The camera did not take the firmware. It keeps the firmware it has.'));
+      };
+      fwStep('Sending the firmware to the camera …', 0);
+      x.send(bytes);
+    });
+  }
+  // Waits for the camera to come back and says which firmware it then runs.
+  function fwBack(base, answer, before) {
+    fwStep('The camera has checked the firmware and is restarting …', -1);
+    var started = Date.now();
+    return new Promise(function (resolve, reject) {
+      function again() { setTimeout(look, 2000); }
+      function look() {
+        var waited = Date.now() - started;
+        if (waited > FW_BACK_MS) { reject(fwTold('The camera has not come back yet. Give it a minute. If it does not come back, switch it off and on.')); return; }
+        fwAsk(base).then(function (c) {
+          if (c.running === answer.slot && c.firmware === answer.version) { resolve(c); return; }
+          // It answers from the old slot. Early on that is the camera before its restart; later it means it went back.
+          if (waited > 20000) { fw.info = c; reject(fwTold('The new firmware did not start, so the camera went back to firmware ' + c.firmware + '.')); return; }
+          again();
+        }, again);
+      }
+      setTimeout(look, 4000);
+    });
+  }
+  function fwEnd(now, text, kind) {
+    fw.busy = false; fw.step = ''; fw.progress = -1;
+    if (now) fw.info = now;
+    if (closed) return;
+    say(text, kind);
+    renderFw();
+    // The camera restarted: take up the picture and its colour settings again.
+    if (now) { pic.asked = ''; startCamera(); }
+  }
+  $('sc-fw-check').addEventListener('click', fwLook);
+  $('sc-fw-go').addEventListener('click', fwStart);
+
   function renderAll() {
     renderMachine();
     renderSetup();
@@ -1414,6 +1637,8 @@
     renderFloat();
     picLoad();
     renderPic();
+    fwLoad();
+    renderFw();
   }
 
   function shutdown() {

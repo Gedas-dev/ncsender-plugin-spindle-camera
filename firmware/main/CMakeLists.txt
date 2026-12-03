@@ -1,4 +1,4 @@
-set(srcs "simple_video_server_example.c" "cam_wifi.c" "cam_settings.c" "cam_picture.c")
+set(srcs "simple_video_server_example.c" "cam_wifi.c" "cam_settings.c" "cam_picture.c" "cam_update.c" "cam_update_check.c")
 set(html_files "../frontend/gzipped/index.html.gz"
                "../frontend/gzipped/loading.jpg.gz"
                "../frontend/gzipped/favicon.ico.gz"

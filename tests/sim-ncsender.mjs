@@ -18,6 +18,18 @@ const PLUGIN_DIR = path.join(HERE, '..', 'plugin');
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(PLUGIN_DIR, 'manifest.json'), 'utf8'));
 const ID = MANIFEST.id;
 
+// Where the camera window looks for firmware; the simulator points it at its own copy of that page.
+export const FIRMWARE_SITE = 'https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/';
+
+// A file with the head of a real firmware file (see firmware/main/cam_update_check.c) and a simulated checksum at its end.
+export function makeFirmware({ version = '0.4', project = 'cnc_cam', min = 300, max = 399, chip = 0x0012, size = 300000, damaged = false } = {}) {
+  const b = Buffer.alloc(size, 0x11);
+  b[0] = 0xE9; b.writeUInt16LE(chip, 12); b.writeUInt16LE(min, 15); b.writeUInt16LE(max, 17); b.writeUInt32LE(0xABCD5432, 32);
+  b.fill(0, 48, 112); b.write(version, 48, 'latin1'); b.write(project, 80, 'latin1');
+  b[size - 1] = damaged ? 0x00 : 0x5A;
+  return b;
+}
+
 export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, frame = null } = {}) {
   const sim = {
     settings: {},                                   // what ncSender has saved for the plugin
@@ -28,6 +40,11 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     sandbox: null,
     hasOverlay: true,                               // ncSender Pro's floating panel; false = an ncSender without it
     overlay: { shown: null, shape: null, calls: [] },
+    // The camera's firmware, as camera firmware 0.3 reports and updates it (has: false = an older firmware without it).
+    //   after: what the camera runs once it has restarted after an update: 'new', 'old' (it went back) or 'gone' (it never comes back)
+    firmware: { has: true, version: '0.3', build: 'rev3', chipRevision: 301, possible: true, max: 4194304, running: 'ota_0', rebootMs: 2500, after: 'new', down: false, busy: false, uploads: [], asked: 0, hook: null },
+    // The project's page on the internet with the list of firmware: manifest = an object, a string (sent as it is) or null (404); files by path.
+    site: { manifest: null, files: {}, asked: [] },
     hasStorage: true,                               // pluginContext.storage (one JSON value kept over restarts); false = an ncSender without it
     stored: null,
     closesPanelOnRestart: 800,                      // ms after a script restart at which a panel that was shown is closed (0 = never)
@@ -171,13 +188,21 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     if (p === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST_PAGE); return; }
     if (p === `/api/plugins/${ID}/config-ui`) {
       const html = fs.readFileSync(path.join(PLUGIN_DIR, MANIFEST.configUi), 'utf8')
-        .replace(/__SERVER_PORT__/g, String(port)).replace(/__INITIAL_CONFIG__/g, JSON.stringify(sim.settings));
+        .replace(/__SERVER_PORT__/g, String(port)).replace(/__INITIAL_CONFIG__/g, JSON.stringify(sim.settings))
+        .split(FIRMWARE_SITE).join(`http://127.0.0.1:${port}/sim/firmware-site/`);
       res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); return;
     }
     // The floating panel: its page, and where ncSender would put it (for the simulated screen).
     if (p === `/api/plugins/${ID}/overlay-page`) {
       const html = fs.readFileSync(path.join(PLUGIN_DIR, MANIFEST.overlay.page), 'utf8').replace(/__SERVER_PORT__/g, String(port)).replace(/__PLUGIN_ID__/g, ID);
       res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); return;
+    }
+    if (p.startsWith('/sim/firmware-site/')) {
+      const name = p.slice('/sim/firmware-site/'.length), cors = { 'Access-Control-Allow-Origin': '*' };
+      sim.site.asked.push(name);
+      if (name === 'manifest.json' && sim.site.manifest !== null) { res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(typeof sim.site.manifest === 'string' ? sim.site.manifest : JSON.stringify(sim.site.manifest)); return; }
+      if (Object.prototype.hasOwnProperty.call(sim.site.files, name)) { res.writeHead(200, Object.assign({ 'Content-Type': 'application/octet-stream' }, cors)); res.end(sim.site.files[name]); return; }
+      res.writeHead(404, cors); res.end('Not Found'); return;
     }
     if (p === '/sim/overlay') { json(res, 200, { shown: sim.overlay.shown === true, shape: sim.overlay.shape || MANIFEST.overlay.shape, width: MANIFEST.overlay.width, height: MANIFEST.overlay.height }); return; }
     const kind = p === `/api/plugins/${ID}/request` && req.method === 'POST' ? 'request' : p === `/api/plugins/${ID}/settings` ? (req.method === 'GET' ? 'settings-get' : req.method === 'PUT' ? 'settings-put' : '') : '';
@@ -200,6 +225,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
 
   // The fake camera: /stream as MJPEG, like the real firmware on port 81.
   const camera = http.createServer((req, res) => {
+    if (sim.firmware.down) { req.socket.destroy(); return; }      // the camera is restarting
     if (!frame || !req.url.startsWith('/stream')) { res.writeHead(404); res.end(); return; }
     sim.streams++;
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
@@ -237,6 +263,54 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       res.end(JSON.stringify({ ok: true, firmware: '0.2', red: pic.red, blue: pic.blue, brightness: pic.brightness, exposure: pic.exposure,
         applied: { whiteBalance: true, brightness: true, exposure: true }, saved: save ? true : null,
         limits: { gain: [300, 3999], brightness: [-100, 100], exposure: [2, 235] }, neutral: { red: 1000, blue: 1000, brightness: 0, exposure: 80 } }));
+      return;
+    }
+    // ---- firmware over Wi-Fi, as camera firmware 0.3 does it ----
+    const fwm = sim.firmware;
+    if (url.pathname === '/api/firmware' || url.pathname === '/api/update') {
+      if (fwm.down) { req.socket.destroy(); return; }             // the camera is restarting
+      if (fwm.hook && await fwm.hook(req, res, url, cors)) return;
+    }
+    if (url.pathname === '/api/firmware' && fwm.has) {
+      fwm.asked++;
+      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
+      res.end(JSON.stringify({ ok: true, firmware: fwm.version, project: 'cnc_cam', build: fwm.build, chip: 'ESP32-P4', chipRevision: fwm.chipRevision,
+        update: { possible: fwm.possible, max: fwm.possible ? fwm.max : 0, running: fwm.running, next: fwm.possible ? (fwm.running === 'ota_0' ? 'ota_1' : 'ota_0') : '', unconfirmed: false, busy: fwm.busy } }));
+      return;
+    }
+    if (url.pathname === '/api/update' && fwm.has) {
+      const origin = req.headers.origin || '';
+      const own = { 'Access-Control-Allow-Origin': origin || '*', Vary: 'Origin', 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, Object.assign({ 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, X-CncCam-Update', 'Access-Control-Max-Age': '600' }, own)); res.end(); return;
+      }
+      if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
+      const chunks = []; for await (const c of req) chunks.push(c);
+      const body = Buffer.concat(chunks);
+      const refuse = (code, error) => { res.writeHead(code, own); res.end(JSON.stringify({ ok: false, error })); };
+      const text = (at) => { let e = at; while (e < at + 32 && body[e] >= 0x20 && body[e] < 0x7f) e++; return body.toString('latin1', at, e); };
+      fwm.uploads.push({ bytes: body.length, marked: req.headers['x-cnccam-update'] || null, version: body.length >= 288 ? text(48) : '' });
+      if (req.headers['x-cnccam-update'] !== '1') return refuse(403, 'The request is not marked as a firmware update.');
+      if (fwm.busy) return refuse(409, 'An update is already running.');
+      if (!fwm.possible) return refuse(409, 'This camera has one firmware slot only. Flash it once by USB with the camera flasher; after that it updates over Wi-Fi.');
+      if (body.length === 0) return refuse(400, 'The file is empty.');
+      if (body.length > fwm.max) return refuse(400, 'The file is larger than the space for firmware on the camera.');
+      if (body.length < 288) return refuse(400, 'This is not a firmware file (it is too small).');
+      if (body[0] !== 0xE9 || body.readUInt32LE(32) !== 0xABCD5432) return refuse(400, 'This is not a firmware file. Use the file named app.bin.');
+      if (body.readUInt16LE(12) !== 0x0012) return refuse(400, 'This firmware is for another kind of chip, not the ESP32-P4.');
+      if (text(80) !== 'cnc_cam') return refuse(400, 'This firmware is for another device, not the CNC spindle camera.');
+      if (fwm.chipRevision < body.readUInt16LE(15)) return refuse(400, 'This firmware is for a newer chip revision than this camera has. Use the other file (for chip revisions older than v3.0).');
+      if (fwm.chipRevision > body.readUInt16LE(17)) return refuse(400, 'This firmware is for an older chip revision than this camera has. Use the other file (for chip revision v3.0 or newer).');
+      if (body[body.length - 1] !== 0x5A) return refuse(400, 'The file arrived damaged or is not complete. The camera keeps its firmware. Try again.');   // the simulated checksum
+      const slot = fwm.running === 'ota_0' ? 'ota_1' : 'ota_0', version = text(48);
+      fwm.busy = true;
+      res.writeHead(200, own); res.end(JSON.stringify({ ok: true, bytes: body.length, version, slot, restartInMs: 300 }));
+      setTimeout(() => {                                          // the camera restarts: no picture, no answers
+        fwm.down = true; fwm.busy = false;
+        camera.closeAllConnections();
+        if (fwm.after === 'gone') return;
+        setTimeout(() => { if (fwm.after === 'new') { fwm.version = version; fwm.running = slot; } fwm.down = false; }, fwm.rebootMs);
+      }, 300);
       return;
     }
     if (url.pathname === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end('<h1>Simulated camera</h1>'); return; }

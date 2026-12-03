@@ -1,7 +1,4 @@
 ## What's Changed
 
-### Improvements
-- **Floating window size**: the size button changes the size at once, without saving the settings or restarting the plugin. This has only been tested in simulation so far.
-
-### Bug Fixes
-- **Floating window disappears**: the floating window no longer goes away when its size is changed, and if ncSender closes it after a settings save it comes back by itself within a few seconds. This has only been tested in simulation so far.
+### New Features
+- **Camera firmware over Wi-Fi**: the Setup tab shows which firmware the camera runs, looks for a newer one and sends it to the camera over Wi-Fi, and the camera goes back to the firmware it had if the new one does not start. It needs camera firmware 0.3, put on the camera once by USB with the camera flasher. This has only been tested in simulation so far.

@@ -4,6 +4,7 @@
 //   docs/demo.gif          jog, zoom, set zero, measure
 //   docs/demo-float.gif    the floating camera window
 //   docs/demo-colour.gif   white balance from white paper
+//   docs/demo-firmware.gif new camera firmware over Wi-Fi
 //   docs/how-it-works.svg  the looping scene of the small window, as an animated picture
 // Usage: node tests/make-demo.mjs      (needs Chrome, ffmpeg and "npm install")
 import fs from 'node:fs';
@@ -12,7 +13,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
-import { startSim } from './sim-ncsender.mjs';
+import { startSim, makeFirmware } from './sim-ncsender.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DOCS = path.join(HERE, '..', 'docs');
@@ -223,6 +224,34 @@ while (Date.now() < until) { await sleep(60); await snap(0.11); }
 follow = false; await follower;
 await hold(2.5);
 gif('demo-colour.gif', 760);
+
+// ======== docs/demo-firmware.gif: new camera firmware over Wi-Fi ============================
+paperShown = false;
+sim.capture = null;
+host.setFrame(await picture(sim.state.mpos.x, sim.state.mpos.y));
+sim.firmware.version = '0.3'; sim.firmware.rebootMs = 3500;
+sim.site.manifest = { firmwares: [{ id: 'cnc-cam', version: '0.4', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.4/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] };
+sim.site.files = { 'firmware/cnccam-0.4/ESP32-P4-rev3/app.bin': makeFirmware({ version: '0.4', size: 1350000 }) };
+await page.evaluate(() => window.closePlugin());
+await sleep(400);
+await page.evaluate(() => window.openPlugin());
+await page.waitForFunction(() => /Camera live/.test(document.getElementById('sc-cam-text').textContent), { timeout: 8000 });
+await click('#sc-tab-setup');
+await page.waitForFunction(() => /runs firmware/.test(document.getElementById('sc-fw-now').textContent), { timeout: 8000 });
+await page.$eval('#sc-fw-now', (e) => e.scrollIntoView({ block: 'center' }));
+await watch(1.4);
+await click('#sc-fw-check');
+await page.waitForFunction(() => /is available/.test(document.getElementById('sc-fw-note').textContent), { timeout: 8000 });
+await hold(1.6);
+await click('#sc-fw-go');
+await hold(2.2);
+await click('#sc-confirm-yes');
+const fwUntil = Date.now() + 30000;
+while (Date.now() < fwUntil && !/now runs firmware/.test(await page.$eval('#sc-msg', (e) => e.textContent))) { await sleep(120); await snap(0.14); }
+await page.waitForFunction(() => /Camera live/.test(document.getElementById('sc-cam-text').textContent), { timeout: 15000 }).catch(() => {});
+await watch(0.8);
+await hold(3);
+gif('demo-firmware.gif', 760);
 
 await browser.close();
 await studio.close();

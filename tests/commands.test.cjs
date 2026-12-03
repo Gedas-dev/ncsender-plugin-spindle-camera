@@ -727,7 +727,21 @@ test('numbers the README gives are the numbers in the code', () => {
   assert.deepStrictEqual([ends('sc-pic-red'), ends('sc-pic-blue'), ends('sc-pic-exposure'), ends('sc-pic-brightness')],
     [[def('GAIN_MIN'), def('GAIN_MAX')], [def('GAIN_MIN'), def('GAIN_MAX')], [def('EXPOSURE_MIN'), def('EXPOSURE_MAX')], [def('BRIGHT_MIN'), def('BRIGHT_MAX')]]);
   assert.ok(page.includes('var PIC_RANGE = { red: [' + def('GAIN_MIN') + ', ' + def('GAIN_MAX') + '], blue: [' + def('GAIN_MIN') + ', ' + def('GAIN_MAX') + '], exposure: [' + def('EXPOSURE_MIN') + ', ' + def('EXPOSURE_MAX') + '], brightness: [' + def('BRIGHT_MIN') + ', ' + def('BRIGHT_MAX') + '] };'), 'the window checks camera answers against the firmware limits');
-  assert.ok(page.includes('camera firmware ' + /#define CAM_PICTURE_FW_VERSION "([\d.]+)"/.exec(readText('firmware/main/cam_picture.h'))[1] + ' '), 'the firmware version the window asks for');
+  assert.ok(page.includes('Update it to camera firmware ' + /#define CAM_PICTURE_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_picture.h'))[1] + ' '), 'the firmware version the colour settings need');
+  // Firmware over Wi-Fi: the window names the first firmware that can do it, and looks for firmware where the flasher is.
+  const upd = readText('firmware/main/cam_update.h');
+  assert.ok(page.includes('Flash camera firmware ' + /#define CAM_UPDATE_SINCE "([\d.]+)"/.exec(upd)[1] + ' or newer once by USB'), 'the first firmware that updates over Wi-Fi');
+  const site = /var FW_SITE = '([^']+)';/.exec(page)[1];
+  assert.ok(/^https:\/\/gedas-dev\.github\.io\/ncsender-plugin-spindle-camera\/flasher\/$/.test(site), site);
+  assert.ok(readme.includes(site), 'the README gives the same flasher address');
+  const list = JSON.parse(readText('docs/flasher/manifest.json'));
+  assert.strictEqual(list.firmwares[0].id, /var FW_ID = '([^']+)';/.exec(page)[1], 'the newest firmware in the flasher list is the one the window looks for');
+  assert.strictEqual(list.firmwares[0].version, /#define CAM_FW_VERSION "([\d.]+)"/.exec(upd)[1], 'and it is the version of the firmware source');
+  for (const v of list.firmwares[0].builds['ESP32-P4'].variants) assert.ok(v.parts.some((p) => /(^|\/)app\.bin$/.test(p.path)) && ['rev3', 'rev1'].indexOf(v.id) >= 0, 'each chip revision has its app.bin');
+  // The window's limits for the firmware file are the firmware's own.
+  const chk = readText('firmware/main/cam_update_check.h');
+  assert.ok(page.includes('bytes.length < ' + /#define CAM_UPDATE_HEAD_BYTES\s+(\d+)/.exec(chk)[1] + ' '), 'the smallest file the camera looks at');
+  assert.ok(readText('firmware/main/cam_update.c').includes('#define UPDATE_HEADER       "X-CncCam-Update"') && page.includes("x.setRequestHeader('X-CncCam-Update', '1');"), 'the mark of an update request');
 });
 
 // ---- run ---------------------------------------------------------------------

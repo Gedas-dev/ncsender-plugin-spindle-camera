@@ -8,7 +8,8 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 - **Cables at the spindle:** power only (USB-C, 5 V)
 
 > **Status:** firmware 0.1 runs on a real camera. Firmware 0.2 (several viewers,
-> picture settings) compiles for both chip revisions but has not run on a camera yet.
+> picture settings) and firmware 0.3 (updates over Wi-Fi) compile for both chip
+> revisions but have not run on a camera yet.
 
 ## Flash from your browser
 
@@ -68,16 +69,26 @@ About 20 seconds after flashing:
 | Web page with live view | `http://cnc-cam.local/` |
 | Live video stream (MJPEG) | `http://cnc-cam.local:81/stream` |
 | One snapshot (JPEG) | `http://cnc-cam.local/api/capture_image?source=0` |
-| Picture settings (firmware 0.2) | `http://cnc-cam.local/api/picture` |
+| Picture settings (firmware 0.2 and newer) | `http://cnc-cam.local/api/picture` |
+| Update page (firmware 0.3) | `http://cnc-cam.local/update` |
+| Which firmware runs (firmware 0.3) | `http://cnc-cam.local/api/firmware` |
 | Camera info (JSON) | `http://cnc-cam.local/api/get_camera_info` |
+
+**Firmware 0.3: new firmware over Wi-Fi**
+
+- **Flash 0.3 once by USB.** It changes the layout of the flash to two firmware slots. From then on new firmware goes over Wi-Fi and the USB cable stays in the drawer.
+- **From ncSender:** in the Spindle Camera plugin, under Setup, press **Look for new firmware** and then **Update the camera**. The plugin gets the file for the camera's chip revision from this project's page and sends it.
+- **Without the plugin:** open `http://cnc-cam.local/update`, pick `app.bin` for the camera's chip revision (from `docs/flasher/firmware/cnccam-<version>/ESP32-P4-rev3` or `-rev1`) and send it. With curl: `curl -H "X-CncCam-Update: 1" --data-binary @app.bin http://cnc-cam.local/api/update`.
+- **What the camera does:** it writes the file into the slot that is not running, so the running firmware is never touched. It refuses a file that is not this project's firmware, is for another chip revision, is too large, or arrives damaged. Then it restarts into the new firmware. If the new firmware crashes or does not get on the network within 2 minutes, the camera restarts into the firmware it had before.
+- **Who can send firmware:** anything on your network. There is no password. A web page on the internet cannot do it: the camera only takes an update from a page served on the local network, and only with the `X-CncCam-Update` header. Do not put the camera on a network you do not trust.
+
+Firmware 0.3 compiles for both chip revisions. It has not been run on a camera yet, so the first update over Wi-Fi on a real camera is still to be seen.
 
 **Firmware 0.2**
 
 - **Up to 4 viewers at the same time.** The first firmware (0.1) showed its video to one viewer and let the others wait. Every viewer gets every frame, so more viewers means a lower frame rate for all. A viewer that stops taking data is dropped after 3 seconds.
 - **Picture settings, kept in the camera.** The OV5647 has no automatic white balance in this firmware, so under warm lamps the picture is yellow. `/api/picture` sets the red and blue gain, the exposure level and the brightness: `?red=1300&blue=1900&exposure=80&brightness=0&save=1` (gains are x 1000; `reset=1` goes back to the camera's own picture). The ncSender Spindle Camera plugin sets the white balance from a sheet of white paper with one button.
-- Firmware 0.1 stays in the flasher, to go back to.
-
-Firmware 0.2 compiles for both chip revisions. It has not been run on a camera yet.
+- Firmware 0.2 and 0.1 stay in the flasher, to go back to. Going back to one of them by USB also puts back the old flash layout with one firmware slot.
 
 With a fixed address, use that address in place of `cnc-cam.local`.
 Turn the lens to focus at your real tool distance.
@@ -120,6 +131,11 @@ This builds both variants and copies them into `docs/flasher/firmware/`.
 - Based on Espressif's `simple_video_server` example from the `esp_video`
   component (v2.6.0). That code is under the Espressif MIT licence, see
   `firmware/LICENSE.espressif`.
+- The flash has two firmware slots of 4 MB (`ota_0` at `0x10000`, `ota_1` at
+  `0x420000`) and `otadata` at `0x411000`, which says which slot starts. The
+  USB flasher writes `ota_0` and a blank `otadata`. `firmware/main/cam_update.c`
+  takes an update over Wi-Fi into the other slot; the checks it makes first are
+  in `cam_update_check.c`.
 - The flasher writes a 4096-byte settings block into the `camcfg` partition at
   `0x410000`: `"CCCFG1"`, an id, the Wi-Fi name, the password, the fixed
   address, and a CRC-32. `firmware/main/cam_settings.c` reads it. Nothing about
@@ -140,10 +156,13 @@ tests/firmware/run.sh
 
 Builds settings blocks with the page's JavaScript and the script's Python,
 checks they are byte-identical, and reads them back with the firmware's own
-parser compiled for the PC. Needs `cc`, `node` and `python3`.
+parser compiled for the PC. It also runs the camera's checks for an update
+over Wi-Fi on the PC: who may send one, and which files are refused (the real
+firmware files of every version are tried on both chip revisions). Needs `cc`,
+`node` and `python3`.
 
 ## Not done yet
 
-- First run of firmware 0.2 on a camera
+- First run of firmware 0.2 and 0.3 on a camera, and the first update over Wi-Fi on a real camera
 - 1080p H.264 stream (smoother than MJPEG)
 - Spindle mount and sealed housing

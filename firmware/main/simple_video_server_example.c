@@ -24,6 +24,7 @@
 #include "esp_http_server.h"
 #include "cam_wifi.h"
 #include "cam_picture.h"
+#include "cam_update.h"
 #include "mdns.h"
 #include "lwip/inet.h"
 #include "lwip/apps/netbiosns.h"
@@ -868,7 +869,9 @@ static esp_err_t http_server_init(web_cam_t *web_cam)
         .user_ctx = (void *)web_cam
     };
 
-    config.stack_size = 1024 * 6;
+    /* The firmware update checks a whole firmware file in this server's task. */
+    config.stack_size = 1024 * 10;
+    config.max_uri_handlers = 16;
     ESP_LOGI(TAG, "Starting stream server on port: '%d'", config.server_port);
     if (httpd_start(&stream_httpd, &config) == ESP_OK) {
         /* Register API handlers (more specific URIs) */
@@ -877,6 +880,7 @@ static esp_err_t http_server_init(web_cam_t *web_cam)
         httpd_register_uri_handler(stream_httpd, &camera_info_uri);
         httpd_register_uri_handler(stream_httpd, &camera_settings_uri);
         cam_picture_register(stream_httpd);
+        cam_update_register(stream_httpd);
 
         /* Register wildcard static file handler to catch all other requests */
         httpd_register_uri_handler(stream_httpd, &static_file_uri);
@@ -1014,6 +1018,9 @@ void app_main(void)
 
     assert(config_count > 0);
     ESP_ERROR_CHECK(start_cam_web_server(config, config_count));
+
+    /* Firmware that came over Wi-Fi is kept once the camera is on the network. */
+    cam_update_boot_check();
 
 #if CONFIG_EXAMPLE_DISABLE_ISP_PIPELINE_AGC
     ESP_ERROR_CHECK(esp_video_isp_pipeline_set_agc_status(ESP_VIDEO_ISP_PIPELINE_AGC_DISABLE));
