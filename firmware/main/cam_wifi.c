@@ -31,6 +31,20 @@ static cam_settings_t s_settings;
 static bool s_static_ip_done;
 static bool s_ap_mode;
 
+static volatile bool s_wifi_started;
+
+void cam_wifi_set_saving(bool on)
+{
+    /* Power saving with an access point of our own would make phones drop it. */
+    if (!s_wifi_started || s_ap_mode) {
+        return;
+    }
+    esp_err_t err = esp_wifi_set_ps(on ? WIFI_PS_MIN_MODEM : WIFI_PS_NONE);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi power saving %s: %s", on ? "on" : "off", esp_err_to_name(err));
+    }
+}
+
 bool cam_wifi_is_ap_mode(void)
 {
     return s_ap_mode;
@@ -163,8 +177,10 @@ static esp_err_t start_station(const char *hostname)
     ESP_RETURN_ON_ERROR(esp_wifi_set_mode(WIFI_MODE_STA), TAG, "set mode");
     ESP_RETURN_ON_ERROR(esp_wifi_set_config(WIFI_IF_STA, &cfg), TAG, "set config");
     ESP_RETURN_ON_ERROR(esp_wifi_start(), TAG, "start");
-    /* Video streaming needs low latency more than it needs power saving. */
+    /* Video streaming needs low latency more than it needs power saving. When
+     * the camera rests (nobody watching), cam_power turns modem saving on. */
     esp_wifi_set_ps(WIFI_PS_NONE);
+    s_wifi_started = true;
 
     ESP_LOGI(TAG, "Joining Wi-Fi network \"%s\" ...", s_settings.ssid);
     EventBits_t bits = xEventGroupWaitBits(s_events, GOT_IP_BIT, pdFALSE, pdFALSE,

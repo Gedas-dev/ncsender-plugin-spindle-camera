@@ -28,3 +28,6 @@ esp_err_t cam_picture_start(int cam_fd);
 
 /* Adds GET /api/picture to this server. Register before any catch-all handler. */
 esp_err_t cam_picture_register(httpd_handle_t server);
+
+/* Puts the picture settings back on the camera, after it rested. */
+void cam_picture_reapply(void);

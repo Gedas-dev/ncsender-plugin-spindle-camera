@@ -823,6 +823,7 @@ let ds = await devState();
 check('devices: the camera with its firmware and the update on offer; the camera page and its machine buttons are put away, Close stays',
   [ds.chips, ds.go, ds.goOff, ds.grid, ds.acts, ds.close, ds.pill, ds.hiddenSeen], ['ConnectedESP32-P4 v3.0+Firmware 0.3', 'Update to v0.4', false, 'none', ['none', 'none'], true, '↑', []]);
 await shot('30-devices');
+check('devices: firmware 0.3 has no power saving, and the page says so', /Power saving\s*None: always on\. Update to 0\.4 or newer/.test(await text('scd-dev-grid')), true);
 await page.click('#scd-go');
 check('devices: Update asks first, inside the window', [await page.$eval('#scd-confirm', (e) => e.hidden), await text('scd-confirm-title'), fwm.uploads.length], [false, 'Update the camera to 0.4?', 0]);
 await page.click('#scd-cancel');
@@ -853,6 +854,7 @@ check('devices: the update ran once, the same way as from the Camera tab, and th
   [await text('sc-msg'), fwm.uploads.length, fwm.version, await page.$eval('#scd-run', (e) => e.hidden), /Done/.test(await text('scd-run')), await text('scd-go')],
   ['The camera now runs firmware 0.4.', 1, '0.4', false, true, 'Up to date']);
 await shot('32-devices-done');
+check('devices: after the update to 0.4 the camera rests when nobody watches, and the page says so', /Power saving\s*Rests 20 s after nobody watches/.test(await text('scd-dev-grid')), true);
 await page.click('#sc-pages button[data-page="camera"]');
 await sleep(300);
 check('devices: back on the camera page everything is where it was', [await page.$eval('.sc-grid', (e) => getComputedStyle(e).display), await page.$eval('#sc-zero-cross', (e) => getComputedStyle(e).display !== 'none'), await page.$eval('#scd', (e) => e.hidden)], ['grid', true, true]);

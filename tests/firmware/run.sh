@@ -123,6 +123,12 @@ check "the firmware slots do not overlap and fit the 16 MB flash" "$(node -e '
   ok = ok && p.filter((x) => x.type === "app").every((x) => x.at % 0x10000 === 0);
   console.log(ok, p.filter((x) => x.type === "app").map((x) => x.name + "=" + (x.end - x.at)).join(" "));')" "true ota_0=4194304 ota_1=4194304"
 
+# The camera rests when nobody watches: its power code, run on this PC against a fake video driver.
+sed -n '/power saving begin/,/power saving end/p' ../../firmware/main/simple_video_server_example.c > "$tmp/power_block.inc"
+${CC:-cc} -std=c11 -Wall -Wextra -Werror -Wno-unused-function -DCAM_REST_AFTER_S="$(sed -n 's/^#define CAM_REST_AFTER_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_power.h)" -I "$tmp" -o "$tmp/power" power.c
+if "$tmp/power" > "$tmp/power.out"; then grep '^ok' "$tmp/power.out"; else cat "$tmp/power.out"; fails=$((fails + 1)); fi
+check "the camera rests after the time cam_power.h names, as the README says" "$(sed -n 's/^#define CAM_REST_AFTER_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_power.h) $(grep -c 'needed a picture for 20 seconds' ../../firmware/README.md)" "20 1"
+
 # What the firmware README promises is what the code does.
 check "new firmware has 2 minutes to get on the network, as the README says" "$(sed -n 's/^#define CONFIRM_WAIT_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_update.c) $(grep -c 'does not get on the network within 2 minutes' ../../firmware/README.md)" "120 1"
 check "the update needs the header the README names" "$(grep -c '#define UPDATE_HEADER       "X-CncCam-Update"' ../../firmware/main/cam_update.c) $(grep -c 'curl -H "X-CncCam-Update: 1" --data-binary @app.bin http://cnc-cam.local/api/update' ../../firmware/README.md)" "1 1"

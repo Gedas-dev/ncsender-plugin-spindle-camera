@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 # The firmware version. Must be the same as CAM_FW_VERSION in main/cam_update.h.
-set(PROJECT_VER "0.3")
+set(PROJECT_VER "0.4")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(cnc_cam)

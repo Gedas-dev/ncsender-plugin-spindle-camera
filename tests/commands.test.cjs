@@ -857,6 +857,18 @@ test('jog held: let go before the press reached the plugin (the two requests ove
   assert.deepStrictEqual(h.sent.map((x) => x.line), ['\x85', '$J=G91 G21 X400.000 F2000', '\x85']);
 });
 
+test('power saving: the window and the README give the camera firmware\'s own rest time', () => {
+  const fs2 = require('fs'), path2 = require('path');
+  const h = fs2.readFileSync(path2.join(__dirname, '..', 'firmware', 'main', 'cam_power.h'), 'utf8');
+  const fwRest = Number(/#define CAM_REST_AFTER_S\s+(\d+)/.exec(h)[1]);
+  const page = fs2.readFileSync(path2.join(__dirname, '..', 'plugin', 'config.html'), 'utf8');
+  assert.strictEqual(Number(/var CAM_REST_S = (\d+);/.exec(page)[1]), fwRest, 'the Devices page');
+  const readme = fs2.readFileSync(path2.join(__dirname, '..', 'README.md'), 'utf8');
+  assert.ok(readme.includes('about ' + fwRest + ' seconds'), 'the README');
+  const fwReadme = fs2.readFileSync(path2.join(__dirname, '..', 'firmware', 'README.md'), 'utf8');
+  assert.ok(fwReadme.includes(fwRest + ' seconds'), 'the firmware README');
+});
+
 test('jog held: the travel comes from $130 / $131, never Z, never a made-up direction or feed', () => {
   const h = boot(CALIBRATED);
   vm.runInContext('pluginContext.getFirmwareSetting = function (n) { return n === 130 ? 1260 : n === 131 ? "850.5" : 9; }', h.sb);

@@ -647,7 +647,7 @@
           <button class="sc-btn sc-primary" id="sc-camera-save" type="button">Save address</button>
           <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
         </div>
-        <div class="sc-note">For example cnc-cam.local or 192.168.1.60, or the full MJPEG stream address of another camera.</div>
+        <div class="sc-note">For example 192.168.1.60 or cnc-cam.local, or the full MJPEG stream address of another camera. Every computer, laptop or tablet that opens this window gets the picture straight from the camera with this address, and not all of them find a .local name: the number address (Find, then Use) works on all of them.</div>
 
         <h4>Camera firmware</h4>
         <div class="sc-note sc-first" id="sc-fw-now"></div>
@@ -1125,7 +1125,41 @@
     cam.tries++;
     cam.retryAt = Date.now() + 3000;
     noPicture('No answer from ' + cfg.camera + '. Check that the camera has power and is on the same network. Trying again every few seconds.');
+    whyNoPicture();
   });
+
+  // Why this computer gets no picture, said plainly. Each computer, phone or tablet that opens this window
+  // fetches the picture straight from the camera, so the camera's address has to work on that device too:
+  // a name such as cnc-cam.local is found by some computers and not by others, and the camera shows its
+  // picture to a few viewers at once (one with its first firmware).
+  var diag = { busy: false, at: 0, address: '' };
+  function whyNoPicture() {
+    var urls = cameraUrls(cfg.camera), address = cfg.camera;
+    if (!urls || !urls.snapshot || diag.busy || (diag.address === address && Date.now() - diag.at < 20000)) return;
+    diag.busy = true; diag.at = Date.now(); diag.address = address;
+    function within(p, ms) { return Promise.race([p, new Promise(function (resolve) { setTimeout(function () { resolve('slow'); }, ms); })]); }
+    // An answer of any kind (even one the browser may not read) means this device reaches the camera.
+    within(fetch(urls.page + 'api/get_camera_info', { mode: 'no-cors', cache: 'no-store' }).then(function () { return 'yes'; }, function () { return 'no'; }), 4000).then(function (reach) {
+      if (reach !== 'yes') return { reach: false, slow: reach === 'slow' };
+      // It answers: ask the stream itself what it says (firmware 0.2 and newer answers 503 when it is full).
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      return within(fetch(urls.stream, ctl ? { cache: 'no-store', signal: ctl.signal } : { cache: 'no-store' }).then(function (r) {
+        if (ctl) ctl.abort();
+        return { reach: true, status: r.status };
+      }, function () { return { reach: true, status: 0 }; }), 4000).then(function (r) { if (ctl) ctl.abort(); return r === 'slow' ? { reach: true, status: -1 } : r; });
+    }).then(function (r) {
+      diag.busy = false;
+      if (closed || cam.live || cfg.camera !== address) return;
+      var host = urls.page.replace(/^https?:\/\//i, '').replace(/[:\/].*$/, ''), name = !/^\d+\.\d+\.\d+\.\d+$/.test(host) && host.charAt(0) !== '[';
+      var text;
+      if (!r.reach && name) text = 'This computer cannot find "' + address + '". Each device that opens this window gets the picture straight from the camera, and not every computer or phone finds a .local name. Use the camera\'s number address instead: on the Camera tab press Find, then Use. It then works on every device.';
+      else if (!r.reach) text = 'This computer cannot reach the camera at ' + address + '. Each device that opens this window gets the picture straight from the camera, so it has to be on the same network as the camera (not through the internet or a guest WiFi). Trying again every few seconds.';
+      else if (r.status === 503) text = 'The camera answers, but it is already showing its picture to as many viewers as it can (4). Close a camera window on another computer, the floating window or the camera\'s own web page, and this one comes up.';
+      else if (r.status === -1 || r.status === 0) text = 'The camera answers, but it does not send its picture to this computer. Its first firmware (0.1) shows the picture to one viewer at a time: update the camera (Devices page, or the camera flasher once by USB) so several computers can watch.';
+      else return;
+      noPicture(text);
+    }, function () { diag.busy = false; });
+  }
 
   function applyView() {
     var img = $('sc-img');
@@ -1304,7 +1338,7 @@
     saveSoon();
     startCamera();
     picLoad();                              // the colour controls belong to the new camera from this moment
-    say('Camera address saved.', 'good');
+    say(/\.local(:\d+)?(\/|$)/i.test(v.replace(/^https?:\/\//i, '')) ? 'Camera address saved. Other computers and tablets may not find a .local name: if one shows no picture, use the number address (Find, then Use).' : 'Camera address saved.', 'good');
   });
 
   // ---- zero and moves --------------------------------------------------------
@@ -2193,6 +2227,7 @@
   function devEsc(t) { return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function devField(label, value, mono) { return '<div class="scd-f"><i>' + devEsc(label) + '</i><span' + (mono ? ' class="mono"' : '') + '>' + (value === null || value === undefined || value === '' ? '—' : devEsc(value)) + '</span></div>'; }
   function devTile(label, value, sub, kind, subKind) { return '<div class="scd-tile' + (kind ? ' ' + kind : '') + '"><i>' + devEsc(label) + '</i><b>' + devEsc(value) + '</b><small' + (subKind ? ' class="' + subKind + '"' : '') + '>' + devEsc(sub || '') + '</small></div>'; }
+  var CAM_REST_S = 20;   // CAM_REST_AFTER_S in the camera firmware (firmware/main/cam_power.h)
   function devOffer() { var i = fw.info; return !!(i && i.possible && fw.latest && fwNewer(fw.latest.version, i.firmware)); }
   function renderDevices() {
     if (closed) return;
@@ -2235,7 +2270,9 @@
     $('scd-fw-note').textContent = note;
     $('scd-dev-grid').innerHTML = devField('Address', cfg.camera, true) + devField('Chip', i ? 'ESP32-P4 ' + (i.build === 'rev1' ? '(revision before v3.0)' : '(revision v3.0 or newer)') : '') +
       devField('Updates over Wi-Fi', i ? (i.possible ? 'Yes' : 'Needs one USB flash') : '') + devField('Running from', i && i.running ? i.running : '') +
-      devField('Space for firmware', i && i.max ? (Math.round(i.max / 104857.6) / 10) + ' MB' : '');
+      devField('Space for firmware', i && i.max ? (Math.round(i.max / 104857.6) / 10) + ' MB' : '') +
+      // Camera firmware 0.4 switches the camera off while nobody watches (this window, the floating window, a phone).
+      devField('Power saving', i ? (fwNewer(i.firmware, '0.3') ? 'Rests ' + CAM_REST_S + ' s after nobody watches' : 'None: always on. Update to 0.4 or newer') : '');
     $('scd-dev-note').textContent = !cfg.camera ? 'Set the camera address on the Camera tab.' : (i ? '' : $('sc-fw-now').textContent);
   }
   function renderDevRun() {

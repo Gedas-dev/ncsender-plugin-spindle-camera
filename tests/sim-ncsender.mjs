@@ -255,6 +255,8 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
   const camera = http.createServer((req, res) => {
     if (sim.firmware.down) { req.socket.destroy(); return; }      // the camera is restarting
     if (!frame || !req.url.startsWith('/stream')) { res.writeHead(404); res.end(); return; }
+    // As camera firmware 0.2 and newer answers when 4 viewers watch already.
+    if (sim.streamFull) { res.writeHead(503, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end('Too many viewers are watching the camera. Close one and try again.'); return; }
     sim.streams++;
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
     const send = () => { res.write(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`); res.write(frame); res.write('\r\n'); };

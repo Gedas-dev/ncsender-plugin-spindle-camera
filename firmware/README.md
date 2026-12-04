@@ -8,8 +8,8 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 - **Cables at the spindle:** power only (USB-C, 5 V)
 
 > **Status:** firmware 0.1 runs on a real camera. Firmware 0.2 (several viewers,
-> picture settings) and firmware 0.3 (updates over Wi-Fi) compile for both chip
-> revisions but have not run on a camera yet.
+> picture settings), 0.3 (updates over Wi-Fi) and 0.4 (the camera rests when
+> nobody watches) compile for both chip revisions but have not run on a camera yet.
 
 ## Flash from your browser
 
@@ -69,10 +69,18 @@ About 20 seconds after flashing:
 | Web page with live view | `http://cnc-cam.local/` |
 | Live video stream (MJPEG) | `http://cnc-cam.local:81/stream` |
 | One snapshot (JPEG) | `http://cnc-cam.local/api/capture_image?source=0` |
-| Picture settings (firmware 0.2 and newer) | `http://cnc-cam.local/api/picture` |
+| Picture settings (firmware 0.2 and newer; `resting` from 0.4) | `http://cnc-cam.local/api/picture` |
 | Update page (firmware 0.3) | `http://cnc-cam.local/update` |
 | Which firmware runs (firmware 0.3) | `http://cnc-cam.local/api/firmware` |
 | Camera info (JSON) | `http://cnc-cam.local/api/get_camera_info` |
+
+**Firmware 0.4: the camera rests when nobody watches**
+
+- **Why:** up to 0.3 the camera, its MIPI link and the image processor ran at 1920x1080, 30 frames a second, from power-up on, all day, even with nobody looking; only the sending stopped. Wi-Fi power saving was off too.
+- **Now:** when no live viewer and no snapshot has needed a picture for 20 seconds, the firmware stops the camera (sensor, MIPI CSI and image processor) and turns on Wi-Fi modem power saving. The next viewer or snapshot starts it again: the first picture comes about a second later, and a snapshot waits 0.7 seconds after the start so the exposure settles. The picture settings (`/api/picture`) are put back after each start.
+- **See it:** `/api/picture` answers `"resting":true` while the camera rests. The camera's log says `camera resting` and `camera on`.
+- **What keeps it awake:** any open live view, such as the plugin window, the floating window, the camera's own page or a phone.
+- Update from 0.3 over Wi-Fi from the plugin's Devices page. The flasher keeps 0.3 to go back to.
 
 **Firmware 0.3: new firmware over Wi-Fi**
 
@@ -145,6 +153,9 @@ This builds both variants and copies them into `docs/flasher/firmware/`.
   it takes the gateway and network mask from the router.
 - Wi-Fi runs on the on-module ESP32-C6 through `esp_hosted` over SDIO, on the
   default pins.
+- `firmware/main/cam_power.c` and the power part of `simple_video_server_example.c`
+  switch the camera off and on (`VIDIOC_STREAMOFF` / `VIDIOC_STREAMON`, with
+  every buffer queued again) and Wi-Fi power saving with it.
 - Board settings are in `firmware/sdkconfig.defaults.esp32p4`: camera control
   bus on GPIO7 (SDA) and GPIO8 (SCL), 16 MB flash, 1080p sensor mode.
 
@@ -163,6 +174,6 @@ firmware files of every version are tried on both chip revisions). Needs `cc`,
 
 ## Not done yet
 
-- First run of firmware 0.2 and 0.3 on a camera, and the first update over Wi-Fi on a real camera
+- First run of firmware 0.2, 0.3 and 0.4 on a camera, the first update over Wi-Fi on a real camera, and a current measurement of the camera resting and watching
 - 1080p H.264 stream (smoother than MJPEG)
 - Spindle mount and sealed housing

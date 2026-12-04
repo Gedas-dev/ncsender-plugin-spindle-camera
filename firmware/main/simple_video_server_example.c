@@ -23,6 +23,8 @@
 #include "esp_check.h"
 #include "esp_http_server.h"
 #include "cam_wifi.h"
+#include "cam_power.h"
+#include "esp_timer.h"
 #include "cam_picture.h"
 #include "cam_update.h"
 #include "mdns.h"
@@ -91,6 +93,15 @@ typedef struct web_cam_video {
     httpd_req_t *viewer[STREAM_MAX_VIEWERS];
     SemaphoreHandle_t viewer_lock;
     TaskHandle_t pump_task;
+
+    /* Power saving (cam_power.h): the picture pipeline runs only while
+     * someone uses it. power_lock guards the fields below and every switch. */
+    SemaphoreHandle_t power_lock;
+    bool streaming;          /* VIDIOC_STREAMON is in force */
+    int users;               /* stream pump with viewers, snapshots in progress */
+    int64_t last_use_us;     /* when the last user stopped (esp_timer) */
+    int64_t on_since_us;     /* when the pipeline last went on */
+    uint32_t buffer_count;
     char frame_rate_str[16];
 
     uint32_t support_control_jpeg_quality   : 1;
@@ -119,6 +130,117 @@ static const char *TAG = "example";
 static bool is_valid_web_cam(web_cam_video_t *video)
 {
     return video->fd != -1;
+}
+
+/* ---- power saving begin ----
+ *
+ * A user (the stream pump while it has viewers, a snapshot while it is taken)
+ * calls cam_use_begin first: the pipeline is switched on if it rests. After a
+ * stop, every buffer is queued again before VIDIOC_STREAMON, as V4L2 wants.
+ * cam_rest_task switches it off once nobody has used it for CAM_REST_AFTER_S.
+ */
+static esp_err_t cam_stream_on(web_cam_video_t *video)
+{
+    int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+
+    for (uint32_t i = 0; i < video->buffer_count; i++) {
+        struct v4l2_buffer buf;
+
+        memset(&buf, 0, sizeof(buf));
+        buf.type   = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        buf.memory = V4L2_MEMORY_MMAP;
+        buf.index  = i;
+        /* A buffer still queued from before is refused; that is fine. */
+        ioctl(video->fd, VIDIOC_QBUF, &buf);
+    }
+    ESP_RETURN_ON_FALSE(ioctl(video->fd, VIDIOC_STREAMON, &type) == 0, ESP_FAIL, TAG, "video%d: failed to start the camera", video->index);
+    video->streaming = true;
+    video->on_since_us = esp_timer_get_time();
+    cam_picture_reapply();
+    cam_power_note(true);
+    return ESP_OK;
+}
+
+static esp_err_t cam_use_begin(web_cam_video_t *video)
+{
+    esp_err_t ret = ESP_OK;
+
+    xSemaphoreTake(video->power_lock, portMAX_DELAY);
+    if (!video->streaming) {
+        ret = cam_stream_on(video);
+    }
+    if (ret == ESP_OK) {
+        video->users++;
+    }
+    xSemaphoreGive(video->power_lock);
+    return ret;
+}
+
+static void cam_use_end(web_cam_video_t *video)
+{
+    xSemaphoreTake(video->power_lock, portMAX_DELAY);
+    if (video->users > 0) {
+        video->users--;
+    }
+    video->last_use_us = esp_timer_get_time();
+    xSemaphoreGive(video->power_lock);
+}
+
+/* Right after the camera goes on, its exposure and white balance need a few
+ * frames to settle: a snapshot waits for that by dropping frames. */
+#define CAM_SETTLE_US       (700 * 1000)
+
+static void cam_settle(web_cam_video_t *video)
+{
+    struct v4l2_buffer buf;
+    int guard = 60;
+
+    while (esp_timer_get_time() - video->on_since_us < CAM_SETTLE_US && guard-- > 0) {
+        memset(&buf, 0, sizeof(buf));
+        buf.type   = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+        buf.memory = V4L2_MEMORY_MMAP;
+        if (ioctl(video->fd, VIDIOC_DQBUF, &buf) != 0) {
+            return;
+        }
+        ioctl(video->fd, VIDIOC_QBUF, &buf);
+    }
+}
+
+/* One look at every camera: the ones nobody used for CAM_REST_AFTER_S go off. */
+static void cam_rest_step(web_cam_t *web_cam)
+{
+    const int64_t rest_after_us = (int64_t)CAM_REST_AFTER_S * 1000 * 1000;
+
+    {
+        for (int i = 0; i < web_cam->video_count; i++) {
+            web_cam_video_t *video = &web_cam->video[i];
+            int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+
+            if (!is_valid_web_cam(video) || !video->power_lock) {
+                continue;
+            }
+            xSemaphoreTake(video->power_lock, portMAX_DELAY);
+            if (video->streaming && video->users == 0 && esp_timer_get_time() - video->last_use_us > rest_after_us) {
+                if (ioctl(video->fd, VIDIOC_STREAMOFF, &type) == 0) {
+                    video->streaming = false;
+                    cam_power_note(false);
+                } else {
+                    ESP_LOGW(TAG, "video%d: failed to stop the camera; trying again later", video->index);
+                    video->last_use_us = esp_timer_get_time();
+                }
+            }
+            xSemaphoreGive(video->power_lock);
+        }
+    }
+}
+/* ---- power saving end ---- */
+
+static void cam_rest_task(void *arg)
+{
+    while (1) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        cam_rest_step((web_cam_t *)arg);
+    }
 }
 
 static esp_err_t decode_request(web_cam_t *web_cam, httpd_req_t *req, request_desc_t *desc)
@@ -152,7 +274,18 @@ static esp_err_t decode_request(web_cam_t *web_cam, httpd_req_t *req, request_de
     return ESP_OK;
 }
 
+static esp_err_t capture_video_image_on(httpd_req_t *req, web_cam_video_t *video, bool is_jpeg);
+
 static esp_err_t capture_video_image(httpd_req_t *req, web_cam_video_t *video, bool is_jpeg)
+{
+    ESP_RETURN_ON_ERROR(cam_use_begin(video), TAG, "video%d: the camera did not start", video->index);
+    cam_settle(video);
+    esp_err_t ret = capture_video_image_on(req, video, is_jpeg);
+    cam_use_end(video);
+    return ret;
+}
+
+static esp_err_t capture_video_image_on(httpd_req_t *req, web_cam_video_t *video, bool is_jpeg)
 {
     esp_err_t ret;
     struct v4l2_buffer buf;
@@ -467,6 +600,7 @@ static void stream_pump_task(void *arg)
     web_cam_video_t *video = (web_cam_video_t *)arg;
     struct v4l2_buffer buf;
     char part[128];
+    bool using = false;
 
     while (1) {
         int part_len;
@@ -476,9 +610,20 @@ static void stream_pump_task(void *arg)
         bool locked = false;
 
         if (stream_viewer_count(video) == 0) {
-            /* Nobody is watching: sleep until a viewer arrives. */
+            /* Nobody is watching: let the camera rest, and sleep until a viewer arrives. */
+            if (using) {
+                cam_use_end(video);
+                using = false;
+            }
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
             continue;
+        }
+        if (!using) {
+            if (cam_use_begin(video) != ESP_OK) {
+                vTaskDelay(pdMS_TO_TICKS(500));
+                continue;
+            }
+            using = true;
         }
 
         memset(&buf, 0, sizeof(buf));
@@ -791,9 +936,17 @@ static esp_err_t new_web_cam(const web_cam_video_config_t *config, int config_co
 
     for (i = 0; i < config_count; i++) {
         if (is_valid_web_cam(&wc->video[i])) {
+            wc->video[i].buffer_count = EXAMPLE_CAMERA_VIDEO_BUFFER_NUMBER;
+            wc->video[i].power_lock = xSemaphoreCreateMutex();
+            ESP_GOTO_ON_FALSE(wc->video[i].power_lock, ESP_ERR_NO_MEM, fail1, TAG, "failed to create power lock");
             ESP_GOTO_ON_ERROR(ioctl(wc->video[i].fd, VIDIOC_STREAMON, &type), fail1, TAG, "failed to start stream");
+            /* On at power-up, so the first look is quick; it rests after CAM_REST_AFTER_S unused. */
+            wc->video[i].streaming = true;
+            wc->video[i].on_since_us = esp_timer_get_time();
+            wc->video[i].last_use_us = esp_timer_get_time();
         }
     }
+    ESP_GOTO_ON_FALSE(xTaskCreate(cam_rest_task, "cam_rest", 1024 * 3, wc, 3, NULL) == pdPASS, ESP_ERR_NO_MEM, fail1, TAG, "failed to create rest task");
 
     *ret_wc = wc;
 

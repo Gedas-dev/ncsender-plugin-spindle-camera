@@ -24,6 +24,7 @@
 #include "esp_video_device.h"
 #include "esp_video_isp_ioctl.h"
 #include "cam_picture.h"
+#include "cam_power.h"
 
 static const char *TAG = "cam_picture";
 
@@ -99,6 +100,17 @@ static void apply(void)
             ESP_LOGW(TAG, "the sensor did not take the exposure level");
         }
     }
+}
+
+/* After the camera rested, the image processor starts fresh: put the picture settings back. */
+void cam_picture_reapply(void)
+{
+    if (!s_lock) {
+        return;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    apply();
+    xSemaphoreGive(s_lock);
 }
 
 static void touch_from_values(void)
@@ -237,14 +249,14 @@ static esp_err_t picture_handler(httpd_req_t *req)
     snprintf(out, sizeof(out),
              "{\"ok\":true,\"firmware\":\"%s\",\"red\":%d,\"blue\":%d,\"brightness\":%d,\"exposure\":%d,"
              "\"applied\":{\"whiteBalance\":%s,\"brightness\":%s,\"exposure\":%s},"
-             "\"saved\":%s,"
+             "\"saved\":%s,\"resting\":%s,"
              "\"limits\":{\"gain\":[%d,%d],\"brightness\":[%d,%d],\"exposure\":[%d,%d]},"
              "\"neutral\":{\"red\":%d,\"blue\":%d,\"brightness\":0,\"exposure\":%d}}",
              CAM_PICTURE_FW_VERSION, (int)s_pic.red, (int)s_pic.blue, (int)s_pic.brightness, (int)s_pic.exposure,
              (!s_touched_wb || s_ok_wb) ? "true" : "false",
              (!s_touched_brightness || s_ok_brightness) ? "true" : "false",
              (!s_touched_exposure || s_ok_exposure) ? "true" : "false",
-             want_save ? (stored ? "true" : "false") : "null",
+             want_save ? (stored ? "true" : "false") : "null", cam_power_resting() ? "true" : "false",
              GAIN_MIN, GAIN_MAX, BRIGHT_MIN, BRIGHT_MAX, EXPOSURE_MIN, EXPOSURE_MAX,
              GAIN_NEUTRAL, GAIN_NEUTRAL, EXPOSURE_SENSOR);
     xSemaphoreGive(s_lock);

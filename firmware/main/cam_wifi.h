@@ -37,6 +37,9 @@ bool cam_wifi_is_ap_mode(void);
 /** true while the camera is joined to the Wi-Fi network and has an address. */
 bool cam_wifi_has_ip(void);
 
+/* Modem power saving on (the camera rests) or off (pictures are being sent). Station mode only. */
+void cam_wifi_set_saving(bool on);
+
 #ifdef __cplusplus
 }
 #endif

@@ -4,8 +4,71 @@
       "id": "cnc-cam",
       "kind": "camera",
       "name": "CNC Spindle Camera",
+      "version": "0.4",
+      "description": "Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B). Full HD live view and snapshots over WiFi, up to 4 viewers at the same time, and new firmware over WiFi. New in 0.4: the camera rests when nobody watches, and WiFi saves power then, so it draws much less power while idle.",
+      "device": "Waveshare ESP32-P4-Module-DEV-KIT",
+      "builds": {
+        "ESP32-P4": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "rev3",
+              "label": "chip revision v3.0 or newer",
+              "minRevision": 300,
+              "maxRevision": 399,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev3/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev3/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev3/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            },
+            {
+              "id": "rev1",
+              "label": "chip revision older than v3.0",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev1/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev1/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev1/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-P4-rev1/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cnc-cam",
+      "kind": "camera",
+      "name": "CNC Spindle Camera, version 0.3",
       "version": "0.3",
-      "description": "Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B). Full HD live view and snapshots over WiFi, up to 4 viewers at the same time. From this version on the camera takes new firmware over WiFi, so this is the last time it needs the USB cable.",
+      "description": "The version before, to go back to if 0.4 gives trouble. Updates over WiFi; the camera stays on all the time.",
       "device": "Waveshare ESP32-P4-Module-DEV-KIT",
       "builds": {
         "ESP32-P4": {
@@ -68,7 +131,7 @@
       "kind": "camera",
       "name": "CNC Spindle Camera, version 0.2",
       "version": "0.2",
-      "description": "The version before, to go back to if 0.3 gives trouble. Up to 4 viewers. No updates over WiFi.",
+      "description": "Two versions back. Up to 4 viewers. No updates over WiFi.",
       "device": "Waveshare ESP32-P4-Module-DEV-KIT",
       "builds": {
         "ESP32-P4": {

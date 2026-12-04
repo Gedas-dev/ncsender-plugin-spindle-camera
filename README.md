@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.2** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.3** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -75,10 +75,24 @@ Choose **Devices** at the top. Like ncSender's own Accessories window, it shows 
 
 The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
 
+## On a laptop or a tablet
+
+The camera window works on every computer, laptop or tablet that opens ncSender, not only the one the machine is connected to. Each one gets the picture straight from the camera, so on each one:
+
+- **Use the camera's number address.** Some computers and most phones and tablets do not find a name such as cnc-cam.local. On the Camera tab press **Find**, then **Use**: that saves the number address (for example 192.168.1.60), which works everywhere.
+- **Be on the camera's network**, not on a guest WiFi or through the internet.
+- **Up to 4 viewers at once** with camera firmware 0.2 or newer (one with 0.1). Every open camera window, the floating window and the camera's own web page counts.
+
+When a device gets no picture, the window says which of these it is, for that device.
+
+## Power saving
+
+With camera firmware 0.4, the camera rests when nobody watches: about 20 seconds after the last live view closes (this window, the floating window, the camera's own page), it switches the camera off and Wi-Fi saves power, so it draws much less while idle. The next view starts it again in about a second. The Devices page says whether your camera's firmware does this. Leave the floating window off when you don't need it: while it is open the camera is always watching. Camera firmware 0.4 compiles for both chip revisions but has not run on a camera yet.
+
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.2.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.3.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

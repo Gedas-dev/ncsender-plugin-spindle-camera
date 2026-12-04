@@ -1,4 +1,6 @@
 ## What's Changed
 
 ### Improvements
-- **Jog buttons**: the Jog tab now has ncSender's own jog buttons, the same as its jog panel, so jogging works exactly as there: a tap moves one step (0.1, 1 or 10 mm, or more sizes on a long press), press and hold keeps moving until you let go, with X, Y, the diagonals, Z and ncSender's Stop in the middle. ncSender's step, feed and jog keys are used too. This has only been tested in simulation so far.
+- **Camera power saving**: camera firmware 0.4 switches the camera off when nobody has watched for about 20 seconds and lets WiFi save power, so the camera draws much less while idle. The next view starts it again in about a second. Update the camera on the Devices page. It compiles, but has not run on a camera yet.
+- **Devices page**: shows whether the camera's firmware saves power when nobody watches.
+- **Laptops and tablets**: when a computer other than the main one gets no picture, the window now says why for that device: it cannot find a .local name (use the number address: Find, then Use), it is not on the camera's network, or the camera already has as many viewers as it can take. This has only been tested in simulation so far.
