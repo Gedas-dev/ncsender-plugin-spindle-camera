@@ -1,6 +1,6 @@
-**Spindle Camera 0.4.1: press and hold to jog, and a Devices page**
-• **Press and hold** a jog arrow and the machine keeps moving until you let go, like ncSender's own jog panel. A short press still moves one step
-• The jog stops by itself within about a second if the window is closed or stops answering
-• New **Devices** page, laid out like ncSender's Accessories window: the camera's connection, firmware (installed and latest) and an **Update** button that shows the camera downloading, taking the firmware and restarting
-• Updates wait while a job is running
+**Spindle Camera 0.5.0: Find your camera, arrow keys and a status line**
+• **Find** searches your network for the camera and lists it. Press **Use** and the picture comes up. Nothing else is changed
+• While the Jog tab is open the **arrow keys** jog X and Y: a tap is one step, Shift and a tap is 10 mm, held they keep moving until you let go
+• A **status line** at the top says if the camera is ready or what needs attention first (no picture, not calibrated, a job running, an update). Click it to go there
+• The window now looks like the Vacuum Gauge: Camera, Devices and a big **Close** at the top right
 Tested in simulation so far. Reports welcome.

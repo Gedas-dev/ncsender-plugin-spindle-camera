@@ -309,6 +309,31 @@ check('jog: the four buttons are on while idle', [await disabled('sc-jog-xp'), a
     sim.state.mpos = { x: x0, y: y0, z: z0 };
     await sleep(900);
   }
+  // The arrow keys, while the Jog tab is open.
+  {
+    await page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur());
+    let n0 = sim.sent.length;
+    await page.keyboard.press('ArrowRight'); await sleep(500);
+    check('keys: a tap on → is one step X+', sim.sent.slice(n0).map((x) => x.line), ['$J=G91 G21 X1 F2000']);
+    n0 = sim.sent.length;
+    await page.keyboard.down('Shift'); await page.keyboard.press('ArrowUp'); await page.keyboard.up('Shift'); await sleep(500);
+    check('keys: Shift and ↑ is a 10 mm step Y+', sim.sent.slice(n0).map((x) => x.line), ['$J=G91 G21 Y10 F2000']);
+    n0 = sim.sent.length;
+    await page.keyboard.down('ArrowLeft'); await sleep(1400);
+    check('keys: ← held keeps moving X−', sim.sent.slice(n0).map((x) => x.line), ['$J=G91 G21 X-400.000 F2000']);
+    await page.keyboard.up('ArrowLeft'); await sleep(400);
+    check('keys: let go of ← cancels the jog', sim.sent.slice(n0).map((x) => x.line), ['$J=G91 G21 X-400.000 F2000', '\x85']);
+    n0 = sim.sent.length;
+    await page.click('#sc-tab-view'); await sleep(200);
+    await page.keyboard.press('ArrowDown'); await sleep(400);
+    check('keys: on another tab the arrows do not move the machine', sim.sent.length - n0, 0);
+    await page.click('#sc-tab-jog'); await sleep(200);
+    await page.focus('#sc-jog-feed'); await page.keyboard.press('ArrowDown'); await sleep(400);
+    check('keys: in a field the arrows change the field, not the machine', sim.sent.length - n0, 0);
+    await page.select('#sc-jog-feed', '2000'); await sleep(200);
+    sim.state.mpos = { x: x0, y: y0, z: z0 };
+    await sleep(900);
+  }
   sim.state.machineStatus = 'Jog';
   await sleep(600);
   check('jog: the buttons stay on while a jog still runs', await disabled('sc-jog-xp'), false);

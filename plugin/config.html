@@ -14,6 +14,25 @@
   #sc-root button { margin: 0; box-shadow: none; text-transform: none; letter-spacing: normal; min-height: 0; min-width: 0; line-height: 1.2; }
   #sc-root button:hover { opacity: 1; }
   #sc-root .sc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 18px; border-bottom: 1px solid var(--sc-line); }
+  /* Status line in the top bar, Find, the guide */
+  #sc-root .sc-sum { display: inline-flex; align-items: center; gap: 0.55em; flex: 1 1 auto; min-width: 0; max-width: max-content; padding: 0.38em 0.85em; border-radius: 999px; border: 1px solid var(--sc-line); background: transparent; color: inherit; font: inherit; font-size: calc(0.86 * var(--sc-f)); font-weight: 700; cursor: pointer; }
+  #sc-root .sc-sum[hidden], #sc-root .sc-find[hidden], #sc-root .sc-guide[hidden] { display: none; }
+  #sc-root .sc-sum span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sc-root .sc-sum.sc-warn { border-color: #f5b83d; } #sc-root .sc-sum.sc-bad { border-color: #e5484d; }
+  #sc-root .sc-head .sc-sum ~ .sc-pages { margin-left: auto; }
+  #sc-root.sc-hassum .sc-head .sc-sub { display: none; }
+  #sc-root .sc-find { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--sc-line); border-radius: 8px; }
+  #sc-root .sc-findline { display: flex; align-items: center; gap: 8px; font-size: calc(0.86 * var(--sc-f)); }
+  #sc-root .sc-findline input { flex: 1; min-width: 0; max-width: 9em; }
+  #sc-root .sc-found { display: flex; flex-direction: column; gap: 6px; }
+  #sc-root .sc-fd { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--color-surface-muted, #1c252e); font-size: calc(0.84 * var(--sc-f)); }
+  #sc-root .sc-fd span { flex: 1; min-width: 0; line-height: 1.35; }
+  #sc-root .sc-fd small { display: block; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-guide { border-left: 4px solid var(--color-accent, #1abc9c); padding: 4px 0 8px 12px; margin-bottom: 12px; font-size: calc(0.86 * var(--sc-f)); line-height: 1.5; }
+  #sc-root .sc-guide ol { margin: 6px 0 0; padding-left: 1.3em; }
+  #sc-root .sc-nopic .sc-btn { margin-top: 10px; transition: none; }
+  #sc-root .sc-nopic .sc-btn:active:not(:disabled) { transform: none; }
+  #sc-root .sc-nopic .sc-btn[hidden] { display: none; }
   /* The top bar, the same in every plugin: the name on the left, the page switch and a big Close on the right. */
   #sc-root .sc-head { background: var(--color-surface-muted, #1c252e); }
   #sc-root .sc-btn.sc-close { min-height: 44px; padding: 0 1.4em; font-size: calc(0.95 * var(--sc-f)); }
@@ -21,9 +40,10 @@
     #sc-root .sc-head .sc-title { flex: 1; order: 0; }
     #sc-root .sc-head .sc-sub { display: none; }
     #sc-root .sc-btn.sc-close { order: 1; }
-    #sc-root .sc-head .sc-pages { order: 2; flex: 1 1 100%; }
+    #sc-root .sc-sum { order: 2; flex: 1 1 100%; max-width: none; }
+    #sc-root .sc-head .sc-pages { order: 3; flex: 1 1 100%; margin-left: 0; }
     #sc-root .sc-head .sc-pages button { flex: 1; justify-content: center; }
-    #sc-root .sc-head .sc-bar { order: 3; }
+    #sc-root .sc-head .sc-bar { order: 4; }
   }
   #sc-root .sc-head .sc-title { font-size: calc(1.08 * var(--sc-f)); font-weight: 800; white-space: nowrap; }
   #sc-root .sc-head .sc-sub { flex: 1; min-width: 0; font-size: calc(0.86 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -117,6 +137,7 @@
   #sc-root .sc-btn[hidden] { display: none; }
   #sc-root .sc-jogpad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 260px; margin: 10px auto 4px; }
   #sc-root .sc-jogpad .sc-btn { padding: 0.7em 0; font-size: calc(0.95 * var(--sc-f)); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #sc-root .sc-jogpad .sc-btn.sc-keyed { border-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-jogpad .sc-btn.sc-held { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
   #sc-root .sc-jogpad .sc-jogmid { display: flex; align-items: center; justify-content: center; font-size: calc(0.75 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); text-align: center; }
   #sc-root .sc-seg { display: flex; gap: 4px; }
@@ -316,7 +337,8 @@
 <div class="sc-root" id="sc-root">
   <div class="sc-head">
     <span class="sc-title">Spindle Camera</span>
-    <span class="sc-sub">Watch the cut, set X/Y zero and measure through the camera on the spindle</span>
+    <span class="sc-sub" id="sc-sub">Watch the cut, set X/Y zero and measure through the camera on the spindle</span>
+    <button class="sc-sum" id="sc-sum" type="button" hidden><span class="sc-dot" id="sc-sum-dot"></span><span id="sc-sum-text"></span></button>
     <div class="sc-pages" id="sc-pages" role="tablist">
       <button type="button" role="tab" data-page="camera" aria-selected="true">Camera</button>
       <button type="button" role="tab" data-page="devices" aria-selected="false">Devices<span class="scd-pill" id="sc-pages-pill" hidden></span></button>
@@ -362,7 +384,8 @@
       <div class="sc-stage" id="sc-stage">
         <img id="sc-img" alt="Live camera picture">
         <svg id="sc-cross" viewBox="0 0 1600 900" aria-hidden="true"></svg>
-        <div class="sc-nopic" id="sc-nopic"><b id="sc-nopic-title">Connecting to the camera</b><span id="sc-nopic-text"></span></div>
+        <div class="sc-nopic" id="sc-nopic"><b id="sc-nopic-title">Connecting to the camera</b><span id="sc-nopic-text"></span>
+          <button class="sc-btn sc-primary" id="sc-nopic-find" type="button" hidden>Find my camera</button></div>
       </div>
       <div class="sc-ro" id="sc-ro" aria-label="Position"></div>
     </div>
@@ -463,7 +486,7 @@
 
       <div class="sc-pane" id="sc-pane-jog" role="tabpanel" aria-labelledby="sc-tab-jog">
         <h4>Jog X and Y</h4>
-        <div class="sc-note" style="margin-top:0">A press moves one step. Press and hold to keep moving until you let go, the same as ncSender's own jog panel. Z is not here: raise or lower Z in ncSender.</div>
+        <div class="sc-note" style="margin-top:0">A press moves one step. Press and hold to keep moving until you let go, the same as ncSender's own jog panel. The arrow keys do the same while this tab is open; hold Shift for 10 mm steps. Z is not here: raise or lower Z in ncSender.</div>
         <div class="sc-jogpad" role="group" aria-label="Jog X and Y">
           <span></span><button class="sc-btn" id="sc-jog-yp" type="button" data-dir="y+" aria-label="Jog Y plus">&uarr; Y+</button><span></span>
           <button class="sc-btn" id="sc-jog-xm" type="button" data-dir="x-" aria-label="Jog X minus">&larr; X&minus;</button>
@@ -519,12 +542,26 @@
       </div>
 
       <div class="sc-pane" id="sc-pane-camera" role="tabpanel" aria-labelledby="sc-tab-camera">
+        <div class="sc-guide" id="sc-guide" hidden>
+          <b>No picture from the camera yet</b>
+          <ol>
+            <li>Check that the camera is powered and has joined your WiFi (its own page, or the camera flasher, sets that up).</li>
+            <li><b>Find</b> it on your network, then press <b>Use</b>.</li>
+            <li>Press <b>Save address</b>. The picture comes up within a few seconds.</li>
+          </ol>
+        </div>
         <h4>Camera address</h4>
         <div class="sc-row sc-wide">
           <label for="sc-camera">Name or IP address</label>
           <input id="sc-camera" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="cnc-cam.local">
         </div>
+        <div class="sc-find" id="sc-find-box" hidden>
+          <div class="sc-findline"><label for="sc-net">Network</label><input id="sc-net" type="text" placeholder="192.168.1" autocomplete="off" spellcheck="false" inputmode="decimal"><button class="sc-btn sc-primary" id="sc-scan" type="button">Search</button></div>
+          <div class="sc-note sc-first" id="sc-scan-out"></div>
+          <div class="sc-found" id="sc-found"></div>
+        </div>
         <div class="sc-actions">
+          <button class="sc-btn" id="sc-find" type="button">Find</button>
           <button class="sc-btn sc-primary" id="sc-camera-save" type="button">Save address</button>
           <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
         </div>
@@ -808,6 +845,7 @@
     $('sc-nopic-text').textContent = text;
     $('sc-cam-dot').className = 'sc-dot sc-bad';
     $('sc-cam-text').textContent = 'No picture';
+    renderSummary();
   }
 
   $('sc-img').addEventListener('load', function () {
@@ -818,6 +856,7 @@
     $('sc-stage').classList.remove('sc-off');
     $('sc-cam-dot').className = 'sc-dot sc-ok';
     $('sc-cam-text').textContent = 'Camera live';
+    renderSummary();
     applyView();                           // the picture's shape is known now
     if (first && typeof pic !== 'undefined' && !pic.have && !pic.asking) pic.asked = '';   // the camera answers now: ask for its colour settings again
     if (first && typeof fw !== 'undefined' && !fw.info && !fw.asking && !fw.busy) fw.asked = '';   // and for its firmware
@@ -946,6 +985,7 @@
     $('sc-motion').classList.toggle('sc-jog', /^jog/i.test(m.status || ''));
     text.textContent = (m.status || 'Unknown') + job;
     setHtml(pos, m.mpos ? '<span>X</span><b>' + fmt(m.mpos.x) + '</b><span>Y</span><b>' + fmt(m.mpos.y) + '</b><span>Z</span><b>' + fmt(m.mpos.z) + '</b>' : '');
+    renderSummary();
   }
 
   // ---- calibration -----------------------------------------------------------
@@ -1075,6 +1115,103 @@
   // The same steps and feeds the plugin script accepts (SC_JOG_STEPS, SC_JOG_FEEDS in commands.js).
   var JOG_STEPS = [0.1, 1, 10], JOG_FEEDS = [500, 1000, 2000];
   var jog = { step: 1, feed: 2000 };
+  // ---- the status line in the top bar ------------------------------------------------
+  // One line for the window: ready, or the first thing that needs attention; a click goes there.
+  var sumGo = null;
+  function openPane(name) { if (devPage) showDevices(false); var t = $('sc-tab-' + name); if (t) t.click(); }
+  function renderSummary() {
+    try { renderSummaryNow(); } catch (e) {}
+  }
+  function renderSummaryNow() {
+    if (closed || !cfg || !cam) return;
+    var fresh = st && Date.now() - stAt <= 2000, m = st && st.machine ? st.machine : {};
+    var x = !fresh ? { k: 'sc-bad', t: 'ncSender is not answering', go: null }
+      : !cam.live ? { k: 'sc-bad', t: cfg.camera ? 'No picture from the camera' : 'Set the camera address', go: 'find' }
+      : m.job === 'running' || m.job === 'paused' ? { k: '', t: 'A job is running: jog and zero wait', go: null }
+      : !cfg.offset ? { k: 'sc-warn', t: 'Calibrate the camera to set zero', go: 'setup' }
+      : (typeof devOffer === 'function' && devOffer()) ? { k: '', t: 'Firmware update for the camera', go: 'devices' }
+      : { k: 'sc-ok', t: 'Camera ready', go: null };
+    sumGo = x.go;
+    root.classList.add('sc-hassum');
+    $('sc-sum').hidden = false;
+    $('sc-sum').className = 'sc-sum' + (x.k === 'sc-bad' || x.k === 'sc-warn' ? ' ' + x.k : '');
+    $('sc-sum-dot').className = 'sc-dot' + (x.k ? ' ' + x.k : '');
+    $('sc-sum-text').textContent = x.t;
+    $('sc-sum').title = x.go === 'find' ? 'Open the camera address' : x.go === 'setup' ? 'Open Calibrate' : x.go === 'devices' ? 'Open Devices' : '';
+    $('sc-guide').hidden = cam.live;
+    $('sc-nopic-find').hidden = cam.live;
+  }
+  $('sc-sum').addEventListener('click', function () {
+    if (sumGo === 'find') { openPane('camera'); openFind(); }
+    else if (sumGo === 'setup') openPane('setup');
+    else if (sumGo === 'devices') showDevices(true);
+  });
+
+  // ---- Find: cameras on the network ----------------------------------------------------
+  // The window asks every address of one home network for /api/firmware, which the camera answers
+  // with "chip":"ESP32-P4". At most FIND_BATCH at once, each given up after FIND_WAIT_MS. Nothing is changed.
+  var FIND_BATCH = 32, FIND_WAIT_MS = 1500;
+  var find = { open: false, prefix: '', running: false, done: 0, found: [], error: '', gen: 0 };
+  function findPrefix(text) {
+    var m = /^\s*(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\.\d{1,3})?\s*$/.exec(String(text || ''));
+    if (!m) return null;
+    var a = +m[1], b = +m[2], c = +m[3];
+    if (a > 255 || b > 255 || c > 255) return null;
+    if (!(a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168))) return null;
+    return a + '.' + b + '.' + c;
+  }
+  function guessNetwork() {
+    var hosts = [location.hostname, String(cfg.camera || '').replace(/^https?:\/\//, '').replace(/[\/:].*$/, '')];
+    if (find.prefix) hosts.unshift(find.prefix + '.1');
+    for (var i = 0; i < hosts.length; i++) { var p = findPrefix(hosts[i]); if (p && /\.\d{1,3}$/.test(hosts[i])) return p; }
+    return '192.168.1';
+  }
+  function renderFind() {
+    $('sc-find-box').hidden = !find.open;
+    if (find.open && !$('sc-net').value) $('sc-net').value = guessNetwork();
+    $('sc-scan').disabled = find.running;
+    $('sc-scan').textContent = find.running ? 'Searching…' : 'Search';
+    $('sc-scan-out').textContent = find.error ? find.error : find.running ? 'Asking every address on ' + find.prefix + '.x … ' + Math.round(100 * find.done / 254) + '%' :
+      find.prefix ? (find.found.length ? 'Found ' + find.found.length + ' camera' + (find.found.length === 1 ? '' : 's') + ' on ' + find.prefix + '.x.' : 'No camera answered on ' + find.prefix + '.x. Check it is powered and on the same WiFi, or try another network.') :
+      'Searches your network for the spindle camera. Nothing is changed.';
+    setHtml($('sc-found'), find.found.map(function (x) {
+      var cur = String(cfg.camera || '').replace(/^https?:\/\//, '').replace(/[\/:].*$/, '') === x.ip;
+      return '<div class="sc-fd"><span><b>Spindle camera · firmware ' + devEsc(x.firmware) + '</b><small>' + devEsc(x.ip + (cur ? ' · the one set here' : '')) + '</small></span><button class="sc-btn sc-primary" type="button" data-ip="' + devEsc(x.ip) + '">Use</button></div>';
+    }).join(''));
+  }
+  function findStart() {
+    var prefix = findPrefix($('sc-net').value);
+    if (!prefix) { find.error = 'Enter a home network address, for example 192.168.1 (it starts with 192.168, 10 or 172.16 to 172.31).'; renderFind(); return; }
+    if (find.running) return;
+    var gen = ++find.gen, next = 1, out = 0;
+    find.prefix = prefix; find.running = true; find.done = 0; find.found = []; find.error = '';
+    var one = function () {
+      if (gen !== find.gen || closed) return;
+      if (next > 254) { if (!out) { find.running = false; renderFind(); } return; }
+      var ip = prefix + '.' + (next++);
+      out++;
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctl) ctl.abort(); }, FIND_WAIT_MS);
+      fetch('http://' + ip + '/api/firmware', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (gen === find.gen && j && j.chip === 'ESP32-P4' && typeof j.firmware === 'string') find.found.push({ ip: ip, firmware: j.firmware.slice(0, 16) }); }, function () {})
+        .then(function () { clearTimeout(timer); out--; find.done++; if (gen === find.gen) { renderFind(); one(); } });
+    };
+    for (var i = 0; i < FIND_BATCH; i++) one();
+    renderFind();
+  }
+  function openFind() { find.open = true; renderFind(); try { $('sc-net').focus(); } catch (e) {} }
+  $('sc-find').addEventListener('click', function () { find.open = !find.open; renderFind(); });
+  $('sc-nopic-find').addEventListener('click', function () { openPane('camera'); openFind(); });
+  $('sc-scan').addEventListener('click', findStart);
+  $('sc-found').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button[data-ip]') : null;
+    if (!b) return;
+    $('sc-camera').value = b.getAttribute('data-ip');
+    find.open = false; renderFind();
+    $('sc-camera-save').click();
+  });
+
   function jogWhy() {
     if (!st || Date.now() - stAt > 2000) return 'No answer from ncSender.';
     if (st.jogBlocked) return st.jogBlocked;
@@ -1106,11 +1243,12 @@
   // While held the window says so every JOG_KEEP_MS; the plugin cancels the jog when that stops.
   var JOG_HOLD_MS = 300, JOG_KEEP_MS = 250;
   var press = null;   // { btn, dir, pointer, timer, held: id or null, keep }
-  function jogStep(dir) {
+  function jogStep(dir, step) {
     var why = jogWhy();
     if (why) { say(why, 'err'); return; }
-    var text = dir.charAt(0).toUpperCase() + ' ' + (dir.charAt(1) === '-' ? '-' : '+') + jog.step + ' mm';
-    send({ action: 'jog', dir: dir, step: jog.step, feed: jog.feed }, function () { return 'Jog sent: ' + text + '.'; });
+    step = step || jog.step;
+    var text = dir.charAt(0).toUpperCase() + ' ' + (dir.charAt(1) === '-' ? '-' : '+') + step + ' mm';
+    send({ action: 'jog', dir: dir, step: step, feed: jog.feed }, function () { return 'Jog sent: ' + text + '.'; });
   }
   function jogHoldStart(p) {
     p.timer = null;
@@ -1134,9 +1272,9 @@
     press = null;
     if (p.timer) clearTimeout(p.timer);
     if (p.keep) clearInterval(p.keep);
-    p.btn.classList.remove('sc-held');
+    p.btn.classList.remove('sc-held'); p.btn.classList.remove('sc-keyed');
     if (p.held) { ask({ action: 'jogstop' }).then(function () { say('Jog stopped.', 'good'); }, function () { ask({ action: 'jogstop' }); }); return; }
-    if (ev && ev.type === 'pointerup') jogStep(p.dir);
+    if (ev && ev.type === 'pointerup') jogStep(p.dir, p.big ? 10 : null);
   }
   Array.prototype.forEach.call(root.querySelectorAll('#sc-pane-jog [data-dir]'), function (b) {
     b.addEventListener('pointerdown', function (ev) {
@@ -1155,6 +1293,35 @@
     b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
     // Enter or Space on a focused button: one step (a mouse or touch press is handled above).
     b.addEventListener('click', function (ev) { if (ev.detail === 0) jogStep(b.getAttribute('data-dir')); });
+  });
+  // The arrow keys, while the Jog tab is open: a tap is one step (Shift: 10 mm), held they keep moving.
+  var JOG_KEYS = { ArrowRight: 'x+', ArrowLeft: 'x-', ArrowUp: 'y+', ArrowDown: 'y-' };
+  function keysJog(ev) {
+    if (closed || devPage || !document.body.contains(root)) return false;
+    var t = ev.target, tag = t && t.tagName ? t.tagName.toLowerCase() : '';
+    if (tag === 'input' || tag === 'select' || tag === 'textarea' || (t && t.isContentEditable)) return false;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey) return false;
+    if (!$('sc-confirm').hidden) return false;
+    var pane = $('sc-pane-jog');
+    return pane.classList.contains('sc-on') && pane.getBoundingClientRect().height > 0;
+  }
+  document.addEventListener('keydown', function (ev) {
+    var dir = JOG_KEYS[ev.key];
+    if (!dir || !keysJog(ev)) return;
+    ev.preventDefault();
+    if (ev.repeat || press) return;
+    var why = jogWhy();
+    if (why) { say(why, 'err'); return; }
+    var b = root.querySelector('#sc-pane-jog [data-dir=' + JSON.stringify(dir) + ']');
+    var p = { btn: b, dir: dir, pointer: null, key: ev.key, big: ev.shiftKey, timer: null, held: null, keep: null };
+    press = p;
+    b.classList.add('sc-keyed');
+    p.timer = setTimeout(function () { jogHoldStart(p); }, JOG_HOLD_MS);
+  });
+  document.addEventListener('keyup', function (ev) {
+    if (!press || press.key !== ev.key) return;
+    press.btn.classList.remove('sc-keyed');
+    jogRelease({ type: 'pointerup' });
   });
   // The window loses the press another way: it is hidden, loses focus, or a key is pressed.
   window.addEventListener('blur', function () { jogRelease(); });
@@ -1762,6 +1929,7 @@
   function devOffer() { var i = fw.info; return !!(i && i.possible && fw.latest && fwNewer(fw.latest.version, i.firmware)); }
   function renderDevices() {
     if (closed) return;
+    renderSummary();
     var i = fw.info, offer = devOffer();
     var pill = $('sc-pages-pill');
     pill.hidden = !fw.busy && !offer;
@@ -1987,6 +2155,7 @@
 
   function renderAll() {
     renderMachine();
+    renderSummary();
     renderSetup();
     renderJog();
     renderZero();

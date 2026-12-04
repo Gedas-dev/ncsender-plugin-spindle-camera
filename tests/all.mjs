@@ -6,7 +6,8 @@ const runs = [
   ['script', 'node', ['tests/commands.test.cjs']],
   ['firmware', 'bash', ['tests/firmware/run.sh']],
   ['window', 'node', ['tests/page.test.mjs']],     // ncSender on port 8090
-  ['fit', 'node', ['tests/fit.test.mjs']]          // ncSender on port 8091
+  ['fit', 'node', ['tests/fit.test.mjs']],         // ncSender on port 8091
+  ['find', 'node', ['tests/find.test.mjs']]        // ncSender on port 8096
 ];
 const t0 = Date.now();
 const results = await Promise.all(runs.map(([name, cmd, args]) => new Promise((done) => {

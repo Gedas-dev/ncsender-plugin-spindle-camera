@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.4.1** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.5.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
 
@@ -18,9 +18,18 @@ Touch a mark with the tool, then jog the crosshair onto the same mark: now the p
 
 ![The Jog tab: X and Y arrows, step 0.1, 1 or 10 mm, and the feed](docs/jog.png)
 
-Under **Jog**, one press moves one step in X or Y, the same as ncSender's own jog panel: steps 0.1, 1 or 10 mm, feed 500, 1000 or 2000 mm/min. Press and hold an arrow to keep moving until you let go, like ncSender's own jog panel: the machine stops the moment you release, and it also stops by itself within about a second if the window is closed or stops answering.
+Under **Jog**, one press moves one step in X or Y, the same as ncSender's own jog panel: steps 0.1, 1 or 10 mm, feed 500, 1000 or 2000 mm/min. Press and hold an arrow to keep moving until you let go, like ncSender's own jog panel: the machine stops the moment you release, and it also stops by itself within about a second if the window is closed or stops answering. While the Jog tab is open, the arrow keys on the keyboard do the same (a tap is one step, Shift and a tap is 10 mm, held they keep moving); in a text field or on another tab they do nothing.
 
-![Press and hold X+ and Y+ on the Jog tab: the machine keeps moving until the button is let go. Then the Devices page updates the camera to firmware 0.4.](docs/demo-jog.gif) Z is not on this pad: raise or lower Z in ncSender.
+Z is not on this pad: raise or lower Z in ncSender.
+
+## Find, the status line and the top bar
+
+![No picture yet: the status line at the top says so, a click opens the camera address with the setup steps, Find searches the network and lists the camera, Use saves its address and the picture comes up. Then the arrow keys jog X and Y, held so the machine keeps moving.](docs/demo-find-keys.gif)
+
+- **Find** (Camera tab, or **Find my camera** on the picture) asks every address of your home network for the camera, a few seconds in all, and lists the ones it finds. **Use** saves the address. Nothing else is changed.
+- **Setup steps:** while there is no picture, the Camera tab shows what to do: power and WiFi, Find, Save.
+- **Status line:** next to the name at the top, one line says if the camera is ready, or what needs attention first (no picture, not calibrated, a job running, a firmware update). Click it to go there.
+- **Close** is a big button at the top right, the same in every one of these plugins.
 
 ## Floating window
 
@@ -45,7 +54,7 @@ The camera checks the file first, and goes back to the firmware it had if the ne
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.4.1.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.5.0.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
