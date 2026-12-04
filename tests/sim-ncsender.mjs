@@ -222,6 +222,13 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       const out = vm.runInContext("typeof onRequest === 'function' ? JSON.stringify(onRequest(JSON.parse(__req))) : undefined", sim.sandbox);
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(out === undefined ? 'null' : out); return;
     }
+    // plugin updates, as ncSender 2.0 answers them: check-update, update, and the job state
+    if (p === `/api/plugins/${ID}/check-update`) { sim.updateChecks = (sim.updateChecks || 0) + 1; json(res, 200, sim.pluginUpdate || { hasUpdate: false, currentVersion: MANIFEST.version }); return; }
+    if (p === `/api/plugins/${ID}/update` && req.method === 'POST') {
+      sim.updateCalls = (sim.updateCalls || 0) + 1;
+      setTimeout(() => sim.updateFails ? json(res, 400, { error: 'download failed' }) : json(res, 200, { success: true }), 1200); return;
+    }
+    if (p === '/api/server-state') { json(res, 200, { jobLoaded: sim.job ? { status: sim.job } : null }); return; }
     json(res, 404, { error: 'not found' });
   });
 
