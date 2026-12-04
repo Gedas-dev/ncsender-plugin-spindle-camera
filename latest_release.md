@@ -1,4 +1,4 @@
 ## What's Changed
 
-### Bug Fixes
-- **Jog buttons**: letting go of a jog button just after the hold began could leave the machine moving for about a second, because the "let go" could reach the plugin before the "hold". Now the held jog is not started at all once the button has been let go, so a tap moves one step (0.1, 1 or 10 mm), a hold moves until you let go, and letting go always stops it. This has only been tested in simulation so far.
+### Improvements
+- **Jog buttons**: the Jog tab now has ncSender's own jog buttons, the same as its jog panel, so jogging works exactly as there: a tap moves one step (0.1, 1 or 10 mm, or more sizes on a long press), press and hold keeps moving until you let go, with X, Y, the diagonals, Z and ncSender's Stop in the middle. ncSender's step, feed and jog keys are used too. This has only been tested in simulation so far.

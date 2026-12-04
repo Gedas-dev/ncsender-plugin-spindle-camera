@@ -30,7 +30,7 @@ export function makeFirmware({ version = '0.4', project = 'cnc_cam', min = 300, 
   return b;
 }
 
-export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, frame = null, cameraHost = '127.0.0.1' } = {}) {
+export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, frame = null, cameraHost = '127.0.0.1', ncJog = false } = {}) {
   const sim = {
     settings: {},                                   // what ncSender has saved for the plugin
     state: { connected: true, machineStatus: 'Idle', jobStatus: null, mpos: { x: 100, y: 100, z: -30 }, wco: { x: 0, y: 0, z: 0 } },
@@ -145,6 +145,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
   <div class="plugin-dialog-header" data-v-sim><h3>${MANIFEST.name}</h3></div>
   <div class="plugin-dialog-content" id="content" data-v-sim></div>
 </div></div></div>
+${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
 <script>
   window.ncSender = { getApiBaseUrl: function () { return ''; } };
   window.openPlugin = function () {
@@ -188,6 +189,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     if (p === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(HOST_PAGE); return; }
+    if (p === '/sim/nc-jog-standin.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); res.end(fs.readFileSync(new URL('./nc-jog-standin.js', import.meta.url))); return; }
     if (p === `/api/plugins/${ID}/config-ui`) {
       const html = fs.readFileSync(path.join(PLUGIN_DIR, MANIFEST.configUi), 'utf8')
         .replace(/__SERVER_PORT__/g, String(port)).replace(/__INITIAL_CONFIG__/g, JSON.stringify(sim.settings))

@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.1** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.2** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -32,11 +32,11 @@ Good to know: sharp inside corners of a traced part come out slightly rounded; *
 
 ## Jog buttons
 
-![The Jog tab: X and Y arrows, step 0.1, 1 or 10 mm, and the feed](docs/jog.png)
+![The Jog tab with ncSender's own step, feed and jog buttons: X, Y, the diagonals, Z and Stop in the middle (ncSender's buttons drawn here by a stand-in with ncSender's sizes, as in the tests)](docs/jog.png)
 
-Under **Jog**, one press moves one step in X or Y, the same as ncSender's own jog panel: steps 0.1, 1 or 10 mm, feed 500, 1000 or 2000 mm/min. Press and hold an arrow to keep moving until you let go, like ncSender's own jog panel: the machine stops the moment you release, and it also stops by itself within about a second if the window is closed or stops answering. While the Jog tab is open, the arrow keys on the keyboard do the same (a tap is one step, Shift and a tap is 10 mm, held they keep moving); in a text field or on another tab they do nothing.
+Under **Jog** are ncSender's own jog buttons, the same ones as in its jog panel, so jogging works exactly as there: a tap moves one step, press and hold keeps moving until you let go, X, Y, the diagonals and Z, and the middle button is ncSender's Stop / Soft Reset. The step and feed are ncSender's too (long-press a step for more sizes), and so are its jog keys. With an ncSender that does not offer its jog buttons to plugins, the tab shows the window's own X and Y pad instead: steps 0.1, 1 or 10 mm, feed 500, 1000 or 2000 mm/min, press and hold to keep moving, and the arrow keys while the tab is open.
 
-Z is not on this pad: raise or lower Z in ncSender.
+The window's own pad has no Z: raise or lower Z in ncSender.
 
 ## Find, the status line and the top bar
 
@@ -78,7 +78,7 @@ The camera checks the file first, and goes back to the firmware it had if the ne
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.1.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.2.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
