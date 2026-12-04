@@ -18,7 +18,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.4.0';
+var SC_VERSION = '0.4.1';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -32,6 +32,13 @@ var SC_JOG_STEPS = [0.1, 1, 10];       // mm
 var SC_JOG_FEEDS = [500, 1000, 2000];  // mm/min (2000 is ncSender's own default)
 var SC_JOG_DIRS = ['x-', 'x+', 'y-', 'y+'];
 var SC_JOG_GAP_MS = 100;       // an event that comes twice inside this time is one press
+// Press and hold: the machine moves until the button is let go, like ncSender's own jog panel.
+// It is sent as one jog over the machine's travel ($130 / $131, or 400 mm when that is not known) and
+// stopped with a jog cancel (0x85) when the button is let go. The window says "still held" every
+// 250 ms; when that stops for SC_JOG_KEEP_MS (window closed, computer asleep), the jog is cancelled here.
+var SC_JOG_KEEP_MS = 1000;
+var SC_JOG_TRAVEL = 400;       // mm, ncSender's own default when the travel is not known
+var SC_JOG_CANCEL = '\x85';
 var SC_CROSSHAIRS = ['both', 'cross', 'circle', 'off'];
 var SC_COLORS = ['green', 'red', 'yellow', 'cyan', 'white'];
 
@@ -59,6 +66,8 @@ var SC = {
   lastMoveAt: 0,
   lastJog: null,               // { at, dir, step, feed, command }
   lastJogAt: 0,
+  held: null,                  // a jog that runs while a button is held: { id, dir, feed, at, keptAt, command }
+  lastHeldStop: null,          // { at, why } why the last held jog was stopped
   windowAt: 0,                 // when the camera window last asked for the status
   panelApplied: false,         // the floating window was shown or hidden after this start
   panelError: '',              // what ncSender said when showing or hiding it failed
@@ -318,6 +327,56 @@ function scJog(payload, now) {
   return { ok: true, command: shown };
 }
 
+// The machine's travel on an axis, from its controller settings ($130 X, $131 Y).
+function scTravel(axis) {
+  var v = null;
+  try { v = typeof pluginContext.getFirmwareSetting === 'function' ? pluginContext.getFirmwareSetting(axis === 'X' ? 130 : 131) : null; } catch (e) { v = null; }
+  v = typeof v === 'string' ? parseFloat(v) : v;
+  return typeof v === 'number' && isFinite(v) && v > 0 && v <= SC_MAX_MM ? v : SC_JOG_TRAVEL;
+}
+
+function scJogCancel(why, now) {
+  pluginContext.sendCommand(SC_JOG_CANCEL, 'Jog cancel (Spindle Camera: ' + why + ')');
+  SC.held = null;
+  SC.lastHeldStop = { at: now, why: why };
+}
+
+// A press and hold on a jog button: one jog over the whole travel, cancelled when it is let go.
+function scJogHold(payload, now) {
+  var m = scMachine();
+  var why = scBlocked(m, true);
+  if (why) return { ok: false, error: why + ' The machine was not moved.' };
+  var dir = payload && typeof payload.dir === 'string' ? payload.dir : '';
+  if (SC_JOG_DIRS.indexOf(dir) < 0) return { ok: false, error: 'Unknown jog direction. The machine was not moved.' };
+  var feed = scPick(SC_JOG_FEEDS, payload.feed);
+  if (feed === null) return { ok: false, error: 'That feed rate is not allowed. The machine was not moved.' };
+  var id = payload && typeof payload.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(payload.id) ? payload.id : '';
+  if (!id) return { ok: false, error: 'The press could not be told apart. The machine was not moved.' };
+  if (SC.held) return { ok: false, error: 'A held jog is still running. Nothing more was sent.' };
+  var axis = dir.charAt(0).toUpperCase();
+  var line = '$J=G91 G21 ' + axis + (dir.charAt(1) === '-' ? '-' : '') + scFmt(scTravel(axis)) + ' F' + feed;
+  var shown = line + ' (Spindle Camera: jog while held)';
+  pluginContext.sendCommand(line, shown);
+  SC.held = { id: id, dir: dir, feed: feed, at: now, keptAt: now, command: shown };
+  SC.lastJogAt = now;
+  SC.lastJog = { at: now, dir: dir, step: null, feed: feed, command: shown };
+  return { ok: true, command: shown };
+}
+
+// "Still held": keeps the held jog going. An unknown press (this script restarted since) is stopped at once.
+function scJogKeep(payload, now) {
+  var id = payload && typeof payload.id === 'string' ? payload.id : '';
+  if (SC.held && SC.held.id === id) { SC.held.keptAt = now; return { ok: true, held: true }; }
+  scJogCancel('the held jog is not known here', now);
+  return { ok: true, held: false };
+}
+
+// Let go: the jog is cancelled. Always sent, so a jog started before this script restarted stops too.
+function scJogStop(payload, now) {
+  scJogCancel('button let go', now);
+  return { ok: true };
+}
+
 // Called by ncSender for POST /api/plugins/community.spindle-camera/request
 // ---- Floating camera window ---------------------------------------------------
 // The page (overlay.html) shows the camera on top of ncSender. The panel has no
@@ -404,7 +463,10 @@ function scPanelStep(now) {
 }
 
 function scTick() {
-  try { scPanelStep(Date.now()); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+  var now = Date.now();
+  // A held jog that the window has stopped asking for is cancelled: the window may be gone.
+  try { if (SC.held && (now - SC.held.keptAt > SC_JOG_KEEP_MS || now < SC.held.keptAt)) scJogCancel('the window stopped saying the button is held', now); } catch (e2) { SC.held = null; }
+  try { scPanelStep(now); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
 }
 
 // Switch the floating window on or off, or change its size, without a restart.
@@ -445,6 +507,10 @@ function onRequest(payload) {
     try { return scJog(payload, now); }
     catch (e4) { return { ok: false, error: 'Could not jog: ' + String(e4 && e4.message ? e4.message : e4) }; }
   }
+  if (action === 'joghold' || action === 'jogkeep' || action === 'jogstop') {
+    try { return action === 'joghold' ? scJogHold(payload, now) : action === 'jogkeep' ? scJogKeep(payload, now) : scJogStop(payload, now); }
+    catch (e5) { SC.held = null; return { ok: false, error: 'Could not jog: ' + String(e5 && e5.message ? e5.message : e5) }; }
+  }
   if (action === 'float') {
     try { return scFloat(payload, now); }
     catch (e3) { return { ok: false, error: 'Could not change the floating window: ' + String(e3 && e3.message ? e3.message : e3) }; }
@@ -470,6 +536,8 @@ function scStatus(now) {
     lastZero: SC.lastZero,
     lastMove: SC.lastMove,
     lastJog: SC.lastJog,
+    held: SC.held ? { id: SC.held.id, dir: SC.held.dir } : null,
+    lastHeldStop: SC.lastHeldStop,
     cfg: SC.cfg
   };
 }
@@ -477,5 +545,5 @@ function scStatus(now) {
 // Note: the host's log function is deliberately not used anywhere in this file.
 // Calling it crashes the packaged (native) ncSender build.
 
-// The only timer: it shows or hides the floating camera window after a start, and shows it again when it has gone.
+// The only timer: it cancels a held jog the window no longer holds, and shows or hides the floating camera window.
 try { if (typeof pluginContext !== 'undefined' && pluginContext.setInterval) pluginContext.setInterval(scTick, 500); } catch (e) {}

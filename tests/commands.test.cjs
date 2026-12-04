@@ -41,6 +41,7 @@ function boot(saved, state, opts) {
   const sandbox = { pluginContext, Date: { now: () => h.now }, JSON, Math, parseInt, parseFloat, isFinite, String, Object, Array, RegExp };
   vm.createContext(sandbox);
   vm.runInContext(SOURCE, sandbox, { filename: 'commands.js' });
+  h.sb = sandbox;
   // Like the host: buildInitialConfig(saved settings) once at load.
   h.cfg = JSON.parse(vm.runInContext('JSON.stringify(buildInitialConfig(' + JSON.stringify(saved === undefined ? null : saved) + '))', sandbox));
   // Like the host: JSON in, JSON out.
@@ -757,6 +758,78 @@ test('jog: the status says when and why the jog buttons are off', () => {
     if (name === 'jogging') { assert.strictEqual(st.jogBlocked, '', name); continue; }
     assert.ok(why.test(st.jogBlocked), name + ': ' + st.jogBlocked);
   }
+});
+
+test('jog held: one jog over the travel, cancelled with 0x85 when let go', () => {
+  const h = boot(CALIBRATED);
+  let r = h.ask({ action: 'joghold', dir: 'x+', feed: 2000, id: 'a1' });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['$J=G91 G21 X400.000 F2000'], 'no travel known: 400 mm, ncSender\'s own default');
+  assert.ok(/jog while held/.test(h.sent[0].shown));
+  assert.deepStrictEqual(h.ask({}).held, { id: 'a1', dir: 'x+' });
+  r = h.ask({ action: 'joghold', dir: 'y+', feed: 2000, id: 'a2' });
+  assert.strictEqual(r.ok, false, 'a second hold while one runs sends nothing');
+  assert.strictEqual(h.sent.length, 1);
+  h.ask({ action: 'jogstop' });
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['$J=G91 G21 X400.000 F2000', '\x85']);
+  assert.strictEqual(h.ask({}).held, null);
+});
+
+test('jog held: the travel comes from $130 / $131, never Z, never a made-up direction or feed', () => {
+  const h = boot(CALIBRATED);
+  vm.runInContext('pluginContext.getFirmwareSetting = function (n) { return n === 130 ? 1260 : n === 131 ? "850.5" : 9; }', h.sb);
+  h.ask({ action: 'joghold', dir: 'x-', feed: 500, id: 't1' }); h.ask({ action: 'jogstop' });
+  h.ask({ action: 'joghold', dir: 'y+', feed: 500, id: 't2' }); h.ask({ action: 'jogstop' });
+  assert.deepStrictEqual(h.sent.filter((x) => x.line !== '\x85').map((x) => x.line), ['$J=G91 G21 X-1260.000 F500', '$J=G91 G21 Y850.500 F500']);
+  for (const odd of ['0', '-5', '99999', 'abc', 'null', 'throw']) {
+    const g = boot(CALIBRATED);
+    vm.runInContext('pluginContext.getFirmwareSetting = function () { ' + (odd === 'throw' ? 'throw new Error("x")' : 'return ' + JSON.stringify(odd)) + '; }', g.sb);
+    g.ask({ action: 'joghold', dir: 'x+', feed: 500, id: 'o' });
+    assert.strictEqual(g.sent[0].line, '$J=G91 G21 X400.000 F500', 'a travel that makes no sense: ' + odd);
+  }
+  assert.ok(h.sent.every((x) => !/Z|M3|M4|S\d/.test(x.line)), 'never Z or the spindle');
+});
+
+test('jog held: stopped by the plugin itself when the window stops saying it is held', () => {
+  const h = boot(CALIBRATED);
+  h.ask({ action: 'joghold', dir: 'y-', feed: 1000, id: 'k1' });
+  for (let t = 0; t < 3000; t += 250) { h.now += 250; h.ask({ action: 'jogkeep', id: 'k1' }); h.tick(); }
+  assert.strictEqual(h.sent.length, 1, 'kept alive: still moving');
+  h.now += 600; h.tick();
+  assert.strictEqual(h.sent.length, 1, 'not yet: under a second without word');
+  h.now += 600; h.tick();
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['$J=G91 G21 Y-400.000 F1000', '\x85'], 'over a second without word: cancelled');
+  assert.ok(/stopped saying/.test(h.ask({}).lastHeldStop.why));
+  h.now += 5000; h.tick();
+  assert.strictEqual(h.sent.length, 2, 'cancelled once');
+});
+
+test('jog held: a "still held" for a press this script does not know cancels at once (the script restarted)', () => {
+  const h = boot(CALIBRATED);
+  const r = h.ask({ action: 'jogkeep', id: 'old' });
+  assert.strictEqual(r.held, false);
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['\x85']);
+  h.ask({ action: 'jogstop' });
+  assert.strictEqual(h.sent.length, 2, 'let go always sends the cancel, even with nothing known to run');
+});
+
+test('jog held: refused with nothing sent when the machine is not free, or the request is nonsense', () => {
+  for (const [name, state] of BLOCKED_STATES.filter(([n]) => n !== 'jogging')) {   // a step jog still running is fine, as for a press
+    const h = boot(CALIBRATED, state);
+    const r = h.ask({ action: 'joghold', dir: 'x+', feed: 2000, id: 'b' });
+    assert.strictEqual(r.ok, false, name);
+    assert.deepStrictEqual(h.sent, [], name);
+  }
+  const h = boot(CALIBRATED);
+  for (const bad of [{ dir: 'z+', feed: 2000, id: 'c' }, { dir: 'x+', feed: 9999, id: 'c' }, { dir: 'x+', feed: 2000 }, { dir: 'x+', feed: 2000, id: 'a b;$H' }, { dir: ['x+'], feed: 2000, id: 'c' }, {}]) {
+    const r = h.ask(Object.assign({ action: 'joghold' }, bad));
+    assert.strictEqual(r.ok, false, JSON.stringify(bad));
+  }
+  assert.deepStrictEqual(h.sent, []);
+  h.sendThrows = true;
+  const r = h.ask({ action: 'joghold', dir: 'x+', feed: 2000, id: 'e' });
+  assert.strictEqual(r.ok, false, 'a host fault is reported');
+  assert.strictEqual(h.ask({}).held, null, 'and nothing is left marked as running');
 });
 
 test('jog: the window offers exactly the steps and feeds the script accepts', () => {

@@ -273,6 +273,42 @@ check('jog: the four buttons are on while idle', [await disabled('sc-jog-xp'), a
   await page.waitForFunction((x) => document.getElementById('sc-pos').textContent.indexOf('X' + x) === 0, { timeout: 4000 }, x0.toFixed(3));
   check('jog: back where it started, Z not touched', [sim.state.mpos.x, sim.state.mpos.y, sim.state.mpos.z], [x0, y0, z0]);
   await shot('7c-jog');
+  // Press and hold: the machine keeps moving until the button is let go.
+  {
+    const box = await page.$eval('#sc-jog-xp', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const nh = sim.sent.length;
+    await page.mouse.move(box.x, box.y); await page.mouse.down();
+    await sleep(1600);
+    check('jog held: one jog over the travel while held, kept going past the plugin\'s one-second check', sim.sent.slice(nh).map((x) => x.line), ['$J=G91 G21 X400.000 F2000']);
+    check('jog held: the button shows it is held', await cls('sc-jog-xp'), /sc-held/);
+    await page.mouse.up();
+    await sleep(400);
+    check('jog held: let go sends the jog cancel and nothing else', sim.sent.slice(nh).map((x) => x.line), ['$J=G91 G21 X400.000 F2000', '\x85']);
+    check('jog held: the button is back to normal', /sc-held/.test(await cls('sc-jog-xp')), false);
+    // A short press is still one step.
+    const ns = sim.sent.length;
+    await page.mouse.down(); await sleep(60); await page.mouse.up();
+    await waitText('sc-msg', /Jog sent: X \+1 mm/);
+    check('jog: a short press is one step, not a held jog', sim.sent.slice(ns).map((x) => x.line), ['$J=G91 G21 X1 F2000']);
+    // The window stops answering while held (its requests never arrive): the plugin cancels by itself.
+    const nw = sim.sent.length;
+    await page.mouse.down(); await sleep(700);
+    sim.hook = async (kind, req, res, body) => { let b = {}; try { b = JSON.parse(body || '{}'); } catch (e) {} if (kind === 'request' && b.action === 'jogkeep') { res.destroy(); return true; } return false; };
+    await sleep(1800);
+    check('jog held: when "still held" stops arriving, the plugin cancels the jog within about a second', sim.sent.slice(nw).map((x) => x.line), ['$J=G91 G21 X400.000 F2000', '\x85']);
+    sim.hook = null;
+    await page.mouse.up(); await sleep(400);
+    // Closing the window while held stops it too.
+    const nc = sim.sent.length;
+    await page.mouse.down(); await sleep(700);
+    await page.evaluate(() => document.getElementById('sc-close').click());
+    await sleep(500);
+    check('jog held: closing the window while held cancels the jog', sim.sent.slice(nc).map((x) => x.line), ['$J=G91 G21 X400.000 F2000', '\x85']);
+    await page.mouse.up();
+    await page.evaluate(() => window.openPlugin()); await waitText('sc-cam-text', /Camera live/); await page.click('#sc-tab-jog'); await sleep(200);
+    sim.state.mpos = { x: x0, y: y0, z: z0 };
+    await sleep(900);
+  }
   sim.state.machineStatus = 'Jog';
   await sleep(600);
   check('jog: the buttons stay on while a jog still runs', await disabled('sc-jog-xp'), false);

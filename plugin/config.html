@@ -101,11 +101,12 @@
   #sc-root .sc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   #sc-root .sc-note.sc-first { margin-top: 0; }
   #sc-root .sc-note:empty { display: none; }
-  #sc-root .sc-bar { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: var(--color-accent, #1abc9c); }
+  #sc-root progress.sc-bar { display: block; width: 100%; height: 8px; margin-top: 10px; accent-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-bar[hidden] { display: none; }
   #sc-root .sc-btn[hidden] { display: none; }
   #sc-root .sc-jogpad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 260px; margin: 10px auto 4px; }
-  #sc-root .sc-jogpad .sc-btn { padding: 0.7em 0; font-size: calc(0.95 * var(--sc-f)); }
+  #sc-root .sc-jogpad .sc-btn { padding: 0.7em 0; font-size: calc(0.95 * var(--sc-f)); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #sc-root .sc-jogpad .sc-btn.sc-held { background: var(--color-accent, #1abc9c); border-color: var(--color-accent, #1abc9c); color: #fff; }
   #sc-root .sc-jogpad .sc-jogmid { display: flex; align-items: center; justify-content: center; font-size: calc(0.75 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); text-align: center; }
   #sc-root .sc-seg { display: flex; gap: 4px; }
   #sc-root .sc-seg .sc-btn { flex: 1; padding-left: 0; padding-right: 0; }
@@ -450,7 +451,7 @@
 
       <div class="sc-pane" id="sc-pane-jog" role="tabpanel" aria-labelledby="sc-tab-jog">
         <h4>Jog X and Y</h4>
-        <div class="sc-note" style="margin-top:0">One press moves one step, the same as ncSender's own jog panel. Z is not here: raise or lower Z in ncSender.</div>
+        <div class="sc-note" style="margin-top:0">A press moves one step. Press and hold to keep moving until you let go, the same as ncSender's own jog panel. Z is not here: raise or lower Z in ncSender.</div>
         <div class="sc-jogpad" role="group" aria-label="Jog X and Y">
           <span></span><button class="sc-btn" id="sc-jog-yp" type="button" data-dir="y+" aria-label="Jog Y plus">&uarr; Y+</button><span></span>
           <button class="sc-btn" id="sc-jog-xm" type="button" data-dir="x-" aria-label="Jog X minus">&larr; X&minus;</button>
@@ -1089,15 +1090,64 @@
     if (JOG_FEEDS.indexOf(v) >= 0) jog.feed = v;
     renderJog();
   });
+  // A short press moves one step. Held for longer than JOG_HOLD_MS, the machine moves until the button is
+  // let go, like ncSender's own jog panel: the plugin sends one jog over the travel and cancels it on release.
+  // While held the window says so every JOG_KEEP_MS; the plugin cancels the jog when that stops.
+  var JOG_HOLD_MS = 300, JOG_KEEP_MS = 250;
+  var press = null;   // { btn, dir, pointer, timer, held: id or null, keep }
+  function jogStep(dir) {
+    var why = jogWhy();
+    if (why) { say(why, 'err'); return; }
+    var text = dir.charAt(0).toUpperCase() + ' ' + (dir.charAt(1) === '-' ? '-' : '+') + jog.step + ' mm';
+    send({ action: 'jog', dir: dir, step: jog.step, feed: jog.feed }, function () { return 'Jog sent: ' + text + '.'; });
+  }
+  function jogHoldStart(p) {
+    p.timer = null;
+    if (press !== p || jogWhy()) return;
+    var id = 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    p.held = id;
+    p.btn.classList.add('sc-held');
+    say('Moving ' + p.dir.charAt(0).toUpperCase() + (p.dir.charAt(1) === '-' ? '−' : '+') + ' while held …');
+    ask({ action: 'joghold', dir: p.dir, feed: jog.feed, id: id }).then(function (res) {
+      if (!res || !res.ok) { say(res && res.error ? res.error : 'ncSender refused the jog.', 'err'); if (press === p) jogRelease(); }
+    }, function () { say('Cannot reach ncSender. The jog is cancelled.', 'err'); jogRelease(); });
+    p.keep = setInterval(function () {
+      if (closed || press !== p) { clearInterval(p.keep); return; }
+      ask({ action: 'jogkeep', id: id }).then(function (res) { if (res && res.held === false && press === p) jogRelease(); }, function () {});
+    }, JOG_KEEP_MS);
+  }
+  // Let go (or the press was lost): a short press becomes one step, a held one is cancelled.
+  function jogRelease(ev) {
+    var p = press;
+    if (!p) return;
+    press = null;
+    if (p.timer) clearTimeout(p.timer);
+    if (p.keep) clearInterval(p.keep);
+    p.btn.classList.remove('sc-held');
+    if (p.held) { ask({ action: 'jogstop' }).then(function () { say('Jog stopped.', 'good'); }, function () { ask({ action: 'jogstop' }); }); return; }
+    if (ev && ev.type === 'pointerup') jogStep(p.dir);
+  }
   Array.prototype.forEach.call(root.querySelectorAll('#sc-pane-jog [data-dir]'), function (b) {
-    b.addEventListener('click', function () {
+    b.addEventListener('pointerdown', function (ev) {
+      if (ev.button !== 0 || press || b.disabled) return;
+      ev.preventDefault();
       var why = jogWhy();
       if (why) { say(why, 'err'); return; }
-      var dir = b.getAttribute('data-dir');
-      var text = dir.charAt(0).toUpperCase() + ' ' + (dir.charAt(1) === '-' ? '-' : '+') + jog.step + ' mm';
-      send({ action: 'jog', dir: dir, step: jog.step, feed: jog.feed }, function () { return 'Jog sent: ' + text + '.'; });
+      try { b.setPointerCapture(ev.pointerId); } catch (e) {}
+      var p = { btn: b, dir: b.getAttribute('data-dir'), pointer: ev.pointerId, timer: null, held: null, keep: null };
+      press = p;
+      p.timer = setTimeout(function () { jogHoldStart(p); }, JOG_HOLD_MS);
     });
+    b.addEventListener('pointerup', function (ev) { if (press && press.btn === b) jogRelease(ev); });
+    b.addEventListener('pointercancel', function () { if (press && press.btn === b) jogRelease(); });
+    b.addEventListener('lostpointercapture', function () { if (press && press.btn === b) jogRelease(); });
+    b.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+    // Enter or Space on a focused button: one step (a mouse or touch press is handled above).
+    b.addEventListener('click', function (ev) { if (ev.detail === 0) jogStep(b.getAttribute('data-dir')); });
   });
+  // The window loses the press another way: it is hidden, loses focus, or a key is pressed.
+  window.addEventListener('blur', function () { jogRelease(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) jogRelease(); });
 
   // ---- points and measuring --------------------------------------------------
   // The circle through three points: { x, y, d } or null when they are in a line.
@@ -1941,6 +1991,7 @@
   }
 
   function shutdown() {
+    if (press) jogRelease();
     closed = true;
     if (timer) { clearInterval(timer); timer = null; }
     if (saveTimer) { clearTimeout(saveTimer); saveNow(); }
