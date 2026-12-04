@@ -290,6 +290,17 @@ check('jog: the four buttons are on while idle', [await disabled('sc-jog-xp'), a
     await page.mouse.down(); await sleep(60); await page.mouse.up();
     await waitText('sc-msg', /Jog sent: X \+1 mm/);
     check('jog: a short press is one step, not a held jog', sim.sent.slice(ns).map((x) => x.line), ['$J=G91 G21 X1 F2000']);
+    // Let go just after the hold began, while the hold request is slow on its way: the "let go" can reach the
+    // plugin first. Found in the bug hunt: the long jog then started after the release and ran on for about a
+    // second, until the plugin's own check stopped it. Now it never starts.
+    {
+      const nr = sim.sent.length;
+      sim.hook = async (kind, req, res, body) => { let b = {}; try { b = JSON.parse(body || '{}'); } catch (e) {} if (kind === 'request' && b.action === 'joghold') await sleep(450); return false; };
+      await page.mouse.down(); await sleep(340); await page.mouse.up();
+      await sleep(2200);
+      sim.hook = null;
+      check('jog held: let go while the hold is still on its way, the machine does not move after the release', sim.sent.slice(nr).map((x) => x.line), ['\x85']);
+    }
     // The window stops answering while held (its requests never arrive): the plugin cancels by itself.
     const nw = sim.sent.length;
     await page.mouse.down(); await sleep(700);

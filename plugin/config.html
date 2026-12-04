@@ -1498,6 +1498,8 @@
     p.btn.classList.add('sc-held');
     say('Moving ' + p.dir.charAt(0).toUpperCase() + (p.dir.charAt(1) === '-' ? '−' : '+') + ' while held …');
     ask({ action: 'joghold', dir: p.dir, feed: jog.feed, id: id }).then(function (res) {
+      if (res && res.ok && press !== p) { ask({ action: 'jogstop', id: id }); return; }   // let go while it was on its way: stop it again
+      if (res && res.letGo) return;
       if (!res || !res.ok) { say(res && res.error ? res.error : 'ncSender refused the jog.', 'err'); if (press === p) jogRelease(); }
     }, function () { say('Cannot reach ncSender. The jog is cancelled.', 'err'); jogRelease(); });
     p.keep = setInterval(function () {
@@ -1513,7 +1515,7 @@
     if (p.timer) clearTimeout(p.timer);
     if (p.keep) clearInterval(p.keep);
     p.btn.classList.remove('sc-held'); p.btn.classList.remove('sc-keyed');
-    if (p.held) { ask({ action: 'jogstop' }).then(function () { say('Jog stopped.', 'good'); }, function () { ask({ action: 'jogstop' }); }); return; }
+    if (p.held) { ask({ action: 'jogstop', id: p.held }).then(function () { say('Jog stopped.', 'good'); }, function () { ask({ action: 'jogstop', id: p.held }); }); return; }
     if (ev && ev.type === 'pointerup') jogStep(p.dir, p.big ? 10 : null);
   }
   Array.prototype.forEach.call(root.querySelectorAll('#sc-pane-jog [data-dir]'), function (b) {

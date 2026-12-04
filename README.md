@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.1** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -78,7 +78,7 @@ The camera checks the file first, and goes back to the firmware it had if the ne
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.0.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.1.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

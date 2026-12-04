@@ -18,7 +18,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.7.0';
+var SC_VERSION = '0.7.1';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -452,6 +452,9 @@ function scJogHold(payload, now) {
   var id = payload && typeof payload.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(payload.id) ? payload.id : '';
   if (!id) return { ok: false, error: 'The press could not be told apart. The machine was not moved.' };
   if (SC.held) return { ok: false, error: 'A held jog is still running. Nothing more was sent.' };
+  // The button was let go before this press reached the plugin (the two requests can overtake each
+  // other): the jog is not started at all, so the machine never moves after the button is released.
+  if (SC.jogLetGo && SC.jogLetGo.id === id) return { ok: false, letGo: true, error: 'The button was already let go. The machine was not moved.' };
   var axis = dir.charAt(0).toUpperCase();
   var line = '$J=G91 G21 ' + axis + (dir.charAt(1) === '-' ? '-' : '') + scFmt(scTravel(axis)) + ' F' + feed;
   var shown = line + ' (Spindle Camera: jog while held)';
@@ -472,6 +475,8 @@ function scJogKeep(payload, now) {
 
 // Let go: the jog is cancelled. Always sent, so a jog started before this script restarted stops too.
 function scJogStop(payload, now) {
+  var id = payload && typeof payload.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(payload.id) ? payload.id : '';
+  if (id) SC.jogLetGo = { id: id, at: now };
   scJogCancel('button let go', now);
   return { ok: true };
 }

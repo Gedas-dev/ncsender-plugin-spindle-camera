@@ -843,6 +843,20 @@ test('jog held: one jog over the travel, cancelled with 0x85 when let go', () =>
   assert.strictEqual(h.ask({}).held, null);
 });
 
+test('jog held: let go before the press reached the plugin (the two requests overtook each other): it never moves', () => {
+  const h = boot(CALIBRATED);
+  h.ask({ action: 'jogstop', id: 'r1' });
+  const r = h.ask({ action: 'joghold', dir: 'x+', feed: 2000, id: 'r1' });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.letGo, true);
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['\x85'], 'only the cancel, never the long jog');
+  assert.strictEqual(h.ask({}).held, null);
+  const r2 = h.ask({ action: 'joghold', dir: 'x+', feed: 2000, id: 'r2' });
+  assert.strictEqual(r2.ok, true, 'the next press works as usual');
+  h.ask({ action: 'jogstop', id: 'r2' });
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['\x85', '$J=G91 G21 X400.000 F2000', '\x85']);
+});
+
 test('jog held: the travel comes from $130 / $131, never Z, never a made-up direction or feed', () => {
   const h = boot(CALIBRATED);
   vm.runInContext('pluginContext.getFirmwareSetting = function (n) { return n === 130 ? 1260 : n === 131 ? "850.5" : 9; }', h.sb);

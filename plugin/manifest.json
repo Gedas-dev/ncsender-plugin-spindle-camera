@@ -1,7 +1,7 @@
 {
   "id": "community.spindle-camera",
   "name": "Spindle Camera",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "minAppVersion": "2.0.225",
   "platforms": {
     "v2": "2.0.225",
