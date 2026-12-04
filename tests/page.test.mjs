@@ -184,7 +184,7 @@ await waitText('sc-msg', /Camera calibrated/);
 check('offset shown', await text('sc-cal-info'), /Camera offset\s*X \+40\.000 mm\s+Y -20\.000 mm/);
 await sleep(1200);
 check('offset saved to ncSender', [sim.settings.offset.x, sim.settings.offset.y, sim.settings.offset.z, sim.settings.toolMark], [40, -20, -10, null]);
-check('both steps ticked', await page.$$eval('.sc-steps li', (l) => l.map((e) => e.className)), ['sc-done', 'sc-done']);
+check('both steps ticked', await page.$$eval('#sc-pane-setup .sc-steps li', (l) => l.map((e) => e.className)), ['sc-done', 'sc-done']);
 await shot('5-setup-calibrated');
 
 // ---- Zero ---------------------------------------------------------------------
@@ -242,7 +242,7 @@ check('motion: "Moving" is shown in the motion window while the machine jogs', [
 check('the camera picture has nothing animated on it', await page.evaluate(() => {
   const st = document.getElementById('sc-stage');
   const quiet = (e) => { const c = getComputedStyle(e); return c.animationName === 'none' && c.transitionDuration.split(',').every((t) => parseFloat(t) === 0); };
-  return [Array.from(st.children).map((e) => e.id), [st].concat(Array.from(st.querySelectorAll('*'))).every(quiet), st.className];
+  return [Array.from(st.children).filter((e) => e.id !== 'sc-vis' || getComputedStyle(e).display !== 'none').map((e) => e.id), [st].concat(Array.from(st.querySelectorAll('*'))).every(quiet), st.className];
 }), [['sc-img', 'sc-cross', 'sc-nopic'], true, 'sc-stage']);
 check('and the buttons are off while it moves', [await disabled('sc-zero-cross'), await disabled('sc-move-tool')], [true, true]);
 await shot('7b-moving');

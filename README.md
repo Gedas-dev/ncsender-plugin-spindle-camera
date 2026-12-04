@@ -1,8 +1,8 @@
 # Spindle Camera for ncSender
 
-**Version 0.6.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
-A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
+A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
 ![Jog the crosshair onto a mark, zoom, set X/Y zero, then measure a hole from three points](docs/demo.gif)
 
@@ -13,6 +13,22 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 ![The tool touches a mark, the crosshair goes onto the mark, then onto a corner, and X0 Y0 is set there](docs/how-it-works.svg)
 
 Touch a mark with the tool, then jog the crosshair onto the same mark: now the plugin knows where the camera is. After that, X0 Y0 goes wherever the crosshair points. Z is never changed.
+
+## Vision: find, tags, trace and align
+
+![The Vision page: tags found on the bed, a plate traced from the picture, the cut path drawn round it and loaded into ncSender](docs/vision.gif)
+
+**Vision** (top of the window, next to Camera and Devices) measures from the picture itself, so you click a feature instead of jogging the crosshair onto it.
+
+- **Scale (do this first):** print the tags (Tags tab, **Print tags**, at 100 %), lay one flat under the camera and press **Calibrate the picture**. The machine takes 28 pictures of the tag, moving X and Y only, and works out the lens: millimetres per pixel, the picture's turn and the lens bend. It shows how well it fits. Calibrate at the Z you work at. For thicker material, **Measure the camera height** (raise Z 10 mm first) and enter how far the work surface is above the sheet the tag lay on.
+- **Find:** pick Point, Hole, Corner, Edge or Measure, then click the picture. Hole finds the circle round the click (centre and diameter), Corner finds where two straight edges meet (and the part's turn), Edge finds the straight edge nearest the click, Measure gives the distance between two clicks. A click where there is no clear edge says so instead of guessing. Then: **Set X/Y zero here**, **Crosshair here**, **Tool here**, **Save point** or **Use for Align**.
+- **Tags:** AprilTags (tag36h11, printed 10 to 40 mm). **Look for tags** lists every tag in view with its position; any of them can be the X/Y zero, a crosshair target or an Align point. **Keep looking** follows them live.
+- **Trace:** 1 **Pictures**: this view, or an area between two corners you jog to (the machine takes the pictures and comes back). 2 **Outline**: part darker or lighter than its background, the split level, and small specks left out; click an outline to keep it or leave it out. 3 **Save or cut**: **Save DXF** or **Save SVG** (millimetres, work coordinates), or a profile cut: outside, inside or on the line, tool, depth, passes, feeds, spindle, tabs and climb cut, shown over the picture, then **Load into ncSender**.
+- **Align:** **Get the loaded program**, enter two points of the program (or one point and an angle) and find the same points on the part with Find or Tags. **Load the aligned program** loads a turned and moved copy, named "(aligned)". Programs that change offsets (G10, G52, G92, G68), use variables or subprograms, home through a point, or have arcs off the X/Y plane are refused, not guessed.
+
+Good to know: sharp inside corners of a traced part come out slightly rounded; **Leave on** keeps a little extra material for a finishing pass. Trace sees the part's outline as the camera sees its top edge, so a part with sloped or chamfered sides traces at its widest visible edge. Light that is even and a background that differs from the part help most.
+
+> **Vision has only been tested in simulation**, against a simulated camera with a known lens, where calibration was within 0.01 mm across the picture, a 10 mm hole read 10.000 mm, and the trace cut ran within 0.04 mm along the sides. It has not been tried on a real camera or machine yet. Check every loaded program in ncSender's preview before you run it, and cut air first.
 
 ## Jog buttons
 
@@ -62,7 +78,7 @@ The camera checks the file first, and goes back to the firmware it had if the ne
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.6.0.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.0.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
@@ -77,7 +93,8 @@ With the machine idle and no job loaded:
 ## Safety
 
 - A line is sent only when you press a button, with the machine connected, idle, and no job running or paused. Set zero and the two moves ask you to confirm first; a jog button does not, like ncSender's own (a jog press is also sent while the last jog still runs).
-- Only three kinds of line: `G10 L20 P0 X.. Y..` (set X/Y zero), one `$J=` jog in X and Y by the camera offset (at most 400 mm), and one `$J=` jog step in X or Y (at most 10 mm). Never Z, never the spindle.
+- Only four kinds of line: `G10 L20 P0 X.. Y..` (set X/Y zero), one `$J=` jog in X and Y by the camera offset (at most 400 mm), one `$J=` jog step in X or Y (at most 10 mm), and on the Vision page one `$J=` jog in X and Y to a point in the picture or the next calibration or trace picture (at most 400 mm, feed 1500 mm/min). Never Z, never the spindle.
+- Trace and Align load a program into ncSender (it replaces the loaded program, after you confirm) but never start it. Loading is refused while a job is running or paused, or when ncSender cannot say. A traced cut program starts the spindle when you run it (M3, unless Spindle is 0), so check it in the preview first.
 - The move does not raise Z for you. Raise Z first.
 
 ## In this repo
@@ -86,4 +103,4 @@ With the machine idle and no job loaded:
 - `firmware/`: the camera firmware, with its own [README](firmware/README.md) for flashing and building.
 - `docs/flasher/` and `flasher/`: the web flasher and the script flasher. This repo is private, but the `docs/` folder is published as a web page, so the [web flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/) works for anyone with the link.
 
-GPL-3.0. See [LICENSE](LICENSE). Tests: `npm install`, `npm test`, `npm run test:page`, `tests/firmware/run.sh`; `npm run demo` records the animations.
+GPL-3.0. See [LICENSE](LICENSE). The AprilTag tag36h11 code table in `plugin/config.html` comes from the [AprilTag library](https://github.com/AprilRobotics/apriltag) (BSD 2-Clause, The Regents of The University of Michigan); its notice is kept with the table. Tests: `npm install`, `npm test`, `npm run test:page`, `npm run test:all` (every suite, including the Vision ones), `tests/firmware/run.sh`; `npm run demo` records the animations, `node tests/vision-demo.mjs` the Vision one.

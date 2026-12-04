@@ -112,6 +112,7 @@
   #sc-root .sc-tab:focus-visible, #sc-root .sc-btn:focus-visible { outline: 2px solid var(--color-accent, #1abc9c); outline-offset: -2px; }
   #sc-root .sc-tab[aria-selected="true"] { color: var(--color-text-primary, #e8edf2); border-bottom-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-pane { display: none; }
+  #sc-root .sv-uphead { display: none; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
   #sc-root .sc-pane.sc-on { display: block; }
   #sc-root h4 { margin: 14px 0 8px; font-size: calc(0.76 * var(--sc-f)); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
   #sc-root h4:first-child { margin-top: 0; }
@@ -245,6 +246,7 @@
     #sc-root #sc-pane-setup { grid-column: 2; grid-row: 3; }
     #sc-root #sc-pane-camera { grid-column: 2; grid-row: 4; }
     #sc-root .sc-motion { grid-column: 1; grid-row: 4; margin: 0; max-height: none; aspect-ratio: 4 / 3; }
+    #sc-root .sv-uphead { display: block; }
   }
   @media (max-width: 900px) and (orientation: landscape), (orientation: portrait) and (max-height: 899px) {
     #sc-root { overflow-y: auto; }
@@ -344,6 +346,45 @@
   .scu-upd-list { margin: 0; padding: 8px 12px 8px 30px; border-radius: 8px; background: var(--color-surface-muted, #1c252e); font-size: .86em; line-height: 1.5; max-height: 30vh; overflow-y: auto; }
   .scu-upd-list h5 { margin: 6px 0 2px -18px; font-size: .78em; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
   .scu-upd-list h5:first-child { margin-top: 0; }
+  /* ---- Vision page: same picture, its own tabs ---- */
+  #sc-root:not(.sc-vision) .sc-vtabs, #sc-root:not(.sc-vision) .sc-vpane, #sc-root:not(.sc-vision) #sc-vis { display: none !important; }
+  #sc-root.sc-vision .sc-tabs:not(.sc-vtabs), #sc-root.sc-vision .sc-pane:not(.sc-vpane), #sc-root.sc-vision .sc-motion { display: none !important; }
+  #sc-root.sc-vision .sc-stage { cursor: crosshair; }
+  #sc-root .sc-stage svg#sc-vis { pointer-events: none; }
+  #sc-root .sv-seg { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--sc-line); border-radius: 9px; margin: 4px 0 8px; }
+  #sc-root .sv-seg button { flex: 1 1 auto; font: inherit; font-size: calc(0.84 * var(--sc-f)); font-weight: 600; border: 0; border-radius: 6px; padding: 0.42em 0.5em; cursor: pointer; background: transparent; color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; }
+  #sc-root .sv-seg button[aria-pressed="true"] { background: var(--color-accent, #1abc9c); color: #06201a; }
+  #sc-root .sv-steps { display: flex; gap: 4px; margin-bottom: 10px; }
+  #sc-root .sv-steps button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: calc(0.8 * var(--sc-f)); font-weight: 600; padding: 0.4em 0.3em; border: 1px solid var(--sc-line); border-radius: 8px; background: transparent; color: var(--color-text-secondary, #9aa7b3); cursor: pointer; white-space: nowrap; }
+  #sc-root .sv-steps em { font-style: normal; display: inline-flex; width: 1.5em; height: 1.5em; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid currentColor; font-size: 0.85em; }
+  #sc-root .sv-steps button[aria-pressed="true"] { color: var(--color-text-primary, #e8edf2); border-color: var(--color-accent, #1abc9c); }
+  #sc-root .sv-steps button:disabled { opacity: 0.4; cursor: default; }
+  #sc-root .sv-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0; font-size: calc(0.88 * var(--sc-f)); }
+  #sc-root .sv-line label { flex: 1 1 auto; }
+  #sc-root .sv-line select { width: auto; flex: 0 1 auto; }
+  #sc-root .sv-unit { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--color-text-secondary, #9aa7b3); font-size: calc(0.84 * var(--sc-f)); }
+  #sc-root .sv-num { width: 5.2em; padding: 0.3em 0.4em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: var(--color-surface-muted, #1c252e); color: var(--color-text-primary, #e8edf2); font: inherit; font-size: calc(0.88 * var(--sc-f)); text-align: right; }
+  #sc-root .sv-num.sv-half { width: 3.4em; }
+  #sc-root .sv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 6px 0; }
+  #sc-root .sv-grid label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: calc(0.84 * var(--sc-f)); min-width: 0; }
+  #sc-root .sv-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #sc-root .sc-vpane [hidden] { display: none !important; }
+  #sc-root .sv-acts .sc-btn { flex: 1 1 auto; padding: 0.45em 0.6em; font-size: calc(0.82 * var(--sc-f)); }
+  #sc-root .sv-result { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-accent, #1abc9c); border-radius: 10px; background: color-mix(in srgb, var(--color-accent, #1abc9c) 7%, transparent); }
+  #sc-root .sv-res-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: calc(0.92 * var(--sc-f)); }
+  #sc-root .sv-x { border: 0; background: transparent; color: var(--color-text-secondary, #9aa7b3); font-size: 1.3em; line-height: 1; cursor: pointer; padding: 0 4px; }
+  #sc-root .sv-need { display: none; margin-bottom: 10px; padding: 8px 10px; border-left: 4px solid #e2b93b; border-radius: 4px; background: color-mix(in srgb, #e2b93b 10%, transparent); font-size: calc(0.84 * var(--sc-f)); line-height: 1.45; }
+  #sc-root .sv-need.sv-show { display: block; }
+  #sc-root .sv-need .sc-btn { margin-top: 6px; padding: 0.3em 0.7em; font-size: calc(0.82 * var(--sc-f)); }
+  #sc-root .sv-bar { height: 8px; margin-top: 8px; border-radius: 4px; background: var(--color-surface-muted, #1c252e); border: 1px solid var(--sc-line); overflow: hidden; }
+  #sc-root .sv-bar i { display: block; height: 100%; width: 0; background: var(--color-accent, #1abc9c); transition: width 0.3s ease; }
+  #sc-root .sv-preview { display: block; width: 100%; height: auto; aspect-ratio: 5 / 2; margin-top: 6px; border-radius: 8px; border: 1px solid var(--sc-line); background: #0c1116; cursor: pointer; }
+  #sc-root .sv-inline { margin: 0; flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sc-root .sv-tags td, #sc-root .sv-refs td { font-variant-numeric: tabular-nums; }
+  #sc-root .sv-tags tr[data-i] { cursor: pointer; }
+  #sc-root .sv-tags tr.sv-sel td, #sc-root .sv-refs tr.sv-sel td { background: color-mix(in srgb, var(--color-accent, #1abc9c) 14%, transparent); }
+  #sc-root .sv-refs input { width: 4.6em; }
+  #sc-root .sv-refs .sc-btn { padding: 0.2em 0.5em; font-size: calc(0.78 * var(--sc-f)); }
 </style>
 
 <div class="sc-root" id="sc-root">
@@ -353,6 +394,7 @@
     <button class="sc-sum" id="sc-sum" type="button" hidden><span class="sc-dot" id="sc-sum-dot"></span><span id="sc-sum-text"></span></button>
     <div class="sc-pages" id="sc-pages" role="tablist">
       <button type="button" role="tab" data-page="camera" aria-selected="true">Camera</button>
+      <button type="button" role="tab" data-page="vision" aria-selected="false">Vision</button>
       <button type="button" role="tab" data-page="devices" aria-selected="false">Devices<span class="scd-pill" id="sc-pages-pill" hidden></span></button>
     </div>
     <div class="sc-bar">
@@ -405,6 +447,7 @@
       <div class="sc-stage" id="sc-stage">
         <img id="sc-img" alt="Live camera picture">
         <svg id="sc-cross" viewBox="0 0 1600 900" aria-hidden="true"></svg>
+        <svg id="sc-vis" aria-hidden="true"></svg>
         <div class="sc-nopic" id="sc-nopic"><b id="sc-nopic-title">Connecting to the camera</b><span id="sc-nopic-text"></span>
           <button class="sc-btn sc-primary" id="sc-nopic-find" type="button" hidden>Find my camera</button></div>
       </div>
@@ -598,6 +641,176 @@
         <progress class="sc-bar" id="sc-fw-bar" value="0" max="1" hidden></progress>
         <div class="sc-note" id="sc-fw-note" role="status"></div>
       </div>
+      <div class="sc-tabs sc-vtabs" role="tablist" aria-label="Vision">
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-find" data-pane="find" aria-selected="true">Find</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-tags" data-pane="tags" aria-selected="false">Tags</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-trace" data-pane="trace" aria-selected="false">Trace</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-align" data-pane="align" aria-selected="false">Align</button>
+        <button class="sc-tab" role="tab" type="button" id="sc-tab-scale" data-pane="scale" aria-selected="false">Scale</button>
+      </div>
+
+      <div class="sc-pane sc-vpane sc-on" id="sc-pane-find" role="tabpanel" aria-labelledby="sc-tab-find">
+        <h3 class="sv-uphead">Find</h3>
+        <div class="sv-need" id="sv-find-need"></div>
+        <h4>Click the picture to</h4>
+        <div class="sv-seg" id="sv-tools" role="group" aria-label="What a click does">
+          <button type="button" data-tool="point" aria-pressed="true">Point</button>
+          <button type="button" data-tool="hole" aria-pressed="false">Hole</button>
+          <button type="button" data-tool="corner" aria-pressed="false">Corner</button>
+          <button type="button" data-tool="edge" aria-pressed="false">Edge</button>
+          <button type="button" data-tool="measure" aria-pressed="false">Measure</button>
+        </div>
+        <div class="sc-note" id="sv-tool-note"></div>
+        <div class="sv-result" id="sv-result" hidden>
+          <div class="sv-res-head"><b id="sv-res-title"></b><button class="sv-x" id="sv-res-clear" type="button" aria-label="Clear the result">&times;</button></div>
+          <div class="sc-kv" id="sv-res-kv"></div>
+          <div class="sv-acts" id="sv-res-acts">
+            <button class="sc-btn sc-primary" id="sv-zero" type="button">Set X/Y zero here</button>
+            <button class="sc-btn" id="sv-go-cross" type="button">Crosshair here</button>
+            <button class="sc-btn" id="sv-go-tool" type="button">Tool here</button>
+            <button class="sc-btn" id="sv-keep" type="button">Save point</button>
+            <button class="sc-btn" id="sv-use" type="button">Use for Align</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-pane sc-vpane" id="sc-pane-tags" role="tabpanel" aria-labelledby="sc-tab-tags">
+        <h3 class="sv-uphead">Tags</h3>
+        <div class="sv-need" id="sv-tags-need"></div>
+        <div class="sv-line">
+          <label for="sv-tag-size">Printed size</label>
+          <select id="sv-tag-size"><option value="10">10 mm</option><option value="15">15 mm</option><option value="20">20 mm</option><option value="30">30 mm</option><option value="40">40 mm</option></select>
+          <button class="sc-btn" id="sv-tag-print" type="button">Print tags</button>
+        </div>
+        <div class="sv-line">
+          <button class="sc-btn sc-primary" id="sv-tag-look" type="button">Look for tags</button>
+          <label class="sc-check"><input id="sv-tag-keep" type="checkbox"> Keep looking</label>
+        </div>
+        <table class="sc-table sv-tags" id="sv-tag-list" aria-label="Tags in the picture"></table>
+        <div class="sc-note" id="sv-tag-note"></div>
+        <div class="sv-acts" id="sv-tag-acts" hidden>
+          <button class="sc-btn sc-primary" id="sv-tag-zero" type="button">Set X/Y zero here</button>
+          <button class="sc-btn" id="sv-tag-cross" type="button">Crosshair here</button>
+          <button class="sc-btn" id="sv-tag-use" type="button">Use for Align</button>
+          <button class="sc-btn" id="sv-tag-surface" type="button" hidden>Use its height</button>
+        </div>
+      </div>
+
+      <div class="sc-pane sc-vpane" id="sc-pane-trace" role="tabpanel" aria-labelledby="sc-tab-trace">
+        <h3 class="sv-uphead">Trace</h3>
+        <div class="sv-need" id="sv-trace-need"></div>
+        <div class="sv-steps" id="sv-trace-steps" role="group" aria-label="Trace steps">
+          <button type="button" data-tstep="1" aria-pressed="true"><em>1</em> Pictures</button>
+          <button type="button" data-tstep="2" aria-pressed="false"><em>2</em> Outline</button>
+          <button type="button" data-tstep="3" aria-pressed="false"><em>3</em> Save or cut</button>
+        </div>
+        <div class="sv-step" id="sv-ts1">
+          <div class="sv-seg" id="sv-area-mode" role="group" aria-label="What to trace">
+            <button type="button" data-area="one" aria-pressed="true">This picture</button>
+            <button type="button" data-area="area" aria-pressed="false">A bigger area</button>
+          </div>
+          <div id="sv-area-box" hidden>
+            <div class="sc-note">Put the crosshair on two opposite corners of the area and press the button at each.</div>
+            <div class="sv-line">
+              <button class="sc-btn" id="sv-corner1" type="button">First corner here</button>
+              <button class="sc-btn" id="sv-corner2" type="button">Second corner here</button>
+            </div>
+          </div>
+          <div class="sc-kv" id="sv-area-kv"></div>
+          <button class="sc-btn sc-primary sc-block" id="sv-trace-go" type="button">Take the picture</button>
+          <div class="sv-bar" id="sv-trace-bar" hidden><i></i></div>
+        </div>
+        <div class="sv-step" id="sv-ts2" hidden>
+          <div class="sv-seg" id="sv-dark" role="group" aria-label="The part is">
+            <button type="button" data-dark="1" aria-pressed="true">Part is darker</button>
+            <button type="button" data-dark="0" aria-pressed="false">Part is lighter</button>
+          </div>
+          <div class="sc-row"><label for="sv-level">Split at <span id="sv-level-text"></span></label><input id="sv-level" type="range" min="1" max="254" step="1"></div>
+          <div class="sv-line">
+            <label for="sv-min">Leave out under</label>
+            <span class="sv-unit"><input class="sv-num" id="sv-min" type="number" min="0" max="10000" step="0.5"> mm²</span>
+            <button class="sc-btn" id="sv-auto" type="button">Auto split</button>
+          </div>
+          <canvas class="sv-preview" id="sv-preview" width="600" height="240" aria-label="All outlines found"></canvas>
+          <div class="sc-note" id="sv-paths-note"></div>
+          <div class="sv-line">
+            <button class="sc-btn" id="sv-keep-all" type="button">Keep all</button>
+            <button class="sc-btn" id="sv-keep-big" type="button">Only the largest</button>
+            <button class="sc-btn" id="sv-drop-open" type="button">Drop cut-off lines</button>
+          </div>
+        </div>
+        <div class="sv-step" id="sv-ts3" hidden>
+          <div class="sv-line">
+            <button class="sc-btn" id="sv-dxf" type="button">Save DXF</button>
+            <button class="sc-btn" id="sv-svg" type="button">Save SVG</button>
+          </div>
+          <h4>Profile cut</h4>
+          <div class="sv-seg" id="sv-side" role="group" aria-label="Tool position">
+            <button type="button" data-side="outside" aria-pressed="true">Outside</button>
+            <button type="button" data-side="inside" aria-pressed="false">Inside</button>
+            <button type="button" data-side="on" aria-pressed="false">On the line</button>
+          </div>
+          <div class="sv-grid">
+            <label>Tool &#216;<span class="sv-unit"><input class="sv-num" id="sv-c-tool" type="number" step="0.001" min="0.1" max="50"> mm</span></label>
+            <label>Depth<span class="sv-unit"><input class="sv-num" id="sv-c-depth" type="number" step="0.1" min="0.05" max="100"> mm</span></label>
+            <label>Per pass<span class="sv-unit"><input class="sv-num" id="sv-c-step" type="number" step="0.1" min="0.05" max="50"> mm</span></label>
+            <label>Leave on<span class="sv-unit"><input class="sv-num" id="sv-c-leave" type="number" step="0.01" min="-5" max="5"> mm</span></label>
+            <label>Feed<span class="sv-unit"><input class="sv-num" id="sv-c-feed" type="number" step="10" min="10" max="20000"> /min</span></label>
+            <label>Plunge<span class="sv-unit"><input class="sv-num" id="sv-c-plunge" type="number" step="10" min="10" max="20000"> /min</span></label>
+            <label>Safe Z<span class="sv-unit"><input class="sv-num" id="sv-c-safe" type="number" step="0.5" min="0.5" max="100"> mm</span></label>
+            <label>Spindle<span class="sv-unit"><input class="sv-num" id="sv-c-rpm" type="number" step="100" min="0" max="100000"> rpm</span></label>
+            <label>Tabs<span class="sv-unit"><input class="sv-num" id="sv-c-tabs" type="number" step="1" min="0" max="12"> &nbsp;</span></label>
+            <label>Tab size<span class="sv-unit"><input class="sv-num sv-half" id="sv-c-tabW" type="number" step="0.5" min="0.5" max="50"> x <input class="sv-num sv-half" id="sv-c-tabH" type="number" step="0.1" min="0.1" max="50"> mm</span></label>
+          </div>
+          <label class="sc-check"><input id="sv-c-climb" type="checkbox"> Climb cut</label>
+          <div class="sc-note" id="sv-cut-note"></div>
+          <div class="sv-line">
+            <button class="sc-btn" id="sv-cut-show" type="button">Show the toolpath</button>
+            <button class="sc-btn sc-primary" id="sv-cut-load" type="button">Load into ncSender</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sc-pane sc-vpane" id="sc-pane-align" role="tabpanel" aria-labelledby="sc-tab-align">
+        <h3 class="sv-uphead">Align</h3>
+        <div class="sv-need" id="sv-align-need"></div>
+        <div class="sv-line">
+          <button class="sc-btn" id="sv-prog-get" type="button">Get the loaded program</button>
+          <span class="sc-note sv-inline" id="sv-prog-name"></span>
+        </div>
+        <div class="sv-seg" id="sv-align-mode" role="group" aria-label="How to align">
+          <button type="button" data-mode="two" aria-pressed="true">Two points</button>
+          <button type="button" data-mode="one" aria-pressed="false">One point and its angle</button>
+        </div>
+        <table class="sc-table sv-refs" id="sv-refs" aria-label="Reference points"></table>
+        <div class="sc-note" id="sv-align-note"></div>
+        <div class="sc-kv" id="sv-align-kv"></div>
+        <div class="sv-line">
+          <button class="sc-btn" id="sv-align-show" type="button">Show on the picture</button>
+          <button class="sc-btn sc-primary" id="sv-align-load" type="button">Load the aligned program</button>
+        </div>
+      </div>
+
+      <div class="sc-pane sc-vpane" id="sc-pane-scale" role="tabpanel" aria-labelledby="sc-tab-scale">
+        <h3 class="sv-uphead">Scale</h3>
+        <div class="sc-kv" id="sv-scale-kv"></div>
+        <ol class="sc-steps">
+          <li>Print tags (Tags tab) and lay one flat under the camera, near the middle. Set Z to the height you will work at.
+            <button class="sc-btn sc-primary sc-block" id="sv-cal-go" type="button">Calibrate the picture</button>
+            <div class="sv-bar" id="sv-cal-bar" hidden><i></i></div></li>
+          <li>For thicker material: raise Z by 10 mm in ncSender, then
+            <button class="sc-btn sc-block" id="sv-cal-height" type="button">Measure the camera height</button></li>
+        </ol>
+        <div class="sv-line">
+          <label for="sv-surface">Work surface above the calibration sheet</label>
+          <span class="sv-unit"><input class="sv-num" id="sv-surface" type="number" step="0.1" min="-50" max="200"> mm</span>
+        </div>
+        <div class="sc-note" id="sv-scale-note"></div>
+        <div class="sv-line">
+          <button class="sc-btn" id="sv-cal-stop" type="button" hidden>Stop</button>
+          <button class="sc-btn" id="sv-cal-clear" type="button">Clear the picture calibration</button>
+        </div>
+      </div>
       </div>
       <div class="sc-card sc-motion" id="sc-motion">
         <div class="sc-cap" id="sc-motion-cap">How it works</div>
@@ -661,7 +874,8 @@
   var POLL_MS = 400;
   var MAX_POINTS = 12;
   var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de8ff', white: '#ffffff' };
-  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [] };
+  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null,
+    vision: { tagSize: 20, surface: 0, dark: true, minArea: 2, cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } } };
 
   var root = document.getElementById('sc-root');
   // Full size: ncSender holds its dialog box to 85% of the screen height.
@@ -782,6 +996,11 @@
     if (c.toolMark !== null && !cleanPoint(c.toolMark)) return null;
     if (!Array.isArray(c.points) || !c.points.every(function (p) { return !!cleanPoint(p); })) return null;
     if (typeof c.float !== 'boolean' || !finite(c.floatSize)) return null;
+    // 0.7.0: the picture calibration (or null) and the Vision page's settings. An older plugin script has neither.
+    if (c.lens === undefined) c.lens = null;
+    if (c.lens !== null && (typeof c.lens !== 'object' || !Array.isArray(c.lens.g) || c.lens.g.length !== 6 || !finite(c.lens.w) || !finite(c.lens.h) || !finite(c.lens.n) || !finite(c.lens.cx) || !finite(c.lens.cy) || !finite(c.lens.k1) || !finite(c.lens.k2) || !c.lens.g.every(finite))) return null;
+    if (c.vision === undefined) c.vision = copy(DEFAULTS.vision);
+    if (!c.vision || typeof c.vision !== 'object' || !c.vision.cut || typeof c.vision.cut !== 'object' || !finite(c.vision.tagSize) || !finite(c.vision.surface) || !finite(c.vision.minArea)) return null;
     return c;
   }
   function cleanStatus(r) {
@@ -1139,7 +1358,7 @@
   // ---- the status line in the top bar ------------------------------------------------
   // One line for the window: ready, or the first thing that needs attention; a click goes there.
   var sumGo = null;
-  function openPane(name) { if (devPage) showDevices(false); var t = $('sc-tab-' + name); if (t) t.click(); }
+  function openPane(name) { if (devPage) showDevices(false); if (typeof vis !== 'undefined' && vis && vis.on) showVision(false); var t = $('sc-tab-' + name); if (t) t.click(); }
   function renderSummary() {
     try { renderSummaryNow(); } catch (e) {}
   }
@@ -1457,7 +1676,7 @@
   });
 
   // ---- tabs ------------------------------------------------------------------
-  var tabs = root.querySelectorAll('.sc-tab');
+  var tabs = root.querySelectorAll('.sc-tabs:not(.sc-vtabs) .sc-tab');
   Array.prototype.forEach.call(tabs, function (tab) {
     tab.addEventListener('click', function () {
       Array.prototype.forEach.call(tabs, function (t) {
@@ -2008,6 +2227,7 @@
       '<span>' + (fw.busy ? (pct !== null ? pct + '%' : '…') : fail ? '!' : '✓') + '<small>' + (fw.busy ? 'about half a minute' : fail ? 'Failed' : 'Done') + '</small></span></div><div class="scd-steps">' + list + '</div>';
   }
   function showDevices(on) {
+    if (on && typeof vis !== 'undefined' && vis && vis.on) { vis.on = false; root.classList.remove('sc-vision'); }
     devPage = on; devAsking = false;
     Array.prototype.forEach.call($('sc-pages').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', (b.getAttribute('data-page') === 'devices') === on ? 'true' : 'false'); });
     $('scd').hidden = !on;
@@ -2018,7 +2238,10 @@
   }
   $('sc-pages').addEventListener('click', function (ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('button[data-page]') : null;
-    if (b) showDevices(b.getAttribute('data-page') === 'devices');
+    if (!b) return;
+    var pg = b.getAttribute('data-page');
+    if (pg === 'devices') showDevices(true);
+    else { if (devPage) showDevices(false); showVision(pg === 'vision'); }
   });
   $('scd-go').addEventListener('click', function () { if (devOffer() && !fw.busy && !fwBlocked()) { devAsking = true; renderDevices(); } });
   $('scd-cancel').addEventListener('click', function () { devAsking = false; renderDevices(); });
@@ -2189,6 +2412,7 @@
     fwLoad();
     fitSide();
     renderFw();
+    visionTick();
   }
 
   function shutdown() {
@@ -2249,6 +2473,2371 @@
   window.addEventListener('resize', fitSide);
   timer = setInterval(tick, POLL_MS);
   tick();
+  /* ---- vision begin ---- */
+  // The picture tools: lens and scale, tags, finding edges, tracing, G-code. Plain functions, no browser needed.
+  var SCV = (function () {
+    'use strict';
+    // ---- numbers -------------------------------------------------------------------
+    // Solves A x = b (n x n, as an array of rows) by Gaussian elimination with partial pivoting.
+    // Returns null when A is singular.
+    function solve(A, b) {
+      var n = b.length, M = [], i, j, k;
+      for (i = 0; i < n; i++) { M.push(A[i].slice(0, n)); M[i].push(b[i]); }
+      for (k = 0; k < n; k++) {
+        var p = k, best = Math.abs(M[k][k]);
+        for (i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > best) { best = Math.abs(M[i][k]); p = i; }
+        if (!(best > 1e-300)) return null;
+        if (p !== k) { var t = M[p]; M[p] = M[k]; M[k] = t; }
+        for (i = k + 1; i < n; i++) {
+          var f = M[i][k] / M[k][k];
+          if (f === 0) continue;
+          for (j = k; j <= n; j++) M[i][j] -= f * M[k][j];
+        }
+      }
+      var x = new Array(n);
+      for (i = n - 1; i >= 0; i--) {
+        var s = M[i][n];
+        for (j = i + 1; j < n; j++) s -= M[i][j] * x[j];
+        x[i] = s / M[i][i];
+        if (!isFinite(x[i])) return null;
+      }
+      return x;
+    }
+  
+    // Least squares: rows[k] . x = rhs[k], solved through the normal equations.
+    function lsq(rows, rhs) {
+      var n = rows[0].length, A = [], b = [], i, j, k;
+      for (i = 0; i < n; i++) { A.push(new Array(n)); for (j = 0; j < n; j++) A[i][j] = 0; b.push(0); }
+      for (k = 0; k < rows.length; k++) {
+        var r = rows[k];
+        for (i = 0; i < n; i++) {
+          if (r[i] === 0) continue;
+          b[i] += r[i] * rhs[k];
+          for (j = 0; j < n; j++) A[i][j] += r[i] * r[j];
+        }
+      }
+      return solve(A, b);
+    }
+  
+    // Levenberg-Marquardt. f(p) returns the list of residuals; p is the starting point.
+    // Returns { p, rms, ok }.
+    function levmar(f, p0, opt) {
+      opt = opt || {};
+      var p = p0.slice(), n = p.length, lambda = 1e-3, iters = opt.iters || 60, i, j, k;
+      var r = f(p), cost = sumsq(r);
+      for (var it = 0; it < iters; it++) {
+        var J = [];
+        for (j = 0; j < n; j++) {
+          var h = 1e-6 * Math.max(1, Math.abs(p[j]));
+          var a = p.slice(), b = p.slice();
+          a[j] += h; b[j] -= h;
+          var ra = f(a), rb = f(b), col = new Array(r.length);
+          for (k = 0; k < r.length; k++) col[k] = (ra[k] - rb[k]) / (2 * h);
+          J.push(col);
+        }
+        var A = [], g = [];
+        for (i = 0; i < n; i++) {
+          A.push(new Array(n));
+          var gi = 0;
+          for (k = 0; k < r.length; k++) gi += J[i][k] * r[k];
+          g.push(-gi);
+          for (j = 0; j <= i; j++) {
+            var s = 0;
+            for (k = 0; k < r.length; k++) s += J[i][k] * J[j][k];
+            A[i][j] = s;
+          }
+        }
+        for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) A[i][j] = A[j][i];
+        var better = false;
+        for (var tries = 0; tries < 12; tries++) {
+          var D = [];
+          for (i = 0; i < n; i++) { D.push(A[i].slice()); D[i][i] = A[i][i] * (1 + lambda) + 1e-12; }
+          var dp = solve(D, g);
+          if (!dp) { lambda *= 10; continue; }
+          var q = p.slice();
+          for (i = 0; i < n; i++) q[i] += dp[i];
+          var rq = f(q), cq = sumsq(rq);
+          if (cq < cost) {
+            var gain = cost - cq;
+            p = q; r = rq; cost = cq; lambda = Math.max(lambda / 10, 1e-12); better = true;
+            if (gain < 1e-14 * (1 + cost)) it = iters;
+            break;
+          }
+          lambda *= 10;
+        }
+        if (!better) break;
+      }
+      return { p: p, rms: Math.sqrt(cost / Math.max(1, r.length)), residuals: r, ok: isFinite(cost) };
+    }
+    function sumsq(r) { var s = 0; for (var i = 0; i < r.length; i++) s += r[i] * r[i]; return s; }
+  
+    // ---- pictures ------------------------------------------------------------------
+    // A grey picture: { w, h, d: Uint8Array } from RGBA pixels.
+    function grey(rgba, w, h) {
+      var d = new Uint8Array(w * h);
+      for (var i = 0, j = 0; i < d.length; i++, j += 4) d[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+      return { w: w, h: h, d: d };
+    }
+    // Bilinear sample; NaN outside the picture.
+    function at(g, x, y) {
+      if (!(x >= 0 && y >= 0 && x <= g.w - 1 && y <= g.h - 1)) return NaN;
+      var x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(x0 + 1, g.w - 1), y1 = Math.min(y0 + 1, g.h - 1);
+      var fx = x - x0, fy = y - y0, d = g.d, w = g.w;
+      var a = d[y0 * w + x0] + (d[y0 * w + x1] - d[y0 * w + x0]) * fx;
+      var b = d[y1 * w + x0] + (d[y1 * w + x1] - d[y1 * w + x0]) * fx;
+      return a + (b - a) * fy;
+    }
+  
+    // ---- homography ------------------------------------------------------------------
+    // The 3 x 3 matrix (as 9 numbers, h33 = 1) that takes the four src points to the four dst points.
+    function homography(src, dst) {
+      var rows = [], rhs = [];
+      for (var i = 0; i < 4; i++) {
+        var x = src[i][0], y = src[i][1], u = dst[i][0], v = dst[i][1];
+        rows.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); rhs.push(u);
+        rows.push([0, 0, 0, x, y, 1, -v * x, -v * y]); rhs.push(v);
+      }
+      var h = solve(rows, rhs);
+      return h ? h.concat([1]) : null;
+    }
+    function applyH(H, x, y) {
+      var w = H[6] * x + H[7] * y + H[8];
+      return [(H[0] * x + H[1] * y + H[2]) / w, (H[3] * x + H[4] * y + H[5]) / w];
+    }
+  
+    // ---- straight lines ----------------------------------------------------------------
+    // Total least squares line through points: { cx, cy, dx, dy } (unit direction), or null.
+    function fitLine(pts) {
+      if (pts.length < 2) return null;
+      var mx = 0, my = 0, i;
+      for (i = 0; i < pts.length; i++) { mx += pts[i][0]; my += pts[i][1]; }
+      mx /= pts.length; my /= pts.length;
+      var sxx = 0, sxy = 0, syy = 0;
+      for (i = 0; i < pts.length; i++) {
+        var dx = pts[i][0] - mx, dy = pts[i][1] - my;
+        sxx += dx * dx; sxy += dx * dy; syy += dy * dy;
+      }
+      var a = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+      return { cx: mx, cy: my, dx: Math.cos(a), dy: Math.sin(a) };
+    }
+    function lineDist(L, x, y) { return Math.abs((x - L.cx) * L.dy - (y - L.cy) * L.dx); }
+    function intersect(A, B) {
+      var det = A.dx * B.dy - A.dy * B.dx;
+      if (Math.abs(det) < 1e-9) return null;
+      var t = ((B.cx - A.cx) * B.dy - (B.cy - A.cy) * B.dx) / det;
+      return [A.cx + t * A.dx, A.cy + t * A.dy];
+    }
+  
+    // ---- AprilTag tag36h11 ----------------------------------------------------------------
+    // tag36h11 code table from the AprilTag library (https://github.com/AprilRobotics/apriltag):
+    //   Copyright (C) 2013-2016, The Regents of The University of Michigan. All rights reserved.
+    //   Redistribution and use in source and binary forms, with or without modification, are permitted
+    //   provided that the following conditions are met: 1. Redistributions of source code must retain the
+    //   above copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in
+    //   binary form must reproduce the above copyright notice, this list of conditions and the following
+    //   disclaimer in the documentation and/or other materials provided with the distribution.
+    //   THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED
+    //   WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+    //   PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR
+    //   ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    //   LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+    //   INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+    //   TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF
+    //   ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+    // 587 codes of 36 bits, 9 hex digits each; bit i (from the top) sits at cell (BX[i], BY[i]) of the 8 x 8 black square.
+    var T36_HEX = 'd7e00984bdda664ca7dc4a1c821e17b470e9ef91d01b1f429cdd7305da292251106cba43223bed79d21f51213c33eb19ca63f76eb0f8469a9741445dcfe0b04a6465f7251801db965eb946b4e68a7cc2ec6f0ba265278765559d87b83d12986cc4a5c58b64df90f9c577b611a3810f2f5af4d75b83b59a03fefbb1096f85d1b92fc76d0dd509d2e2cfda1602ff497c6347240671b5047a2e55635ca87c769125416668f43d94a6ef24bdb68cdd8f8869de96b718aff6e5a8abae46f029d225b6d59df8ba8c01e3744a22ffbb59375d18a91682822f29c1ba286887d5841392322e75d18ecd187c3027438c6317ba99e40f36d7c0e5a806acc78cb87c12d2f2d01379f36a216973f59ac7789ea9f48f1c73e848dd287a2094a4eee4ca455379b5a9e92987dbd25cb40bbe98d3582d3d5972b214c53d7c74f17969364e71fed1a66d46fae0a55abb933ebee1acca1ad4ba6a4305b1757155361135159ca627757819cb6a1edb7bc9eb5b269421272e12d185ed6152e2c5bcdadbf378e0aa0c6c60a0b909ef9a34b0d398a6621aa8a27c9444b564304e52902b4e2857280b56a91b2c84be91df939b1fa405f2823793ab8668c17729f9fbf3b84036922413c4eb5f946e533fe240463de7d35e925eddc7299b8b3896aace4c708c22994af08f1eae41bd95fb486c13fb778574fe0983a3d559bf8a9e1855d78dfec8daaad71ecb6d95dc9e50e4cca3a4c259740d12bbfaeedd18e0b509b9c8e5232fea1c19282d18b76c22d67b936beb34b08a5ea8dd679eadc28a08e119c520a6e3e247eab9c23996632c32e470d06e448a70212fb0a7e4251b9ec762cc0d8a3a1f48db680f3464a1e93a9d638ddc04f4c2fcc99301ef28c95bf0d9792d6d27557c3623f977f435b43be57bb0c428d5a6f01474d5a70c974920ddabc3b2eabd78cf90aa18f88a9ea893503cdb39b22839a08f34169bb814e1a575ab08a04d3d5a2bf7902f2b095a5e65c92e8fce9467ef48d126400dbcacb12d8fb9f0347f45d3b35826f56c546ac6e481cc35b6641d14bd570c052b1687d6ce5018ab4ed5ede5af817119d1454b1822badb090b03fcb4c0c2f1c28fd893608c6f74c93ba2b507d950a5de54b3d3fc15560cf9d189e4958a62140e9d2723bc1cdb2063f26fafa08ab19f7955641db646b01daa71cd427cc09a42f7d4717edc64315eb943678392e6bb28324085422b9b874beb21f4730db5d8f24c97dbaf69311b4e3362913452e710e974af6121df61d29a99f2532ade50ec71b45df0a36e84934e4ceae34a0b4bdb7b26b5880f255118dd0c8fa31e06a50c94ff28aa9f06131d194d8622e3da79ac7478303c8f2521d76c9c881f549e38b60a513d8df65d7c2b07859f6f9d75a9f69660201e1a54e33c04d63419946e04cd71bdac590256469b830ffad5956986970e7d88a4b41e12ad4688e3b85f8f5df4d833a08932a36fdd7cd6a857cf28829bc35c5e50d79bcfbb8035e4c1a95bebf036b0baf8e0da964eab6483689b7c8e2f4c15b856a23b2fc183995e914b6d70b310419691bb478493063e2b456f2a082b9c8e5e646ea08172f8f60dacd923ee5dcf0e2ebf9446bae4822d50d126e710bf5b90ba2a24f3b25aa73809ad589b94cc1e2545334a3adb592886b2fbf64704aa566dbf24c72203e69264e61e809d7259aad67b924aedc2df2184e8353d1eca7fce30d7cef7b0f436e57e8d8f688c79e60db9c8362b2b63a5804f29298353dc6f98a71c8a5731f69321ca5c8701c2107fd36181f6c3919e574304329937606043d5c70d9b18ff1628e2ccfebf72b7b9b549b71f4f3c935d7393e65938881a6a5bd6f2da19783306e6472f4d781163df5aa838e1cbd982748477050c54feb0d82fbb582c4c7279997d259ad622d9a43edfdb162a9f0cb4a727d4fae2e371535b5be8b48795908ace7c189624ea154d8050c0648898d97fc75dc8bd9ec6183ee8e8bbc8431419a1aa78079d8111aa4a5dfa3a69fe51630d83f2d930fb3f2133116e5ae5395522bc07a4e8a57bf08ba06cb18036af0e2e4b753eb692b6fd8178a3fa238cce6a6e97d5cdd7fe10d8d5eb39584a1dca03536fdaa61f399872ff23ec215aa7d77057a3a1282d1f3902dc6554c9388fd01283c7e8baa42c572cee6adff6614b3fa95c3778a27da4cea7ad18a5912cd116426e527c17bc1cb95b53bc1c8f937a05ed220c9bd0c97d72ab8fb1217ae25ca8a5a1b261b871b1bef0a056806a51179eed2491453f82aecebcc56e9acf2e78d01eb102cee17f37caad3d516ac5b1ee2af164eced4cd81dc912263a7e757ac7d1179391d97407aedaa77f9675a3c72277f25191ebb6e64b97ad3ef74712759b181948257d4db63a850f63a52a8f754a019532ca021a7529cc661876d4085afd05e7048e0893f979cdc6d9da9071bed2fc5b6879d64c3a1fd44e23618eea46a7442233b9c2ae4d1765d7303a094c2d7033abe3dcc2b0b40f0967d0906f0cd7de09807aca03a295cad32b106b2023f38a828e78af46596bda2dc7139a8c8c9d96a0f2ddcea76af6fe2086f66fa4d52d63f8d89f7a6e73cc6b23362b4ebf3c39564f300fae8de3a70679a033b61765e160c5a266a4f85a68c38c24dca0711fb85fba85ba37a207b46158fcc4d00569d79b37b1a25555a8ae224687c592bdfd0c59a5f66b1115daa3f17c871776769d766b2b637356d13d8685acf24cb6ec00bd0b56d142ff0e26db4160926796f9518afc56f966364a8e10349863512171ea455d86cbd0e25279e65e3f76136c84a92285fd1b38f657c9153915033fe0409051c921ab27d80d8f92f7d0a18eb6bb73710b5b0f636c9c7ad63f66fe70aeca579bd92956198e4d29e4405e5e44eb885c41612456cea45e0abfd326529bd7b2c33cef80bc9b5587169b9740c37f9920931ff6dab9c795190eda7636e95f9df07584155a083932a7cbdf630409ea4ef092a1991b64b078dee9ae18ce9e45a6e1ef351a403bd5931ea70a832bc3c4f3a5c921b3cb042da05c51f667d16b416a368cffbc0a7a3b9419f0c7c81be2fa0334e2c172f28648d8aec7acbb88545f31eb6ad1cfc0a7b42c4d260dcf658409794b132b143c5c5df758ae596fefaea8054eb0ae9cc573496fb731bebf105662af9c83a37c0d64cd6b7b608159ae74431642d6fb9d900291e99de010500ba9a5cd05d037a87254fb29d7824a378b2c7b47c30c7881452f4e5a8bebadb884da026e0d5c96fdbaa32e34758eb31565cd1b4f2bfd90fb0093052a6bd3c13c4b92daea43bfa279762bcf1bd9f22c4b7fec94f545761d5a7327df4111b52a442e49b0ce10824c764bc8374563045a3e8f91c60e6bd2241e0e52ee3c07e8e3caa96c2b737233acbdfdab15d91e54464759ac16886a199857f5d39585a1f5c1f50b58158ade712053fb5352ddb25414b98ea074f89f54638a56b3c338db0dc17aa016a755dc72366f50cee93d75b2fe7a56ba847ed3908713ef88ca217cc8618bca25d7b455526818ea3a7a180a9536e5e09b64a19755bfc756bc046aa169b53a17f76f4d6815274cca9cf3f64013fcb8b3d26cdfa55786231f77d4ab09ab960b5ffbc8914df0d42fc6f2213ac235637e151b28ed346f79b6db1382e0c9f53abf983a383c47ade3fcf88978eb9079df709af0714dda19d1bb79a02749f81c62dab9b1a137e44b2867718c735815525b7cd35c5502164f73a0e8b772fe0';
+    var T36_BX = [1,2,3,4,5,2,3,4,3,6,6,6,6,6,5,5,5,4,6,5,4,3,2,5,4,3,4,1,1,1,1,1,2,2,2,3];
+    var T36_BY = [1,1,1,1,1,2,2,2,3,1,2,3,4,5,2,3,4,3,6,6,6,6,6,5,5,5,4,6,5,4,3,2,5,4,3,4];
+    var T36_HI = [], T36_LO = [];
+    (function () {
+      for (var i = 0; i < T36_HEX.length / 9; i++) {
+        var s = T36_HEX.substr(i * 9, 9);
+        T36_HI.push(parseInt(s.charAt(0), 16));
+        T36_LO.push(parseInt(s.substr(1), 16));
+      }
+    })();
+    var T36_COUNT = T36_HI.length;
+    function pop32(v) { v = v - ((v >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; }
+  
+    // The printed tag as a 10 x 10 grid of cells (white border included): 1 is white, 0 black.
+    function tagGrid(id) {
+      var g = [], x, y;
+      for (y = 0; y < 10; y++) { g.push([]); for (x = 0; x < 10; x++) g[y].push(x === 0 || y === 0 || x === 9 || y === 9 ? 1 : 0); }
+      for (var k = 0; k < 36; k++) {
+        var bit = k < 4 ? (T36_HI[id] >> (3 - k)) & 1 : (T36_LO[id] >>> (35 - k)) & 1;
+        g[T36_BY[k] + 1][T36_BX[k] + 1] = bit;
+      }
+      return g;
+    }
+  
+    // Finds tag36h11 tags. Returns [{ id, corners: [[x,y] x 4], center: [x,y], hamming }]; corners in the tag's
+    // own order (top left, top right, bottom right, bottom left as printed). opt.minSide: smallest tag in pixels.
+    // opt.cal: with a picture calibration, the edges are straightened through the lens before the corners are
+    // worked out (a straight edge looks slightly bent near the picture's sides).
+    function findTags(g, opt) {
+      opt = opt || {};
+      var w = g.w, h = g.h, d = g.d, ts = 4;
+      var tw = Math.ceil(w / ts), th = Math.ceil(h / ts), mn = new Uint8Array(tw * th), mx = new Uint8Array(tw * th), x, y, i, j;
+      for (i = 0; i < mn.length; i++) mn[i] = 255;
+      for (y = 0; y < h; y++) {
+        var row = y * w, trow = ((y / ts) | 0) * tw;
+        for (x = 0; x < w; x++) {
+          var v = d[row + x], t = trow + ((x / ts) | 0);
+          if (v < mn[t]) mn[t] = v;
+          if (v > mx[t]) mx[t] = v;
+        }
+      }
+      // Each tile takes the lowest and highest of its 3 x 3 neighbours, so a tag edge has both sides.
+      var mn2 = new Uint8Array(tw * th), mx2 = new Uint8Array(tw * th);
+      for (y = 0; y < th; y++) for (x = 0; x < tw; x++) {
+        var lo = 255, hi = 0;
+        for (j = -1; j <= 1; j++) for (i = -1; i <= 1; i++) {
+          var xx = x + i, yy = y + j;
+          if (xx < 0 || yy < 0 || xx >= tw || yy >= th) continue;
+          var k = yy * tw + xx;
+          if (mn[k] < lo) lo = mn[k];
+          if (mx[k] > hi) hi = mx[k];
+        }
+        mn2[y * tw + x] = lo; mx2[y * tw + x] = hi;
+      }
+      var minContrast = opt.minContrast || 20;
+      var black = new Uint8Array(w * h);
+      for (y = 0; y < h; y++) {
+        var r0 = y * w, t0 = ((y / ts) | 0) * tw;
+        for (x = 0; x < w; x++) {
+          var tt = t0 + ((x / ts) | 0), lo2 = mn2[tt], hi2 = mx2[tt];
+          if (hi2 - lo2 >= minContrast && d[r0 + x] <= lo2 + ((hi2 - lo2) >> 1)) black[r0 + x] = 1;
+        }
+      }
+      // Dark regions, 8-connected.
+      var label = new Int32Array(w * h), stack = new Int32Array(w * h), regions = [], next = 0;
+      var minSide = opt.minSide || 16;
+      for (i = 0; i < w * h; i++) {
+        if (!black[i] || label[i]) continue;
+        next++;
+        var sp = 0, count = 0, x0 = w, y0 = h, x1 = 0, y1 = 0;
+        stack[sp++] = i; label[i] = next;
+        while (sp) {
+          var p = stack[--sp], px = p % w, py = (p - px) / w;
+          count++;
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          for (j = -1; j <= 1; j++) for (var ii = -1; ii <= 1; ii++) {
+            var qx = px + ii, qy = py + j;
+            if (qx < 0 || qy < 0 || qx >= w || qy >= h) continue;
+            var q = qy * w + qx;
+            if (black[q] && !label[q]) { label[q] = next; stack[sp++] = q; }
+          }
+        }
+        var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        if (bw >= minSide * 0.7 && bh >= minSide * 0.7 && bw < w && bh < h && count >= minSide * 2 && x0 > 0 && y0 > 0 && x1 < w - 1 && y1 < h - 1 &&
+            Math.max(bw, bh) <= 4 * Math.min(bw, bh)) regions.push({ id: next, x0: x0, y0: y0, x1: x1, y1: y1, start: i });
+      }
+      var found = [];
+      for (var r = 0; r < regions.length; r++) {
+        var quad = regionQuad(label, w, h, regions[r]);
+        if (!quad) continue;
+        var ideal = opt.cal ? idealPx(opt.cal) : null;
+        quad = refineQuad(g, quad, ideal);
+        if (!quad) continue;
+        var tag = decodeQuad(g, quad, opt.maxHamming === undefined ? 2 : opt.maxHamming, ideal);
+        if (tag) found.push(tag);
+      }
+      // The same tag found twice (an inner and an outer edge): keep the one with fewer bit errors.
+      found.sort(function (a, b) { return a.hamming - b.hamming; });
+      var out = [];
+      for (i = 0; i < found.length; i++) {
+        var dup = false;
+        for (j = 0; j < out.length; j++) if (out[j].id === found[i].id && Math.abs(out[j].center[0] - found[i].center[0]) < 4 && Math.abs(out[j].center[1] - found[i].center[1]) < 4) dup = true;
+        if (!dup) out.push(found[i]);
+      }
+      return out;
+    }
+  
+    // The outline of one region (Moore tracing), then the four-cornered shape that fits it.
+    function regionQuad(label, w, h, reg) {
+      var id = reg.id, start = reg.start, sx = start % w, sy = (start - sx) / w;
+      var DX = [1, 1, 0, -1, -1, -1, 0, 1], DY = [0, 1, 1, 1, 0, -1, -1, -1];
+      var pts = [[sx, sy]], cx = sx, cy = sy, dir = 7, limit = 4 * ((reg.x1 - reg.x0) + (reg.y1 - reg.y0)) + 64;
+      function inside(x, y) { return x >= 0 && y >= 0 && x < w && y < h && label[y * w + x] === id; }
+      for (var n = 0; n < limit; n++) {
+        var moved = false;
+        for (var k = 0; k < 8; k++) {
+          var dd = (dir + 6 + k) % 8, nx = cx + DX[dd], ny = cy + DY[dd];
+          if (inside(nx, ny)) { cx = nx; cy = ny; dir = dd; moved = true; break; }
+        }
+        if (!moved || (cx === sx && cy === sy)) break;
+        pts.push([cx, cy]);
+      }
+      if (pts.length < 16) return null;
+      // Convex hull, then the corners: the two far ends, then the furthest point on each side of that diagonal.
+      var hull = convexHull(pts);
+      if (hull.length < 4) return null;
+      var a = 0, c = 0, best = -1, i, j;
+      for (i = 0; i < hull.length; i++) for (j = i + 1; j < hull.length; j++) {
+        var dd2 = sq(hull[i][0] - hull[j][0]) + sq(hull[i][1] - hull[j][1]);
+        if (dd2 > best) { best = dd2; a = i; c = j; }
+      }
+      var A = hull[a], C = hull[c], bi = -1, di = -1, bv = 0, dv = 0;
+      for (i = 0; i < hull.length; i++) {
+        var cr = (C[0] - A[0]) * (hull[i][1] - A[1]) - (C[1] - A[1]) * (hull[i][0] - A[0]);
+        if (cr > bv) { bv = cr; bi = i; }
+        if (cr < dv) { dv = cr; di = i; }
+      }
+      if (bi < 0 || di < 0) return null;
+      var quad = [A, hull[bi], C, hull[di]];
+      // Clockwise on the screen (y down).
+      if (cross3(quad[0], quad[1], quad[2]) < 0) quad = [quad[0], quad[3], quad[2], quad[1]];
+      // Every outline point must lie close to one side: a square, not a blob.
+      var sides = [], side = Math.sqrt(best / 2), err = 0;
+      for (i = 0; i < 4; i++) {
+        var P = quad[i], Q = quad[(i + 1) % 4], len = Math.sqrt(sq(Q[0] - P[0]) + sq(Q[1] - P[1]));
+        if (len < 6) return null;
+        sides.push({ cx: P[0], cy: P[1], dx: (Q[0] - P[0]) / len, dy: (Q[1] - P[1]) / len, len: len, pts: [] });
+      }
+      for (i = 0; i < pts.length; i += 1) {
+        var bd = 1e9, bs = 0;
+        for (j = 0; j < 4; j++) { var e = lineDist(sides[j], pts[i][0], pts[i][1]); if (e < bd) { bd = e; bs = j; } }
+        err += bd * bd;
+        var s = sides[bs], along = (pts[i][0] - s.cx) * s.dx + (pts[i][1] - s.cy) * s.dy;
+        if (along > s.len * 0.12 && along < s.len * 0.88) s.pts.push(pts[i]);
+      }
+      if (Math.sqrt(err / pts.length) > Math.max(1.2, side * 0.035)) return null;
+      var lines = [];
+      for (i = 0; i < 4; i++) { if (sides[i].pts.length < 3) return null; lines.push(fitLine(sides[i].pts)); }
+      var out = [];
+      for (i = 0; i < 4; i++) { var p = intersect(lines[(i + 3) % 4], lines[i]); if (!p) return null; out.push(p); }
+      return out;
+    }
+    function sq(v) { return v * v; }
+    function cross3(a, b, c) { return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); }
+    function convexHull(pts) {
+      var p = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), lower = [], upper = [], i;
+      for (i = 0; i < p.length; i++) { while (lower.length >= 2 && cross3(lower[lower.length - 2], lower[lower.length - 1], p[i]) <= 0) lower.pop(); lower.push(p[i]); }
+      for (i = p.length - 1; i >= 0; i--) { while (upper.length >= 2 && cross3(upper[upper.length - 2], upper[upper.length - 1], p[i]) <= 0) upper.pop(); upper.push(p[i]); }
+      upper.pop(); lower.pop();
+      return lower.concat(upper);
+    }
+  
+    // Each side moved onto the strongest brightness step across it, to a fraction of a pixel.
+    // The outline above runs through the centres of the outermost dark pixels, half a pixel inside the true edge.
+    function refineQuad(g, q, ideal) {
+      var lines = [], i, k;
+      for (i = 0; i < 4; i++) {
+        var P = q[i], Q = q[(i + 1) % 4], len = Math.sqrt(sq(Q[0] - P[0]) + sq(Q[1] - P[1]));
+        var ux = (Q[0] - P[0]) / len, uy = (Q[1] - P[1]) / len, nx = -uy, ny = ux, pts = [];
+        var steps = Math.max(6, Math.min(60, Math.round(len / 3)));
+        for (k = 1; k < steps; k++) {
+          var t = 0.1 + 0.8 * k / steps, bx = P[0] + (Q[0] - P[0]) * t, by = P[1] + (Q[1] - P[1]) * t;
+          var e = edgeAlong(g, bx, by, nx, ny, 3);
+          if (e !== null) pts.push(ideal ? ideal.to(bx + nx * e, by + ny * e) : [bx + nx * e, by + ny * e]);
+        }
+        if (pts.length < 4) return q;
+        var L = fitLine(pts);
+        // Drop points far from the first line (a speck of dust on the edge), fit again.
+        var keep = pts.filter(function (p) { return lineDist(L, p[0], p[1]) < 0.75; });
+        lines.push(keep.length >= 4 ? fitLine(keep) : L);
+      }
+      var out = [];
+      for (i = 0; i < 4; i++) { var p = intersect(lines[(i + 3) % 4], lines[i]); if (!p) return q; out.push(ideal ? ideal.from(p[0], p[1]) : p); if (!out[i]) return q; }
+      // A refinement that moved a corner by more than 3 pixels went wrong: keep the first answer.
+      for (i = 0; i < 4; i++) if (sq(out[i][0] - q[i][0]) + sq(out[i][1] - q[i][1]) > 9) return q;
+      return out;
+    }
+    // Where the brightness changes most along the normal, within +-range pixels; null if there is no clear step.
+    function edgeAlong(g, x, y, nx, ny, range) {
+      var step = 0.25, n = Math.round(range / step), best = 0, bi = 0, vals = [], i;
+      for (i = -n - 2; i <= n + 2; i++) vals.push(at(g, x + nx * i * step, y + ny * i * step));
+      var grad = [];
+      for (i = 2; i < vals.length - 2; i++) {
+        var gv = (vals[i + 2] + vals[i + 1] - vals[i - 1] - vals[i - 2]);
+        grad.push(gv);
+        if (Math.abs(gv) > Math.abs(best) || isNaN(best)) { best = gv; bi = grad.length - 1; }
+      }
+      if (!(Math.abs(best) > 12) || bi === 0 || bi === grad.length - 1) return null;
+      var a = Math.abs(grad[bi - 1]), b = Math.abs(grad[bi]), c = Math.abs(grad[bi + 1]);
+      var off = (a - c) / (2 * (a - 2 * b + c) || 1);
+      if (!isFinite(off) || Math.abs(off) > 1) off = 0;
+      return (bi - n + off) * step;
+    }
+  
+    // Reads the cells of one four-cornered shape. Returns the tag or null.
+    function decodeQuad(g, q, maxHam, ideal) {
+      var H = homography([[0, 0], [1, 0], [1, 1], [0, 1]], q);
+      if (!H) return null;
+      function cell(cx, cy) {
+        var s = 0, n = 0;
+        for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) {
+          var p = applyH(H, (cx + 0.5 + i * 0.22) / 8, (cy + 0.5 + j * 0.22) / 8), v = at(g, p[0], p[1]);
+          if (!isNaN(v)) { s += v; n++; }
+        }
+        return n ? s / n : NaN;
+      }
+      var grid = [], x, y, blackSum = 0, blackN = 0, whiteSum = 0, whiteN = 0, border = [], ring = [];
+      for (y = -1; y <= 8; y++) {
+        grid.push([]);
+        for (x = -1; x <= 8; x++) {
+          var v = cell(x, y);
+          grid[y + 1].push(v);
+          if (isNaN(v)) continue;
+          if (x === -1 || y === -1 || x === 8 || y === 8) { whiteSum += v; whiteN++; ring.push(v); }
+          else if (x === 0 || y === 0 || x === 7 || y === 7) { blackSum += v; blackN++; border.push(v); }
+        }
+      }
+      if (blackN < 24 || whiteN < 12) return null;
+      var b = blackSum / blackN, w = whiteSum / whiteN;
+      if (w - b < 15) return null;
+      var t = (b + w) / 2, i, k;
+      var bad = 0;
+      for (i = 0; i < border.length; i++) if (border[i] > t) bad++;
+      if (bad > border.length * 0.15) return null;
+      bad = 0;
+      for (i = 0; i < ring.length; i++) if (ring[i] < t) bad++;
+      if (bad > ring.length * 0.2) return null;
+      // The 6 x 6 data cells (8-grid 1..6) as bits, read in each of the four turns.
+      var bits = [];
+      for (y = 0; y < 8; y++) { bits.push([]); for (x = 0; x < 8; x++) bits[y].push(grid[y + 1][x + 1] > t ? 1 : 0); }
+      var bestId = -1, bestHam = 99, bestRot = 0, rot;
+      for (rot = 0; rot < 4; rot++) {
+        var hi = 0, lo = 0;
+        for (k = 0; k < 36; k++) {
+          // Cell (bx, by) of the tag, as seen with the picture turned rot quarters.
+          var cx = T36_BX[k], cy = T36_BY[k], rx, ry;
+          if (rot === 0) { rx = cx; ry = cy; } else if (rot === 1) { rx = 7 - cy; ry = cx; } else if (rot === 2) { rx = 7 - cx; ry = 7 - cy; } else { rx = cy; ry = 7 - cx; }
+          var bit = bits[ry][rx];
+          if (k < 4) hi = (hi << 1) | bit; else lo = ((lo << 1) | bit) >>> 0;
+        }
+        for (i = 0; i < T36_COUNT; i++) {
+          var ham = pop32((T36_LO[i] ^ lo) >>> 0) + pop32(T36_HI[i] ^ hi);
+          if (ham < bestHam) { bestHam = ham; bestId = i; bestRot = rot; if (ham === 0) break; }
+        }
+        if (bestHam === 0) break;
+      }
+      if (bestId < 0 || bestHam > maxHam) return null;
+      // The tag's own corner order: its top-left cell is where cell (0,0) of the turned reading lies.
+      var startIdx = [0, 1, 2, 3][bestRot], corners = [];
+      for (i = 0; i < 4; i++) corners.push(q[(startIdx + i) % 4]);
+      // The centre where the diagonals cross, in straightened pixels when there is a lens.
+      var ic = ideal ? corners.map(function (p) { return ideal.to(p[0], p[1]); }) : corners;
+      var c = applyH(homography([[0, 0], [1, 0], [1, 1], [0, 1]], ic), 0.5, 0.5);
+      if (ideal) c = ideal.from(c[0], c[1]) || corners[0];
+      return { id: bestId, corners: corners, center: c, hamming: bestHam };
+    }
+    // ---- the picture in millimetres ----------------------------------------------------------
+    // cal: { w, h, n, cx, cy, k1, k2, g: [g11, g12, g21, g22, g31, g32], ... }
+    // A pixel is first corrected for the lens (round about cx, cy), then a plane-to-plane map (a tilted
+    // camera included) gives millimetres. The crosshair (the middle of the picture) is 0, 0.
+    // The answer is how far the machine would move to bring the crosshair onto that point.
+    function lensFix(cal, u, v) {
+      var x = (u - cal.cx) / cal.n, y = (v - cal.cy) / cal.n, r2 = x * x + y * y, f = 1 + cal.k1 * r2 + cal.k2 * r2 * r2;
+      return [x * f, y * f];
+    }
+    function plane(cal, q) {
+      var g = cal.g, W = g[4] * q[0] + g[5] * q[1] + 1;
+      return [(g[0] * q[0] + g[1] * q[1]) / W, (g[2] * q[0] + g[3] * q[1]) / W];
+    }
+    // "Straightened" pixels: the lens taken out, the scale kept. to(u, v) and its inverse from(x, y).
+    function idealPx(cal) {
+      return {
+        to: function (u, v) { var q = lensFix(cal, u, v); return [cal.cx + q[0] * cal.n, cal.cy + q[1] * cal.n]; },
+        from: function (x, y) {
+          var tx = (x - cal.cx) / cal.n, ty = (y - cal.cy) / cal.n, u = x, v = y;
+          for (var i = 0; i < 20; i++) {
+            var q = lensFix(cal, u, v), ex = q[0] - tx, ey = q[1] - ty;
+            if (ex * ex + ey * ey < 1e-20) break;
+            var qa = lensFix(cal, u + 0.5, v), qb = lensFix(cal, u, v + 0.5);
+            var a = (qa[0] - q[0]) / 0.5, b = (qb[0] - q[0]) / 0.5, c = (qa[1] - q[1]) / 0.5, d = (qb[1] - q[1]) / 0.5, det = a * d - b * c;
+            if (!(Math.abs(det) > 1e-18)) return null;
+            u -= (d * ex - b * ey) / det; v -= (-c * ex + a * ey) / det;
+          }
+          return isFinite(u) && isFinite(v) ? [u, v] : null;
+        }
+      };
+    }
+    // scale: 1 at the calibration height; see heightScale.
+    function pixToMm(cal, u, v, scale) {
+      var a = plane(cal, lensFix(cal, u, v)), c = plane(cal, lensFix(cal, cal.w / 2, cal.h / 2)), s = scale || 1;
+      return [(a[0] - c[0]) * s, (a[1] - c[1]) * s];
+    }
+    // The pixel where a point dx, dy (mm from the crosshair) shows. Newton steps from the middle.
+    function mmToPix(cal, dx, dy, scale) {
+      var u = cal.w / 2, v = cal.h / 2, i;
+      for (i = 0; i < 30; i++) {
+        var p = pixToMm(cal, u, v, scale), e0 = p[0] - dx, e1 = p[1] - dy;
+        if (e0 * e0 + e1 * e1 < 1e-14) break;
+        var pu = pixToMm(cal, u + 0.5, v, scale), pv = pixToMm(cal, u, v + 0.5, scale);
+        var a = (pu[0] - p[0]) / 0.5, b = (pv[0] - p[0]) / 0.5, c = (pu[1] - p[1]) / 0.5, d = (pv[1] - p[1]) / 0.5, det = a * d - b * c;
+        if (!(Math.abs(det) > 1e-12)) return null;
+        var du = (d * e0 - b * e1) / det, dv = (-c * e0 + a * e1) / det;
+        // Never jump further than the picture is wide.
+        var m = Math.sqrt(du * du + dv * dv), lim = cal.w / 2;
+        if (m > lim) { du *= lim / m; dv *= lim / m; }
+        u -= du; v -= dv;
+      }
+      return isFinite(u) && isFinite(v) ? [u, v] : null;
+    }
+    // How much larger things look than at the calibration height. dist: camera to the surface at calibration.
+    //   z: machine Z now, surface: how high the surface is above the calibration surface (material thickness).
+    function heightScale(cal, z, surface) {
+      if (!cal.d0 || !(cal.d0 > 0)) return 1;
+      var dist = cal.d0 + (z - cal.z0) - (surface || 0);
+      return dist > 1 ? dist / cal.d0 : NaN;
+    }
+    // Millimetres per pixel at the crosshair.
+    function mmPerPixel(cal) {
+      var a = pixToMm(cal, cal.w / 2 + 1, cal.h / 2), b = pixToMm(cal, cal.w / 2, cal.h / 2 + 1);
+      return (Math.sqrt(a[0] * a[0] + a[1] * a[1]) + Math.sqrt(b[0] * b[0] + b[1] * b[1])) / 2;
+    }
+    // The turn of the picture against the machine: the angle of the picture's "right" in machine X/Y, degrees.
+    function pictureAngle(cal) {
+      var a = pixToMm(cal, cal.w / 2 + 50, cal.h / 2);
+      return Math.atan2(a[1], a[0]) * 180 / Math.PI;
+    }
+    function mirrored(cal) {
+      var a = pixToMm(cal, cal.w / 2 + 50, cal.h / 2), b = pixToMm(cal, cal.w / 2, cal.h / 2 + 50);
+      return a[0] * b[1] - a[1] * b[0] < 0;
+    }
+  
+    // Fits the picture to the machine from the same points seen with the machine at different places.
+    //   obs: [{ m: [x, y] (machine position), pts: [[u, v] or null, ...] }]: point j is the same spot each time.
+    // Where the spots really are is worked out too, so a printed sheet needs no exact size: the machine's
+    // own movements are the ruler. Returns { cal, rms, max, spots } or { error }.
+    function fitPicture(obs, w, h, opt) {
+      opt = opt || {};
+      var nSpots = 0, i, j;
+      for (i = 0; i < obs.length; i++) nSpots = Math.max(nSpots, obs[i].pts.length);
+      var used = 0;
+      for (i = 0; i < obs.length; i++) for (j = 0; j < obs[i].pts.length; j++) if (obs[i].pts[j]) used++;
+      if (obs.length < 3 || used < 12) return { error: 'Too few pictures with the tag.' };
+      var N = w, c0 = [w / 2, h / 2];
+      // 1. A straight map (no lens, no tilt): linear least squares for A and the spots.
+      var rows = [], rhs = [], nU = 4 + 2 * nSpots;
+      for (i = 0; i < obs.length; i++) for (j = 0; j < obs[i].pts.length; j++) {
+        var p = obs[i].pts[j];
+        if (!p) continue;
+        var qx = (p[0] - c0[0]) / N, qy = (p[1] - c0[1]) / N, r1 = [], r2 = [], k;
+        for (k = 0; k < nU; k++) { r1.push(0); r2.push(0); }
+        // m + A q - P = 0
+        r1[0] = qx; r1[1] = qy; r1[4 + 2 * j] = -1;
+        r2[2] = qx; r2[3] = qy; r2[5 + 2 * j] = -1;
+        rows.push(r1); rhs.push(-obs[i].m[0]);
+        rows.push(r2); rhs.push(-obs[i].m[1]);
+      }
+      var lin = lsq(rows, rhs);
+      if (!lin) return { error: 'The pictures do not fit together. Was the machine moved by hand?' };
+      // 2. Lens, tilt and the spots together.
+      var base = { w: w, h: h, n: N, cx: c0[0], cy: c0[1], k1: 0, k2: 0, g: [lin[0], lin[1], lin[2], lin[3], 0, 0] };
+      var lens = opt.lens !== false;
+      function unpack(pv) {
+        var cal = { w: w, h: h, n: N, g: [pv[0], pv[1], pv[2], pv[3], pv[4], pv[5]], k1: lens ? pv[6] : 0, k2: lens ? pv[7] : 0,
+          cx: lens ? c0[0] + pv[8] * N : c0[0], cy: lens ? c0[1] + pv[9] * N : c0[1] };
+        return cal;
+      }
+      var off = 10, p0 = base.g.concat([0, 0, 0, 0]);
+      for (j = 0; j < nSpots; j++) p0.push(lin[4 + 2 * j], lin[5 + 2 * j]);
+      function resid(pv) {
+        var cal = unpack(pv), out = [], cc = plane(cal, lensFix(cal, w / 2, h / 2));
+        for (var a = 0; a < obs.length; a++) for (var b = 0; b < obs[a].pts.length; b++) {
+          var q = obs[a].pts[b];
+          if (!q) continue;
+          var m = plane(cal, lensFix(cal, q[0], q[1]));
+          out.push(obs[a].m[0] + (m[0] - cc[0]) - pv[off + 2 * b], obs[a].m[1] + (m[1] - cc[1]) - pv[off + 2 * b + 1]);
+        }
+        // The lens centre stays near the middle unless the pictures clearly say otherwise.
+        if (lens) { out.push(pv[8] * 0.5, pv[9] * 0.5); }
+        return out;
+      }
+      var fit = levmar(resid, p0, { iters: 80 });
+      if (!fit.ok) return { error: 'The calibration could not be worked out.' };
+      var cal = unpack(fit.p), errs = [], cc = plane(cal, lensFix(cal, w / 2, h / 2)), spots = [];
+      for (j = 0; j < nSpots; j++) spots.push([fit.p[off + 2 * j], fit.p[off + 2 * j + 1]]);
+      for (i = 0; i < obs.length; i++) for (j = 0; j < obs[i].pts.length; j++) {
+        var q2 = obs[i].pts[j];
+        if (!q2) continue;
+        var mm = plane(cal, lensFix(cal, q2[0], q2[1]));
+        errs.push(Math.sqrt(sq(obs[i].m[0] + mm[0] - cc[0] - spots[j][0]) + sq(obs[i].m[1] + mm[1] - cc[1] - spots[j][1])));
+      }
+      var s2 = 0, mx = 0;
+      for (i = 0; i < errs.length; i++) { s2 += errs[i] * errs[i]; if (errs[i] > mx) mx = errs[i]; }
+      return { cal: cal, rms: Math.sqrt(s2 / errs.length), max: mx, spots: spots, count: errs.length };
+    }
+  
+    // The tag's side, in millimetres, from where its corners really are.
+    function tagSide(spots) {
+      var s = 0;
+      for (var i = 0; i < 4; i++) s += Math.sqrt(sq(spots[(i + 1) % 4][0] - spots[i][0]) + sq(spots[(i + 1) % 4][1] - spots[i][1]));
+      return s / 4;
+    }
+    // ---- finding a hole, an edge or a corner near a point -------------------------------------
+    // A tiny repeatable random source, so the same picture always gives the same answer.
+    function rng(seed) { var s = seed >>> 0 || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  
+    // A circle through three points: [cx, cy, r] or null.
+    function circle3(a, b, c) {
+      var ax = b[0] - a[0], ay = b[1] - a[1], bx = c[0] - a[0], by = c[1] - a[1], d = 2 * (ax * by - ay * bx);
+      if (Math.abs(d) < 1e-12) return null;
+      var a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, ux = (by * a2 - ay * b2) / d, uy = (ax * b2 - bx * a2) / d;
+      return [a[0] + ux, a[1] + uy, Math.sqrt(ux * ux + uy * uy)];
+    }
+    // The circle closest to the points (distance to the rim), from a first guess.
+    function fitCircle(pts, guess) {
+      var g = guess || [0, 0, 1];
+      if (!guess) {
+        var mx = 0, my = 0, i;
+        for (i = 0; i < pts.length; i++) { mx += pts[i][0]; my += pts[i][1]; }
+        mx /= pts.length; my /= pts.length;
+        var r = 0;
+        for (i = 0; i < pts.length; i++) r += Math.sqrt(sq(pts[i][0] - mx) + sq(pts[i][1] - my));
+        g = [mx, my, r / pts.length];
+      }
+      var f = levmar(function (p) {
+        var out = [];
+        for (var k = 0; k < pts.length; k++) out.push(Math.sqrt(sq(pts[k][0] - p[0]) + sq(pts[k][1] - p[1])) - p[2]);
+        return out;
+      }, g, { iters: 30 });
+      return { cx: f.p[0], cy: f.p[1], r: Math.abs(f.p[2]), rms: f.rms };
+    }
+  
+    // The rim of a hole or a round part around the pixel u, v. Looks along rays for the first clear
+    // brightness step. Works in millimetres so the lens does not bend the circle.
+    //   Returns { x, y (mm from the crosshair), d (diameter, mm), rms, share } or { error }.
+    function findCircle(g, cal, u, v, opt) {
+      opt = opt || {};
+      var rays = opt.rays || 90, rMax = opt.rMax || Math.min(g.w, g.h) * 0.45, scale = opt.scale || 1, pts = [], i;
+      for (i = 0; i < rays; i++) {
+        var a = 2 * Math.PI * i / rays, dx = Math.cos(a), dy = Math.sin(a), e = firstStep(g, u, v, dx, dy, 3, rMax);
+        if (e === null) continue;
+        pts.push(pixToMm(cal, u + dx * e, v + dy * e, scale));
+      }
+      if (pts.length < rays * 0.4) return { error: 'No clear round edge around that point.' };
+      var mmpx = mmPerPixel(cal) * scale, tol = Math.max(1.5 * mmpx, 0.01), rand = rng(pts.length * 7919 + Math.round(u * 13 + v * 17));
+      var best = null, bestN = 0, n = pts.length, it, k;
+      for (it = 0; it < 300; it++) {
+        var c = circle3(pts[(rand() * n) | 0], pts[(rand() * n) | 0], pts[(rand() * n) | 0]);
+        if (!c || c[2] < 2 * mmpx) continue;
+        var cnt = 0;
+        for (k = 0; k < n; k++) if (Math.abs(Math.sqrt(sq(pts[k][0] - c[0]) + sq(pts[k][1] - c[1])) - c[2]) < tol) cnt++;
+        if (cnt > bestN) { bestN = cnt; best = c; }
+      }
+      if (!best || bestN < Math.max(12, rays * 0.35)) return { error: 'No round edge found around that point.' };
+      var inl = [];
+      for (k = 0; k < n; k++) if (Math.abs(Math.sqrt(sq(pts[k][0] - best[0]) + sq(pts[k][1] - best[1])) - best[2]) < tol * 2) inl.push(pts[k]);
+      var f = fitCircle(inl, best), off = 3 * mmpx;
+      if (!(f.r > off * 1.5) || !realEdge(g, cal, scale, inl.map(function (p) {
+        var dx = p[0] - f.cx, dy = p[1] - f.cy, l = Math.sqrt(dx * dx + dy * dy) || 1;
+        return [[f.cx + dx * (f.r - off) / l, f.cy + dy * (f.r - off) / l], [f.cx + dx * (f.r + off) / l, f.cy + dy * (f.r + off) / l]];
+      }))) return { error: 'No clear round edge around that point.' };
+      // The clicked point has to be inside the circle found.
+      var click = pixToMm(cal, u, v, scale);
+      if (Math.sqrt(sq(click[0] - f.cx) + sq(click[1] - f.cy)) > f.r) return { error: 'The circle found does not go round that point.' };
+      return { x: f.cx, y: f.cy, d: 2 * f.r, rms: f.rms, share: inl.length / rays };
+    }
+    // Whether a found edge really is one: the picture just either side of it (3 pixels away) has to differ
+    // the same way all along it. pairs: [[x, y] (mm) on one side, [x, y] on the other]. Noise and grain
+    // give steps that come and go, so they fail.
+    function realEdge(g, cal, scale, pairs) {
+      var d = [], k, step = Math.max(1, Math.floor(pairs.length / 48));
+      for (k = 0; k < pairs.length; k += step) {
+        var a = mmToPix(cal, pairs[k][0][0], pairs[k][0][1], scale), b = mmToPix(cal, pairs[k][1][0], pairs[k][1][1], scale);
+        if (!a || !b) continue;
+        var va = at(g, a[0], a[1]), vb = at(g, b[0], b[1]);
+        if (!isNaN(va) && !isNaN(vb)) d.push(va - vb);
+      }
+      if (d.length < 8) return false;
+      var m = 0, sd = 0;
+      for (k = 0; k < d.length; k++) m += d[k];
+      m /= d.length;
+      for (k = 0; k < d.length; k++) sd += sq(d[k] - m);
+      sd = Math.sqrt(sd / d.length);
+      return Math.abs(m) >= 20 && Math.abs(m) >= 2 * sd;
+    }
+    function lineSides(L, pts, off) {
+      var nx = -L.dy * off, ny = L.dx * off;
+      return pts.map(function (p) { return [[p[0] + nx, p[1] + ny], [p[0] - nx, p[1] - ny]]; });
+    }
+    // Distance along a ray to the first strong brightness step (sub-pixel), or null.
+    function firstStep(g, x, y, dx, dy, r0, r1) {
+      var step = 0.5, vals = [], r;
+      for (r = r0 - 2; r <= r1 + 2; r += step) vals.push(at(g, x + dx * r, y + dy * r));
+      var grad = [], i, top = 0;
+      for (i = 2; i < vals.length - 2; i++) {
+        var gv = Math.abs(vals[i + 2] + vals[i + 1] - vals[i - 1] - vals[i - 2]);
+        if (isNaN(gv)) { grad.push(0); continue; }
+        grad.push(gv); if (gv > top) top = gv;
+      }
+      if (top < 30) return null;
+      for (i = 1; i < grad.length - 1; i++) {
+        if (grad[i] >= top * 0.55 && grad[i] >= grad[i - 1] && grad[i] >= grad[i + 1]) {
+          var a = grad[i - 1], b = grad[i], c = grad[i + 1], off = (a - c) / (2 * (a - 2 * b + c) || 1);
+          if (!isFinite(off) || Math.abs(off) > 1) off = 0;
+          // grad[i] sits at vals[i + 2], which is r0 - 2 + (i + 2) * step along the ray.
+          return r0 - 1 + (i + off) * step;
+        }
+      }
+      return null;
+    }
+  
+    // Thin edge points (as millimetres from the crosshair) in a round window around u, v.
+    function edgePoints(g, cal, u, v, R, scale) {
+      var w = g.w, d = g.d, x0 = Math.max(1, Math.floor(u - R)), x1 = Math.min(w - 2, Math.ceil(u + R));
+      var y0 = Math.max(1, Math.floor(v - R)), y1 = Math.min(g.h - 2, Math.ceil(v + R)), bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      if (bw < 5 || bh < 5) return [];
+      var gx = new Float32Array(bw * bh), gy = new Float32Array(bw * bh), mag = new Float32Array(bw * bh), x, y, top = 0;
+      for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
+        var i = y * w + x;
+        var sx = (d[i - w + 1] + 2 * d[i + 1] + d[i + w + 1]) - (d[i - w - 1] + 2 * d[i - 1] + d[i + w - 1]);
+        var sy = (d[i + w - 1] + 2 * d[i + w] + d[i + w + 1]) - (d[i - w - 1] + 2 * d[i - w] + d[i - w + 1]);
+        var k = (y - y0) * bw + (x - x0);
+        gx[k] = sx; gy[k] = sy; mag[k] = Math.sqrt(sx * sx + sy * sy);
+        if (mag[k] > top) top = mag[k];
+      }
+      var pts = [], lim = Math.max(80, top * 0.3), R2 = R * R;
+      for (y = y0 + 1; y < y1; y++) for (x = x0 + 1; x < x1; x++) {
+        if (sq(x - u) + sq(y - v) > R2) continue;
+        var kk = (y - y0) * bw + (x - x0), m = mag[kk];
+        if (m < lim) continue;
+        // Keep only the top of the ridge, across the edge.
+        var ax = Math.abs(gx[kk]), ay = Math.abs(gy[kk]), m1, m2;
+        if (ax > 2.414 * ay) { m1 = mag[kk - 1]; m2 = mag[kk + 1]; }
+        else if (ay > 2.414 * ax) { m1 = mag[kk - bw]; m2 = mag[kk + bw]; }
+        else if (gx[kk] * gy[kk] > 0) { m1 = mag[kk - bw - 1]; m2 = mag[kk + bw + 1]; }
+        else { m1 = mag[kk - bw + 1]; m2 = mag[kk + bw - 1]; }
+        if (m < m1 || m < m2) continue;
+        // Sub-pixel: along the gradient.
+        var nx = gx[kk] / m, ny = gy[kk] / m, a = sampleMag(x - nx, y - ny), c = sampleMag(x + nx, y + ny);
+        var off = (a - c) / (2 * (a - 2 * m + c) || 1);
+        if (!isFinite(off) || Math.abs(off) > 1) off = 0;
+        pts.push(pixToMm(cal, x + nx * off, y + ny * off, scale));
+      }
+      return pts;
+      function sampleMag(px, py) {
+        var ix = Math.round(px) - x0, iy = Math.round(py) - y0;
+        if (ix < 0 || iy < 0 || ix >= bw || iy >= bh) return 0;
+        return mag[iy * bw + ix];
+      }
+    }
+    // The straight line with the most points near it. Returns { line, pts, rest } or null.
+    function bestLine(pts, tol, rand, near) {
+      var n = pts.length, best = null, bestScore = 0, it, k;
+      if (n < 8) return null;
+      for (it = 0; it < 400; it++) {
+        var a = pts[(rand() * n) | 0], b = pts[(rand() * n) | 0], len = Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1]));
+        if (len < tol * 6) continue;
+        var L = { cx: a[0], cy: a[1], dx: (b[0] - a[0]) / len, dy: (b[1] - a[1]) / len }, cnt = 0;
+        for (k = 0; k < n; k++) if (lineDist(L, pts[k][0], pts[k][1]) < tol) cnt++;
+        // Lines through the clicked spot count a little more: the user pointed at them.
+        var score = cnt * (near ? 1 / (1 + lineDist(L, near[0], near[1]) / (tol * 40)) : 1);
+        if (score > bestScore) { bestScore = score; best = L; }
+      }
+      if (!best) return null;
+      var on = [], rest = [];
+      for (k = 0; k < n; k++) (lineDist(best, pts[k][0], pts[k][1]) < tol * 1.5 ? on : rest).push(pts[k]);
+      if (on.length < 8) return null;
+      var L2 = fitLine(on);
+      on = []; rest = [];
+      for (k = 0; k < n; k++) (lineDist(L2, pts[k][0], pts[k][1]) < tol * 1.5 ? on : rest).push(pts[k]);
+      return { line: on.length >= 8 ? fitLine(on) : L2, pts: on, rest: rest };
+    }
+    // A straight line's angle in machine X/Y, in (-90, 90] degrees.
+    function lineAngle(L) {
+      var a = Math.atan2(L.dy, L.dx) * 180 / Math.PI;
+      while (a <= -90) a += 180;
+      while (a > 90) a -= 180;
+      return a;
+    }
+    // The edge nearest u, v: { x, y (the point on the edge nearest the click), angle, count } or { error }.
+    function findEdge(g, cal, u, v, opt) {
+      opt = opt || {};
+      var scale = opt.scale || 1, R = opt.R || Math.min(g.w, g.h) * 0.2, pts = edgePoints(g, cal, u, v, R, scale);
+      var tol = Math.max(1.2 * mmPerPixel(cal) * scale, 0.008), click = pixToMm(cal, u, v, scale);
+      var b = bestLine(pts, tol, rng(pts.length + 3), click);
+      if (!b || b.pts.length < 20 || !realEdge(g, cal, scale, lineSides(b.line, b.pts, 3 * mmPerPixel(cal) * scale))) return { error: 'No straight edge near that point.' };
+      var L = b.line, t = (click[0] - L.cx) * L.dx + (click[1] - L.cy) * L.dy;
+      return { x: L.cx + t * L.dx, y: L.cy + t * L.dy, angle: lineAngle(L), count: b.pts.length, line: L };
+    }
+    // A corner near u, v: two edges at least 25 degrees apart. { x, y, angle, angle2, count } or { error }.
+    function findCorner(g, cal, u, v, opt) {
+      opt = opt || {};
+      var scale = opt.scale || 1, R = opt.R || Math.min(g.w, g.h) * 0.2, pts = edgePoints(g, cal, u, v, R, scale);
+      var tol = Math.max(1.2 * mmPerPixel(cal) * scale, 0.008), rand = rng(pts.length + 11), click = pixToMm(cal, u, v, scale);
+      var a = bestLine(pts, tol, rand, click);
+      if (!a || a.pts.length < 20 || !realEdge(g, cal, scale, lineSides(a.line, a.pts, 3 * mmPerPixel(cal) * scale))) return { error: 'No corner near that point.' };
+      var rest = a.rest, b = null;
+      for (var tries = 0; tries < 4 && !b; tries++) {
+        var c = bestLine(rest, tol, rand, click);
+        if (!c || c.pts.length < 20) break;
+        var diff = Math.abs(lineAngle(a.line) - lineAngle(c.line));
+        if (diff > 90) diff = 180 - diff;
+        if (diff >= 25 && realEdge(g, cal, scale, lineSides(c.line, c.pts, 3 * mmPerPixel(cal) * scale))) b = c; else rest = c.rest;
+      }
+      if (!b) return { error: 'Only one straight edge there, not a corner.' };
+      var p = intersect(a.line, b.line);
+      if (!p) return { error: 'The two edges do not meet.' };
+      // The corner has to be near where the user pointed.
+      if (Math.sqrt(sq(p[0] - click[0]) + sq(p[1] - click[1])) > R * mmPerPixel(cal) * scale) return { error: 'The edges found meet far from that point.' };
+      var a1 = lineAngle(a.line), a2 = lineAngle(b.line);
+      // The part's turn: whichever edge is nearer to the machine's X or Y.
+      var turn = Math.abs(a1) <= 45 ? a1 : (a1 > 0 ? a1 - 90 : a1 + 90), turn2 = Math.abs(a2) <= 45 ? a2 : (a2 > 0 ? a2 - 90 : a2 + 90);
+      return { x: p[0], y: p[1], angle: Math.abs(turn) <= Math.abs(turn2) ? turn : turn2, edges: [a1, a2], between: Math.abs(a1 - a2) > 90 ? 180 - Math.abs(a1 - a2) : Math.abs(a1 - a2), count: a.pts.length + b.pts.length };
+    }
+    // ---- tracing ------------------------------------------------------------------------------
+    // A map of the work in millimetres, put together from one or more pictures taken at known
+    // machine positions. Cell size about one picture pixel. Coordinates: where the crosshair would be.
+    function mosaic(x0, y0, x1, y1, cell) {
+      var gw = Math.max(2, Math.ceil((x1 - x0) / cell) + 1), gh = Math.max(2, Math.ceil((y1 - y0) / cell) + 1);
+      if (gw * gh > 24e6) return null;
+      return { x0: x0, y0: y0, cell: cell, gw: gw, gh: gh, sum: new Float32Array(gw * gh), cnt: new Uint16Array(gw * gh) };
+    }
+    // Every pixel of the picture lands in the cell under it. Near the picture's edge the lens is least
+    // sure, so the outer 3 % of the picture is left out where pictures overlap anyway.
+    function mosaicAdd(mos, g, cal, m, scale, edge) {
+      var w = g.w, h = g.h, d = g.d, cc = plane(cal, lensFix(cal, w / 2, h / 2)), s = scale || 1, mu = Math.round(w * (edge || 0)), mv = Math.round(h * (edge || 0));
+      var inv = 1 / mos.cell, gw = mos.gw, gh = mos.gh, u, v;
+      // The lens part is done once per pixel; work row by row.
+      for (v = mv; v < h - mv; v++) {
+        for (u = mu; u < w - mu; u++) {
+          var p = plane(cal, lensFix(cal, u, v));
+          var X = m[0] + (p[0] - cc[0]) * s, Y = m[1] + (p[1] - cc[1]) * s;
+          var i = Math.round((X - mos.x0) * inv), j = Math.round((Y - mos.y0) * inv);
+          if (i < 0 || j < 0 || i >= gw || j >= gh) continue;
+          var k = j * gw + i;
+          mos.sum[k] += d[v * w + u];
+          mos.cnt[k]++;
+        }
+      }
+    }
+    // The finished map: { x0, y0, cell, gw, gh, v: Float32Array } with NaN where no picture reached.
+    // Single empty cells between pixels are filled from their neighbours.
+    function mosaicDone(mos) {
+      var n = mos.gw * mos.gh, v = new Float32Array(n), gw = mos.gw, i, pass;
+      for (i = 0; i < n; i++) v[i] = mos.cnt[i] ? mos.sum[i] / mos.cnt[i] : NaN;
+      for (pass = 0; pass < 2; pass++) {
+        var fill = [];
+        for (i = gw; i < n - gw; i++) {
+          if (!isNaN(v[i])) continue;
+          var s = 0, c = 0, nb = [i - 1, i + 1, i - gw, i + gw];
+          for (var k = 0; k < 4; k++) if (!isNaN(v[nb[k]])) { s += v[nb[k]]; c++; }
+          if (c >= 2) fill.push([i, s / c]);
+        }
+        for (i = 0; i < fill.length; i++) v[fill[i][0]] = fill[i][1];
+      }
+      return { x0: mos.x0, y0: mos.y0, cell: mos.cell, gw: mos.gw, gh: mos.gh, v: v };
+    }
+    // Otsu's threshold: the brightness that best splits dark from light.
+    function otsu(map) {
+      var hist = new Float64Array(256), n = 0, i;
+      for (i = 0; i < map.v.length; i++) { var x = map.v[i]; if (!isNaN(x)) { hist[Math.max(0, Math.min(255, Math.round(x)))]++; n++; } }
+      if (!n) return 128;
+      var sum = 0;
+      for (i = 0; i < 256; i++) sum += i * hist[i];
+      // Where several levels split equally well (an empty stretch of the histogram between the two
+      // colours), the middle of that stretch: the outline then sits halfway between them, not on one.
+      var sB = 0, wB = 0, best = 0, t0 = 127, t1 = 127;
+      for (i = 0; i < 256; i++) {
+        wB += hist[i]; if (!wB) continue;
+        var wF = n - wB; if (!wF) break;
+        sB += i * hist[i];
+        var mB = sB / wB, mF = (sum - sB) / wF, between = wB * wF * (mB - mF) * (mB - mF);
+        if (between > best * (1 + 1e-12)) { best = between; t0 = t1 = i; }
+        else if (between >= best * (1 - 1e-12) && t1 === i - 1) t1 = i;
+      }
+      return (t0 + t1) / 2 + 0.5;
+    }
+  
+    // Marching squares: the lines where field f crosses 0 (f > 0 inside). f is a Float32Array gw x gh,
+    // with NaN for "no picture" (counted as outside). Returns [{ pts: [[i, j]...] in cells, closed, cut }].
+    // A line that runs along the edge of what the pictures saw is "cut": the shape goes on beyond the view.
+    function contours(f, gw, gh) {
+      var segs = {}, i, j;
+      function val(x, y) { if (x < 0 || y < 0 || x >= gw || y >= gh) return -1; var q = f[y * gw + x]; return isNaN(q) ? -1 : q; }
+      function blind(x, y) { return x < 0 || y < 0 || x >= gw || y >= gh || isNaN(f[y * gw + x]); }
+      // Crossing point on the edge between two grid points; keyed by the edge.
+      var pts = {};
+      function edgeKey(x, y, horiz) { return (horiz ? 'h' : 'v') + x + ',' + y; }
+      function cross(x, y, horiz) {
+        var k = edgeKey(x, y, horiz);
+        if (!pts[k]) {
+          var a = val(x, y), b = horiz ? val(x + 1, y) : val(x, y + 1), t = a / (a - b);
+          if (!isFinite(t)) t = 0.5;
+          t = Math.max(0, Math.min(1, t));
+          var nearBlind = blind(x, y) || (horiz ? blind(x + 1, y) : blind(x, y + 1));
+          pts[k] = { p: horiz ? [x + t, y] : [x, y + t], cut: nearBlind, links: [] };
+        }
+        return k;
+      }
+      function link(a, b) { pts[a].links.push(b); pts[b].links.push(a); }
+      for (j = -1; j < gh; j++) for (i = -1; i < gw; i++) {
+        var a = val(i, j) > 0, b = val(i + 1, j) > 0, c = val(i + 1, j + 1) > 0, d = val(i, j + 1) > 0;
+        var idx = (a ? 1 : 0) | (b ? 2 : 0) | (c ? 4 : 0) | (d ? 8 : 0);
+        if (idx === 0 || idx === 15) continue;
+        var T = function () { return cross(i, j, true); }, R = function () { return cross(i + 1, j, false); };
+        var B = function () { return cross(i, j + 1, true); }, L = function () { return cross(i, j, false); };
+        switch (idx) {
+          case 1: case 14: link(L(), T()); break;
+          case 2: case 13: link(T(), R()); break;
+          case 3: case 12: link(L(), R()); break;
+          case 4: case 11: link(R(), B()); break;
+          case 6: case 9: link(T(), B()); break;
+          case 7: case 8: link(L(), B()); break;
+          case 5: case 10:
+            var centre = (val(i, j) + val(i + 1, j) + val(i + 1, j + 1) + val(i, j + 1)) / 4 > 0;
+            if ((idx === 5) === centre) { link(L(), T()); link(R(), B()); } else { link(T(), R()); link(L(), B()); }
+            break;
+        }
+      }
+      var out = [], seen = {};
+      for (var k in pts) {
+        if (!pts.hasOwnProperty(k) || seen[k]) continue;
+        var line = [], cut = false, cur = k, prev = null, closed = false;
+        // Walk to one end first (an open line), then collect.
+        var start = k, p0 = null, guard = 0;
+        while (guard++ < 1e7) {
+          var nx = pts[start].links[0] === p0 ? pts[start].links[1] : pts[start].links[0];
+          if (nx === undefined || nx === k) break;
+          p0 = start; start = nx;
+          if (start === k) break;
+        }
+        cur = start; prev = null;
+        while (cur !== undefined && !seen[cur]) {
+          seen[cur] = true;
+          line.push(pts[cur].p);
+          if (pts[cur].cut) cut = true;
+          var l = pts[cur].links, nxt = l[0] === prev ? l[1] : l[0];
+          if (l.length === 2 && l[0] === l[1]) nxt = undefined;
+          prev = cur; cur = nxt;
+        }
+        if (cur !== undefined && cur === start && line.length > 2) closed = true;
+        if (line.length >= 3) out.push({ pts: line, closed: closed, cut: cut });
+      }
+      return out;
+    }
+    // Douglas-Peucker: drops points closer than tol to the line between their neighbours.
+    function simplify(pts, tol, closed) {
+      if (pts.length < 4) return pts.slice();
+      if (closed) {
+        // Split the loop at its two far points so both halves are simplified as open lines.
+        var far = 0, best = -1, i;
+        for (i = 1; i < pts.length; i++) { var dd = sq(pts[i][0] - pts[0][0]) + sq(pts[i][1] - pts[0][1]); if (dd > best) { best = dd; far = i; } }
+        var a = simplify(pts.slice(0, far + 1), tol, false), b = simplify(pts.slice(far).concat([pts[0]]), tol, false);
+        return a.slice(0, -1).concat(b.slice(0, -1));
+      }
+      var keep = new Uint8Array(pts.length), stack = [[0, pts.length - 1]];
+      keep[0] = keep[pts.length - 1] = 1;
+      while (stack.length) {
+        var s = stack.pop(), A = pts[s[0]], B = pts[s[1]], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.sqrt(dx * dx + dy * dy), md = -1, mi = -1;
+        for (var k = s[0] + 1; k < s[1]; k++) {
+          var dist = len > 1e-12 ? Math.abs((pts[k][0] - A[0]) * dy - (pts[k][1] - A[1]) * dx) / len : Math.sqrt(sq(pts[k][0] - A[0]) + sq(pts[k][1] - A[1]));
+          if (dist > md) { md = dist; mi = k; }
+        }
+        if (md > tol) { keep[mi] = 1; stack.push([s[0], mi], [mi, s[1]]); }
+      }
+      var out = [];
+      for (var j = 0; j < pts.length; j++) if (keep[j]) out.push(pts[j]);
+      return out;
+    }
+    // Signed area (positive: anticlockwise with Y up).
+    function area(pts) { var s = 0; for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) s += (pts[j][0] - pts[i][0]) * (pts[j][1] + pts[i][1]); return s / 2; }
+    function inside(pts, x, y) {
+      var c = false;
+      for (var i = 0, j = pts.length - 1; i < pts.length; j = i++) if ((pts[i][1] > y) !== (pts[j][1] > y) && x < (pts[j][0] - pts[i][0]) * (y - pts[i][1]) / (pts[j][1] - pts[i][1]) + pts[i][0]) c = !c;
+      return c;
+    }
+    function pathLength(pts, closed) {
+      var s = 0;
+      for (var i = 1; i < pts.length; i++) s += Math.sqrt(sq(pts[i][0] - pts[i - 1][0]) + sq(pts[i][1] - pts[i - 1][1]));
+      if (closed && pts.length > 1) s += Math.sqrt(sq(pts[0][0] - pts[pts.length - 1][0]) + sq(pts[0][1] - pts[pts.length - 1][1]));
+      return s;
+    }
+    // Takes a few cells' worth of jitter out of a line traced on a pixel grid.
+    function smoothLine(pts, closed, passes) {
+      var p = pts, n = pts.length, k, i;
+      for (k = 0; k < (passes || 1); k++) {
+        var q = [];
+        for (i = 0; i < n; i++) {
+          if (!closed && (i === 0 || i === n - 1)) { q.push(p[i]); continue; }
+          var a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n];
+          q.push([(a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4]);
+        }
+        p = q;
+      }
+      return p;
+    }
+  
+    // The outlines in a map: { paths: [{ pts (mm), closed, cut, area (mm2), depth }], level }.
+    //   opt.level: brightness split (default: Otsu). opt.dark: the part is darker than its background.
+    //   opt.minArea: smaller loops are dropped (mm2). opt.tol: how far a simplified line may stray (mm).
+    function trace(map, opt) {
+      opt = opt || {};
+      // A map of one colour has no outline in it (a split level would only trace noise).
+      var lo = Infinity, hi = -Infinity;
+      for (var q = 0; q < map.v.length; q++) { var mv = map.v[q]; if (mv < lo) lo = mv; if (mv > hi) hi = mv; }
+      if (!(hi - lo >= 12)) return { paths: [], level: null, flat: true };
+      var level = typeof opt.level === 'number' ? opt.level : otsu(map), sign = opt.dark === false ? 1 : -1, n = map.v.length, f = new Float32Array(n), i;
+      for (i = 0; i < n; i++) f[i] = isNaN(map.v[i]) ? NaN : sign * (map.v[i] - level);
+      var raw = contours(f, map.gw, map.gh), paths = [], minArea = opt.minArea === undefined ? 1 : opt.minArea, tol = opt.tol || Math.max(0.01, map.cell * 0.4);
+      for (i = 0; i < raw.length; i++) {
+        var pts = raw[i].pts.map(function (p) { return [map.x0 + p[0] * map.cell, map.y0 + p[1] * map.cell]; });
+        pts = simplify(opt.smooth === 0 ? pts : smoothLine(pts, raw[i].closed, opt.smooth || 1), tol, raw[i].closed);
+        var A = raw[i].closed ? Math.abs(area(pts)) : 0;
+        if (raw[i].closed && A < minArea) continue;
+        if (!raw[i].closed && pathLength(pts, false) < Math.sqrt(minArea) * 2) continue;
+        paths.push({ pts: pts, closed: raw[i].closed, cut: raw[i].cut, area: A });
+      }
+      // How deep each loop sits inside others: even is the outside of a part, odd a hole in it.
+      for (i = 0; i < paths.length; i++) {
+        var dpt = 0, p0 = paths[i].pts[0];
+        for (var j = 0; j < paths.length; j++) if (j !== i && paths[j].closed && paths[j].area > paths[i].area && inside(paths[j].pts, p0[0], p0[1])) dpt++;
+        paths[i].depth = dpt;
+      }
+      return { paths: paths, level: level };
+    }
+  
+    // ---- toolpaths ------------------------------------------------------------------------------
+    // Squared distance transform along one row (Felzenszwalb & Huttenlocher).
+    function dt1(f, n, out, v, z) {
+      var k = 0, q;
+      v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+      for (q = 1; q < n; q++) {
+        var s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+        while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+      }
+      k = 0;
+      for (q = 0; q < n; q++) { while (z[k + 1] < q) k++; out[q] = sq(q - v[k]) + f[v[k]]; }
+    }
+    // Distance (in cells) from each cell to the nearest cell where mask is 1.
+    function distance(mask, gw, gh) {
+      var BIG = 1e20, n = gw * gh, d = new Float64Array(n), i, x, y, m = Math.max(gw, gh);
+      for (i = 0; i < n; i++) d[i] = mask[i] ? 0 : BIG;
+      var f = new Float64Array(m), o = new Float64Array(m), v = new Int32Array(m), z = new Float64Array(m + 1);
+      for (x = 0; x < gw; x++) { for (y = 0; y < gh; y++) f[y] = d[y * gw + x]; dt1(f, gh, o, v, z); for (y = 0; y < gh; y++) d[y * gw + x] = o[y]; }
+      for (y = 0; y < gh; y++) { for (x = 0; x < gw; x++) f[x] = d[y * gw + x]; dt1(f, gw, o, v, z); for (x = 0; x < gw; x++) d[y * gw + x] = Math.sqrt(o[x]); }
+      return d;
+    }
+    // The paths the tool centre follows. side: 'outside' (tool stays outside the shapes), 'inside', or 'on'.
+    //   paths: the kept closed outlines (mm). radius: tool radius (mm). Returns [{ pts, closed, material: 'left' }]
+    //   with each loop turned so the tool climbs (material on the left of the travel, clockwise spindle)
+    //   or not (opt.climb === false).
+    function toolLoops(paths, side, radius, opt) {
+      opt = opt || {};
+      var closed = paths.filter(function (p) { return p.closed && p.pts.length >= 3; }), i, j;
+      if (!closed.length) return [];
+      if (side === 'on' || !(radius > 0)) return orient(closed.map(function (p) { return { pts: p.pts.slice(), closed: true }; }), closed, opt.climb !== false);
+      // The shapes as a grid (even-odd: a hole is a hole), then the distance from their edge.
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (i = 0; i < closed.length; i++) for (j = 0; j < closed[i].pts.length; j++) {
+        var p = closed[i].pts[j];
+        x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]);
+      }
+      var pad = radius * 2 + 1, cell = opt.cell || Math.max(0.02, Math.min(0.1, Math.sqrt((x1 - x0 + 2 * pad) * (y1 - y0 + 2 * pad) / 8e6)));
+      x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+      var gw = Math.ceil((x1 - x0) / cell) + 1, gh = Math.ceil((y1 - y0) / cell) + 1;
+      if (!(radius <= 50) || !(gw * gh <= 3e7)) { var none = []; none.error = 'The outline is too large for this tool path. Trace a smaller area.'; return none; }
+      var mask = new Uint8Array(gw * gh);
+      fillPolys(mask, gw, gh, closed, x0, y0, cell);
+      var outMask = new Uint8Array(gw * gh);
+      for (i = 0; i < mask.length; i++) outMask[i] = mask[i] ? 0 : 1;
+      var dIn = distance(mask, gw, gh), dOut = distance(outMask, gw, gh), f = new Float32Array(gw * gh), r = radius / cell;
+      // Signed distance (cells): positive outside the shapes. The tool centre runs where it equals +-r.
+      for (i = 0; i < f.length; i++) {
+        var sd = mask[i] ? -dOut[i] : dIn[i];
+        f[i] = side === 'outside' ? r - sd : -sd - r;     // > 0 on the shape side of the tool centre's line
+      }
+      var loops = contours(f, gw, gh), out = [];
+      for (i = 0; i < loops.length; i++) {
+        if (!loops[i].closed) continue;
+        var pts = loops[i].pts.map(function (q) { return [x0 + q[0] * cell, y0 + q[1] * cell]; });
+        // No smoothing here: it would round an inside corner into the part.
+        pts = simplify(pts, opt.tol || Math.max(0.005, cell * 0.25), true);
+        if (pts.length >= 3 && Math.abs(area(pts)) > sq(cell) * 4) out.push({ pts: pts, closed: true });
+      }
+      return orient(out, closed, opt.climb !== false);
+    }
+    function fillPolys(mask, gw, gh, polys, x0, y0, cell) {
+      for (var j = 0; j < gh; j++) {
+        var y = y0 + j * cell, xs = [];
+        for (var p = 0; p < polys.length; p++) {
+          var pts = polys[p].pts;
+          for (var a = 0, b = pts.length - 1; a < pts.length; b = a++) {
+            if ((pts[a][1] > y) !== (pts[b][1] > y)) xs.push(pts[a][0] + (y - pts[a][1]) * (pts[b][0] - pts[a][0]) / (pts[b][1] - pts[a][1]));
+          }
+        }
+        xs.sort(function (s, t) { return s - t; });
+        for (var k = 0; k + 1 < xs.length; k += 2) {
+          var i0 = Math.max(0, Math.ceil((xs[k] - x0) / cell)), i1 = Math.min(gw - 1, Math.floor((xs[k + 1] - x0) / cell));
+          for (var i = i0; i <= i1; i++) mask[j * gw + i] ^= 1;
+        }
+      }
+    }
+    // Even-odd: is x, y inside the shapes?
+    function inShapes(polys, x, y) { var c = false; for (var i = 0; i < polys.length; i++) if (inside(polys[i].pts, x, y)) c = !c; return c; }
+    // Turns each loop so the material (the shapes) is on the left (climb) or on the right.
+    function orient(loops, shapes, climb) {
+      for (var i = 0; i < loops.length; i++) {
+        var pts = loops[i].pts;
+        // A point just to the left of the first stretch: inside the shapes or not?
+        var a = pts[0], b = pts[1], len = Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1])) || 1, e = Math.min(0.05, len * 0.25);
+        var mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) / len * e, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) / len * e;
+        var leftIsShape = inShapes(shapes, mx, my);
+        // For "on the line" the left is the shape on one side or the other: fine either way.
+        if (leftIsShape !== climb) loops[i].pts = pts.slice().reverse();
+        loops[i].ccw = area(loops[i].pts) > 0;
+        loops[i].material = climb ? 'left' : 'right';
+      }
+      return loops;
+    }
+  
+    // A profile cut as G-code. loops: from toolLoops (mm, crosshair frame); shift: add to every point to get
+    // work coordinates. opt: { depth, step, feed, plunge, safe, rpm, tabs, tabW, tabH, tool, side, name }.
+    // Returns { text, lines, length } or { error }.
+    function profileGcode(loops, shift, opt) {
+      if (!loops.length) return { error: 'There is nothing to cut.' };
+      var depth = +opt.depth, step = +opt.step, feed = +opt.feed, plunge = +opt.plunge, safe = +opt.safe;
+      if (!(depth > 0 && depth <= 100)) return { error: 'The depth has to be between 0 and 100 mm.' };
+      if (!(step > 0)) return { error: 'The depth per pass has to be more than 0.' };
+      if (!(feed > 0 && plunge > 0)) return { error: 'The feeds have to be more than 0.' };
+      if (!(safe > 0 && safe <= 100)) return { error: 'The safe height has to be between 0 and 100 mm.' };
+      var tabs = Math.max(0, Math.min(12, opt.tabs | 0)), tabW = +opt.tabW || 0, tabH = Math.min(+opt.tabH || 0, depth), tool = +opt.tool || 0;
+      var passes = Math.ceil(depth / step - 1e-9), L = [], i, k, total = 0;
+      function f3(v) { var s = (Math.round(v * 1000) / 1000).toFixed(3); return s === '-0.000' ? '0.000' : s; }
+      L.push('(' + (opt.name || 'Spindle Camera trace') + ')');
+      L.push('(' + loops.length + ' path' + (loops.length === 1 ? '' : 's') + ', ' + (opt.side || 'on') + ' the line, tool ' + f3(tool) + ' mm, depth ' + f3(depth) + ' mm in ' + passes + ' pass' + (passes === 1 ? '' : 'es') +
+        (tabs && tabH > 0 ? ', ' + tabs + ' tabs ' + f3(tabW) + ' x ' + f3(tabH) + ' mm' : '') + ')');
+      L.push('(Work coordinates: Z0 is the top of the material. Check it in the preview before you run it.)');
+      L.push('G21 G90 G17');
+      L.push('G0 Z' + f3(safe));
+      if (opt.rpm > 0) { L.push('M3 S' + Math.round(opt.rpm)); L.push('G4 P3'); }
+      // Holes and inner loops first, so the part stays held until its outside is cut.
+      var order = loops.map(function (l, idx) { return { l: l, idx: idx, a: Math.abs(area(l.pts)) }; }).sort(function (a, b) { return a.a - b.a; });
+      for (var o = 0; o < order.length; o++) {
+        var pts = order[o].l.pts.map(function (p) { return [p[0] + shift[0], p[1] + shift[1]]; }), closed = order[o].l.closed !== false;
+        var ring = closed ? pts.concat([pts[0]]) : pts, len = pathLength(pts, closed);
+        // Tabs: equal stretches along the loop, measured from the start.
+        var tabSpans = [];
+        if (closed && tabs > 0 && tabH > 0 && tabW > 0 && opt.side !== 'on') {
+          var span = tabW + tool;
+          if (len > tabs * span * 2) for (k = 0; k < tabs; k++) { var c = (k + 0.5) * len / tabs; tabSpans.push([c - span / 2, c + span / 2]); }
+        }
+        L.push('G0 X' + f3(ring[0][0]) + ' Y' + f3(ring[0][1]));
+        L.push('G0 Z1.000');
+        for (var pz = 1; pz <= passes; pz++) {
+          var z = -Math.min(depth, pz * step), tabTop = -depth + tabH, lifted = false, s = 0;
+          L.push('G1 Z' + f3(z) + ' F' + Math.round(plunge));
+          var first = true;
+          for (k = 1; k < ring.length; k++) {
+            var A = ring[k - 1], B = ring[k], seg = Math.sqrt(sq(B[0] - A[0]) + sq(B[1] - A[1]));
+            // Cut the stretch in pieces at tab starts and ends.
+            var cuts = [0];
+            if (z < tabTop) for (var t = 0; t < tabSpans.length; t++) for (var e = 0; e < 2; e++) { var at2 = tabSpans[t][e] - s; if (at2 > 0 && at2 < seg) cuts.push(at2); }
+            cuts.push(seg); cuts.sort(function (a, b) { return a - b; });
+            for (var q = 1; q < cuts.length; q++) {
+              var mid = s + (cuts[q - 1] + cuts[q]) / 2, inTab = false;
+              if (z < tabTop) for (t = 0; t < tabSpans.length; t++) if (mid > tabSpans[t][0] && mid < tabSpans[t][1]) inTab = true;
+              if (inTab !== lifted) { L.push('G1 Z' + f3(inTab ? tabTop : z) + ' F' + Math.round(plunge)); lifted = inTab; first = true; }
+              var fr = seg > 0 ? cuts[q] / seg : 1, P = [A[0] + (B[0] - A[0]) * fr, A[1] + (B[1] - A[1]) * fr];
+              L.push('G1 X' + f3(P[0]) + ' Y' + f3(P[1]) + (first ? ' F' + Math.round(feed) : ''));
+              first = false;
+            }
+            s += seg;
+          }
+          if (lifted) L.push('G1 Z' + f3(z) + ' F' + Math.round(plunge));
+          // An open line goes back along itself on the next pass.
+          if (!closed) ring = ring.slice().reverse();
+          total += len;
+        }
+        L.push('G0 Z' + f3(safe));
+      }
+      if (opt.rpm > 0) L.push('M5');
+      L.push('M30');
+      return { text: L.join('\n') + '\n', lines: L.length, length: total };
+    }
+  
+    // ---- files for CAD -------------------------------------------------------------------------
+    // DXF (R12, millimetres): one POLYLINE per path.
+    function dxf(paths, shift) {
+      var s = shift || [0, 0], L = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1009', '9', '$INSUNITS', '70', '4', '9', '$MEASUREMENT', '70', '1', '0', 'ENDSEC',
+        '0', 'SECTION', '2', 'ENTITIES'];
+      for (var i = 0; i < paths.length; i++) {
+        L.push('0', 'POLYLINE', '8', 'TRACE', '66', '1', '10', '0.0', '20', '0.0', '30', '0.0', '70', paths[i].closed ? '1' : '0');
+        for (var j = 0; j < paths[i].pts.length; j++) L.push('0', 'VERTEX', '8', 'TRACE', '10', num(paths[i].pts[j][0] + s[0]), '20', num(paths[i].pts[j][1] + s[1]), '30', '0.0');
+        L.push('0', 'SEQEND', '8', 'TRACE');
+      }
+      L.push('0', 'ENDSEC', '0', 'EOF');
+      return L.join('\r\n') + '\r\n';
+    }
+    function num(v) { return (Math.round(v * 10000) / 10000).toFixed(4); }
+    // SVG in millimetres, Y up as on the machine.
+    function svg(paths, shift) {
+      var s = shift || [0, 0], x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, j;
+      for (i = 0; i < paths.length; i++) for (j = 0; j < paths[i].pts.length; j++) {
+        var x = paths[i].pts[j][0] + s[0], y = paths[i].pts[j][1] + s[1];
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }
+      if (x0 > x1) { x0 = y0 = 0; x1 = y1 = 1; }
+      var m = 1, W = x1 - x0 + 2 * m, H = y1 - y0 + 2 * m, out = [];
+      out.push('<?xml version="1.0" encoding="UTF-8"?>');
+      out.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + num(W) + 'mm" height="' + num(H) + 'mm" viewBox="' + num(x0 - m) + ' ' + num(-y1 - m) + ' ' + num(W) + ' ' + num(H) + '">');
+      out.push('<g fill="none" stroke="#000" stroke-width="0.1">');
+      for (i = 0; i < paths.length; i++) {
+        var d = '';
+        for (j = 0; j < paths[i].pts.length; j++) d += (j ? 'L' : 'M') + num(paths[i].pts[j][0] + s[0]) + ' ' + num(-(paths[i].pts[j][1] + s[1]));
+        out.push('<path d="' + d + (paths[i].closed ? 'Z' : '') + '"/>');
+      }
+      out.push('</g></svg>');
+      return out.join('\n') + '\n';
+    }
+    // ---- moving and turning a G-code program --------------------------------------------------
+    // How to turn and move a program so its reference points land on the measured ones.
+    //   design / actual: [[x, y], [x, y]] in work coordinates. Returns { rot (degrees), tx, ty, misfit (mm) }.
+    function alignTwo(design, actual) {
+      var dx = design[1][0] - design[0][0], dy = design[1][1] - design[0][1], ax = actual[1][0] - actual[0][0], ay = actual[1][1] - actual[0][1];
+      var dl = Math.sqrt(dx * dx + dy * dy), al = Math.sqrt(ax * ax + ay * ay);
+      if (dl < 1 || al < 1) return { error: 'The two reference points have to be at least 1 mm apart.' };
+      var rot = Math.atan2(ay, ax) - Math.atan2(dy, dx), c = Math.cos(rot), s = Math.sin(rot);
+      // Turned about the middle of the two, so a length difference is shared between both ends.
+      var dmx = (design[0][0] + design[1][0]) / 2, dmy = (design[0][1] + design[1][1]) / 2, amx = (actual[0][0] + actual[1][0]) / 2, amy = (actual[0][1] + actual[1][1]) / 2;
+      return { rot: normDeg(rot * 180 / Math.PI), tx: amx - (c * dmx - s * dmy), ty: amy - (s * dmx + c * dmy), misfit: al - dl };
+    }
+    // One point and an angle: the program's point (with its direction) goes onto the measured point and direction.
+    function alignOne(design, designAngle, actual, actualAngle) {
+      var rot = (actualAngle - designAngle) * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);
+      return { rot: normDeg(actualAngle - designAngle), tx: actual[0] - (c * design[0] - s * design[1]), ty: actual[1] - (s * design[0] + c * design[1]), misfit: 0 };
+    }
+    function normDeg(a) { while (a <= -180) a += 360; while (a > 180) a -= 360; return a; }
+    function turnPoint(t, x, y) { var r = t.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [c * x - s * y + t.tx, s * x + c * y + t.ty]; }
+  
+    // Splits a line into its code words and its comments, keeping the comments as they are.
+    function gwords(line) {
+      var words = [], i = 0, n = line.length, code = '', bad = null;
+      while (i < n) {
+        var ch = line.charAt(i);
+        if (ch === '(') { var e = line.indexOf(')', i); if (e < 0) e = n - 1; i = e + 1; continue; }
+        if (ch === ';') break;
+        code += ch; i++;
+      }
+      var re = /([A-Za-z])\s*([-+]?(?:\d+\.?\d*|\.\d+))/g, m, stripped = code.replace(/\s+/g, '');
+      if (/[\[#=]|O\d/i.test(stripped)) bad = 'expressions, variables or subprograms';
+      var left = stripped.replace(/([A-Za-z])([-+]?(?:\d+\.?\d*|\.\d+))/g, '');
+      if (left.length && !/^%?$/.test(left) && !bad) bad = 'something that is not a G-code word: ' + left.substring(0, 12);
+      while ((m = re.exec(code)) !== null) words.push({ k: m[1].toUpperCase(), v: parseFloat(m[2]), raw: m[2] });
+      return { words: words, bad: bad };
+    }
+    function fmtN(v, inch) { var d = inch ? 4 : 3, s = (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d); return /^-0\.0+$/.test(s) ? s.substring(1) : s; }
+  
+    // Turns and moves a program. t: { rot (degrees about the work origin, before moving), tx, ty (mm) }.
+    // Every X/Y of a move, an arc centre (I/J) and a drilling position changes; Z and everything else stays.
+    // Returns { text, changed, bounds: { before, after } } or { error, line }.
+    function moveProgram(text, t) {
+      var lines = String(text).split(/\r?\n/), out = [], abs = true, arcAbs = false, inch = false, plane = 17, motion = 0, changed = 0;
+      var pos = [null, null], posT = [null, null], r = t.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), turning = Math.abs(t.rot) > 1e-9;
+      var before = box(), after = box();
+      for (var n = 0; n < lines.length; n++) {
+        var line = lines[n], gw = gwords(line);
+        if (!gw.words.length) { out.push(line); continue; }
+        if (gw.bad) return { error: 'Line ' + (n + 1) + ' uses ' + gw.bad + ', so the program cannot be turned safely.', line: n + 1 };
+        var w = gw.words, i, has = {}, g53 = false, nonModal = false;
+        for (i = 0; i < w.length; i++) {
+          if (w[i].k === 'G') {
+            var gv = Math.round(w[i].v * 10) / 10;
+            if (gv === 90) abs = true; else if (gv === 91) abs = false; else if (gv === 90.1) arcAbs = true; else if (gv === 91.1) arcAbs = false;
+            else if (gv === 20) inch = true; else if (gv === 21) inch = false;
+            else if (gv === 17 || gv === 18 || gv === 19) plane = gv;
+            else if (gv === 53) g53 = true;
+            else if (gv === 0 || gv === 1 || gv === 2 || gv === 3 || gv === 38.2 || gv === 38.3 || gv === 38.4 || gv === 38.5 || gv === 73 || gv === 76 || (gv >= 81 && gv <= 89)) motion = gv;
+            else if (gv === 80) motion = 80;
+            else if (gv === 28 || gv === 30 || gv === 10 || gv === 92 || gv === 52 || gv === 68 || gv === 92.1 || gv === 28.1 || gv === 30.1) nonModal = gv;
+          }
+          has[w[i].k] = w[i];
+        }
+        var hasXY = has.X || has.Y, hasIJ = has.I || has.J;
+        if (nonModal !== false && (nonModal === 10 || nonModal === 92 || nonModal === 52 || nonModal === 68 || nonModal === 92.1)) return { error: 'Line ' + (n + 1) + ' changes the coordinate system (G' + nonModal + '), so the program cannot be turned safely.', line: n + 1 };
+        if (nonModal !== false && hasXY) return { error: 'Line ' + (n + 1) + ' sends the machine home through a point (G' + nonModal + ' with X or Y). Remove that from the program first.', line: n + 1 };
+        if (g53 || nonModal !== false || (!hasXY && !hasIJ) || motion === 80) { out.push(line); continue; }
+        if ((motion === 2 || motion === 3) && plane !== 17 && turning) return { error: 'Line ' + (n + 1) + ' has an arc that is not in the X/Y plane (G' + plane + '), so the program cannot be turned.', line: n + 1 };
+        var k = inch ? 1 / 25.4 : 1, nx, ny, setX = null, setY = null;
+        if (abs) {
+          var x = has.X ? has.X.v : pos[0], y = has.Y ? has.Y.v : pos[1];
+          if (turning && (x === null || y === null)) return { error: 'Line ' + (n + 1) + ' moves ' + (has.X ? 'X' : 'Y') + ' before the program has said where ' + (has.X ? 'Y' : 'X') + ' is, so the program cannot be turned. Add both X and Y to the first move.', line: n + 1 };
+          if (turning) { nx = c * x - s * y + t.tx * k; ny = s * x + c * y + t.ty * k; setX = nx; setY = ny; }
+          else { if (has.X) setX = x + t.tx * k; if (has.Y) setY = y + t.ty * k; }
+          if (x !== null && y !== null) {
+            before.add(x / k, y / k);
+            var ta = turning ? [nx, ny] : [x + t.tx * k, y + t.ty * k];
+            after.add(ta[0] / k, ta[1] / k);
+          }
+          pos = [x, y];
+        } else {
+          var dx = has.X ? has.X.v : 0, dy = has.Y ? has.Y.v : 0;
+          if (turning) { setX = c * dx - s * dy; setY = s * dx + c * dy; } else { if (has.X) setX = dx; if (has.Y) setY = dy; }
+          if (pos[0] !== null) pos[0] += dx;
+          if (pos[1] !== null) pos[1] += dy;
+        }
+        var setI = null, setJ = null;
+        if (hasIJ && (motion === 2 || motion === 3 || hasIJ)) {
+          var iv = has.I ? has.I.v : 0, jv = has.J ? has.J.v : 0;
+          if (arcAbs) {
+            if (turning) { setI = c * iv - s * jv + t.tx * k; setJ = s * iv + c * jv + t.ty * k; }
+            else { if (has.I) setI = iv + t.tx * k; if (has.J) setJ = jv + t.ty * k; }
+          } else if (turning) { setI = c * iv - s * jv; setJ = s * iv + c * jv; }
+        }
+        // Write the line again: the same words in the same order, X Y I J replaced, comments kept.
+        var code = line, done = {};
+        code = rewrite(line, { X: setX, Y: setY, I: setI, J: setJ }, inch, done);
+        out.push(code);
+        changed++;
+      }
+      return { text: out.join('\n'), changed: changed, bounds: { before: before.get(), after: after.get() } };
+    }
+    function box() {
+      var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      return { add: function (x, y) { if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; }, get: function () { return b.x0 <= b.x1 ? b : null; } };
+    }
+    // Replaces (or adds) the X Y I J words of one line, outside its comments.
+    function rewrite(line, set, inch, done) {
+      var out = '', i = 0, n = line.length, code = '';
+      function flush() {
+        code = code.replace(/([XYIJxyij])(\s*)([-+]?(?:\d+\.?\d*|\.\d+))/g, function (all, k, sp, v) {
+          var K = k.toUpperCase();
+          if (set[K] === null || set[K] === undefined) return all;
+          done[K] = true;
+          return K + fmtN(set[K], inch);
+        });
+        out += code; code = '';
+      }
+      while (i < n) {
+        var ch = line.charAt(i);
+        if (ch === '(') { flush(); var e = line.indexOf(')', i); if (e < 0) e = n - 1; out += line.substring(i, e + 1); i = e + 1; continue; }
+        if (ch === ';') { flush(); out += line.substring(i); i = n; break; }
+        code += ch; i++;
+      }
+      flush();
+      // A word that was not on the line (X filled in for a turn) goes after the last code word.
+      var add = '';
+      ['X', 'Y', 'I', 'J'].forEach(function (K) { if (set[K] !== null && set[K] !== undefined && !done[K]) add += ' ' + K + fmtN(set[K], inch); });
+      if (add) {
+        var cut = out.search(/\s*(\(|;|$)/);
+        out = out.substring(0, cut) + add + out.substring(cut);
+      }
+      return out;
+    }
+  
+    // The moves of a program as lines in X/Y (work coordinates, mm), for drawing it over the picture.
+    //   Returns { cuts: [[[x,y]...]...], rapids: [...], bounds } (at most opt.max points).
+    function programLines(text, opt) {
+      opt = opt || {};
+      var lines = String(text).split(/\r?\n/), abs = true, arcAbs = false, inch = false, motion = 0, pos = [0, 0], known = false, max = opt.max || 200000, count = 0;
+      var cuts = [], rapids = [], cur = null, curRapid = null, b = box();
+      function to(p, rapid) {
+        if (!known) { pos = p; known = true; return; }
+        var list = rapid ? rapids : cuts, seg = rapid ? curRapid : cur;
+        if (!seg) { seg = [pos.slice()]; list.push(seg); if (rapid) { curRapid = seg; cur = null; } else { cur = seg; curRapid = null; } }
+        seg.push(p); count++;
+        if (!rapid) { b.add(pos[0], pos[1]); b.add(p[0], p[1]); }
+        pos = p;
+      }
+      for (var n = 0; n < lines.length && count < max; n++) {
+        var gw = gwords(lines[n]);
+        if (!gw.words.length || gw.bad) continue;
+        var has = {}, g53 = false, other = false;
+        for (var i = 0; i < gw.words.length; i++) {
+          var wd = gw.words[i];
+          if (wd.k === 'G') {
+            var g = Math.round(wd.v * 10) / 10;
+            if (g === 90) abs = true; else if (g === 91) abs = false; else if (g === 90.1) arcAbs = true; else if (g === 91.1) arcAbs = false;
+            else if (g === 20) inch = true; else if (g === 21) inch = false; else if (g === 53) g53 = true;
+            else if (g === 0 || g === 1 || g === 2 || g === 3 || (g >= 81 && g <= 89) || g === 73) motion = g;
+            else if (g === 28 || g === 30 || g === 92 || g === 10) other = true;
+          }
+          has[wd.k] = wd.v;
+        }
+        if (g53 || other || (has.X === undefined && has.Y === undefined)) continue;
+        var k = inch ? 25.4 : 1, x = has.X === undefined ? (abs ? pos[0] : 0) : has.X * k, y = has.Y === undefined ? (abs ? pos[1] : 0) : has.Y * k;
+        var p = abs ? [x, y] : [pos[0] + x, pos[1] + y];
+        if ((motion === 2 || motion === 3) && known) {
+          var ci = has.I === undefined ? (arcAbs ? pos[0] : 0) : has.I * k, cj = has.J === undefined ? (arcAbs ? pos[1] : 0) : has.J * k;
+          var cx, cy;
+          if (has.R !== undefined) {
+            var R = has.R * k, mx = (pos[0] + p[0]) / 2, my = (pos[1] + p[1]) / 2, dx = p[0] - pos[0], dy = p[1] - pos[1], dd = Math.sqrt(dx * dx + dy * dy), hh = Math.sqrt(Math.max(0, R * R - dd * dd / 4));
+            var sgn = (motion === 2 ? 1 : -1) * (R < 0 ? -1 : 1);
+            cx = mx + sgn * hh * dy / (dd || 1); cy = my - sgn * hh * dx / (dd || 1);
+          } else { cx = arcAbs ? ci : pos[0] + ci; cy = arcAbs ? cj : pos[1] + cj; }
+          var a0 = Math.atan2(pos[1] - cy, pos[0] - cx), a1 = Math.atan2(p[1] - cy, p[0] - cx), rr = Math.sqrt(sq(pos[0] - cx) + sq(pos[1] - cy));
+          var sweep = a1 - a0;
+          if (motion === 2) { while (sweep >= 0) sweep -= 2 * Math.PI; } else { while (sweep <= 0) sweep += 2 * Math.PI; }
+          if (Math.abs(sweep) < 1e-9) sweep = motion === 2 ? -2 * Math.PI : 2 * Math.PI;
+          var segs = Math.max(4, Math.min(180, Math.ceil(Math.abs(sweep) * rr / 0.2)));
+          for (var q = 1; q <= segs; q++) { var a = a0 + sweep * q / segs; to(q === segs ? p : [cx + rr * Math.cos(a), cy + rr * Math.sin(a)], false); }
+        } else {
+          to(p, motion === 0);
+        }
+      }
+      return { cuts: cuts, rapids: rapids, bounds: b.get(), truncated: count >= max };
+    }
+    return {solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
+  })();
+  /* ---- vision end ---- */
+
+  // ==== Vision page: Find, Tags, Trace, Align, Scale ===================================================
+  // Everything here works on a fresh snapshot taken with the machine standing still, and keeps what it
+  // finds in machine coordinates "where the crosshair would be", so it stays on the work when you jog.
+  var vis = {
+    on: false, pane: 'find', tool: 'point', res: null, meas: [], tags: [], tagSel: -1, tagKeep: false, tagBusy: false, tagAt: 0,
+    trace: { step: 1, mode: 'one', c1: null, c2: null, map: null, paths: [], level: null, busy: false, stop: false, loops: null, show: false, mapAt: null },
+    align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], show: false, lines: null },
+    cal: { busy: false, stop: false },
+    busy: '', drawKey: ''
+  };
+  var SV_SETTLE_MS = 350;                // after a move stops, the picture is taken this much later
+  var SV_ARRIVE_MS = 60000;              // a move that has not arrived by then has gone wrong
+  var SV_CAL_STEP = 2;                   // mm: the first small moves that give a rough scale
+  var SV_MAX_PICTURES = 100;             // a trace area needs at most this many pictures
+  var SV_OVERLAP = 0.7;                  // pictures of an area step by 70 % of the view
+
+  function lensOk() { return !!cfg.lens; }
+  function mpos() { return st && st.machine && st.machine.mpos ? st.machine.mpos : null; }
+  function wco() { return st && st.machine && st.machine.wco ? st.machine.wco : { x: 0, y: 0, z: 0 }; }
+  function vScale() {
+    var m = mpos();
+    if (!cfg.lens || !m) return 1;
+    var s = SCV.heightScale(cfg.lens, m.z, cfg.vision.surface);
+    return isFinite(s) && s > 0 ? s : 1;
+  }
+  // Without a measured camera height, the scale is right only at the calibration Z.
+  function zWarning() {
+    var m = mpos();
+    if (!cfg.lens || !m || cfg.lens.d0) return '';
+    var dz = m.z - cfg.lens.z0;
+    return Math.abs(dz) > 0.05 ? 'Z is ' + fmt(Math.abs(dz)) + ' mm ' + (dz > 0 ? 'higher' : 'lower') + ' than when the picture was calibrated, so sizes are off. Go back to Z ' + fmt(cfg.lens.z0) + ' (machine), or measure the camera height under Scale.' : '';
+  }
+  // Where the tool stands to be over point P (machine coordinates of the crosshair), and P in work coordinates.
+  function toolAt(P) { return cfg.offset ? [P[0] - cfg.offset.x, P[1] - cfg.offset.y] : null; }
+  function workOf(P) { var t = toolAt(P), w = wco(); return t ? [t[0] - w.x, t[1] - w.y] : null; }
+  function svEsc(t) { return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function deg(v) { return (Math.round(v * 1000) / 1000).toFixed(3) + '°'; }
+
+  // ---- the picture on the screen and in pixels ---------------------------------------------------
+  // Stage position (CSS pixels) <-> picture pixel, through the turn, mirror and zoom of View.
+  function viewGeom() {
+    var img = $('sc-img'), stage = $('sc-stage'), W = stage.clientWidth, H = stage.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    if (!(W > 0 && H > 0 && nw > 0 && nh > 0)) return null;
+    var quarter = cfg.rotate === 90 || cfg.rotate === 270, fit = quarter ? Math.min(H / W, W / H) : 1, s = fit * cfg.zoom;
+    var k0 = Math.min(W / nw, H / nh), r = cfg.rotate * Math.PI / 180;
+    return { W: W, H: H, nw: nw, nh: nh, k0: k0, sx: cfg.flipH ? -s : s, sy: cfg.flipV ? -s : s, c: Math.cos(r), s: Math.sin(r) };
+  }
+  function picToStage(G, u, v) {
+    var x = (u - G.nw / 2) * G.k0 * G.sx, y = (v - G.nh / 2) * G.k0 * G.sy;
+    return [G.W / 2 + G.c * x - G.s * y, G.H / 2 + G.s * x + G.c * y];
+  }
+  function stageToPic(G, X, Y) {
+    var x = X - G.W / 2, y = Y - G.H / 2, rx = G.c * x + G.s * y, ry = -G.s * x + G.c * y;
+    return [rx / (G.k0 * G.sx) + G.nw / 2, ry / (G.k0 * G.sy) + G.nh / 2];
+  }
+  // Lens pixels (the calibration's picture size) <-> live picture pixels.
+  function lensToPic(G, p) { return [p[0] * G.nw / cfg.lens.w, p[1] * G.nh / cfg.lens.h]; }
+  function picToLens(G, p) { return [p[0] * cfg.lens.w / G.nw, p[1] * cfg.lens.h / G.nh]; }
+  // Machine point (crosshair frame) -> stage, or null when it is not in the picture.
+  function machToStage(G, P, m, sc) {
+    var q = SCV.mmToPix(cfg.lens, P[0] - m.x, P[1] - m.y, sc);
+    if (!q || q[0] < -cfg.lens.w * 0.05 || q[1] < -cfg.lens.h * 0.05 || q[0] > cfg.lens.w * 1.05 || q[1] > cfg.lens.h * 1.05) return null;
+    return picToStage(G, q[0] * G.nw / cfg.lens.w, q[1] * G.nh / cfg.lens.h);
+  }
+
+  // ---- a picture with the machine standing still ----------------------------------------------------
+  function freshStatus() {
+    return ask({ action: 'status', from: 'window' }).then(function (raw) {
+      var s = cleanStatus(raw);
+      if (!s) throw new Error('No answer from ncSender.');
+      st = s; stAt = Date.now();
+      return s;
+    });
+  }
+  function still(s) { return s.machine && s.machine.connected && s.machine.mpos && !s.blocked; }
+  // raw: the picture at the camera's own size, for the calibration itself.
+  function grab(raw) {
+    var L = raw === true ? null : cfg.lens, u = cameraUrls(cfg.camera);
+    if (!u || !u.snapshot) return Promise.reject(new Error('This needs the project\'s own camera, which can take single pictures.'));
+    var m1;
+    return freshStatus().then(function (s) {
+      if (!still(s)) throw new Error(s.blocked || 'The machine position is not known.');
+      m1 = copy(s.machine.mpos);
+      return picFetch(u.snapshot + '&t=' + Date.now());
+    }).then(function (res) {
+      if (!res.ok) throw new Error('The camera answered ' + res.status + '.');
+      return res.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var im = new Image(), src = URL.createObjectURL(blob);
+        im.onload = function () {
+          try {
+            var w = L ? L.w : im.naturalWidth, h = L ? L.h : im.naturalHeight;
+            if (L && Math.abs(im.naturalWidth / im.naturalHeight - w / h) > 0.01) throw new Error('The camera picture has another shape than at calibration. Calibrate the picture again.');
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var g2 = c.getContext('2d'); g2.drawImage(im, 0, 0, w, h);
+            var g = SCV.grey(g2.getImageData(0, 0, w, h).data, w, h);
+            URL.revokeObjectURL(src);
+            resolve(g);
+          } catch (e) { URL.revokeObjectURL(src); reject(e); }
+        };
+        im.onerror = function () { URL.revokeObjectURL(src); reject(new Error('The picture could not be read.')); };
+        im.src = src;
+      });
+    }).then(function (g) {
+      return freshStatus().then(function (s) {
+        var m2 = s.machine && s.machine.mpos;
+        if (!still(s) || !m2 || Math.abs(m2.x - m1.x) > 0.002 || Math.abs(m2.y - m1.y) > 0.002 || Math.abs(m2.z - m1.z) > 0.002) throw new Error('The machine moved while the picture was taken. Try again.');
+        return { g: g, m: m1 };
+      });
+    });
+  }
+  // Jog to machine X/Y and wait until it has stopped there.
+  function goTo(P, why) {
+    return ask({ action: 'goto', why: why, to: { x: P[0], y: P[1] } }).then(function (r) {
+      if (!r || !r.ok) throw new Error(r && r.error ? r.error : 'ncSender refused the move.');
+      var t0 = Date.now();
+      return new Promise(function (resolve, reject) {
+        (function poll() {
+          if (closed) { reject(new Error('The window was closed.')); return; }
+          freshStatus().then(function (s) {
+            var m = s.machine && s.machine.mpos;
+            if (m && still(s) && Math.abs(m.x - P[0]) < 0.01 && Math.abs(m.y - P[1]) < 0.01) { setTimeout(resolve, SV_SETTLE_MS); return; }
+            if (s.machine && /^(Alarm|Hold|Door)/.test(s.machine.status)) { reject(new Error('The machine stopped: ' + s.machine.status + '.')); return; }
+            if (Date.now() - t0 > SV_ARRIVE_MS) { reject(new Error('The machine did not arrive. Nothing more is moved.')); return; }
+            setTimeout(poll, 150);
+          }).catch(reject);
+        })();
+      });
+    });
+  }
+
+  // ---- page switch ---------------------------------------------------------------------------------
+  function showVision(on) {
+    vis.on = on;
+    root.classList.toggle('sc-vision', on);
+    Array.prototype.forEach.call($('sc-pages').querySelectorAll('button'), function (b) {
+      var p = b.getAttribute('data-page');
+      b.setAttribute('aria-selected', (p === 'vision' ? on : p === 'camera' ? !on && !devPage : p === 'devices' && devPage && !on) ? 'true' : 'false');
+    });
+    closeConfirm(); say('');
+    renderVision();
+    applyView();
+  }
+  Array.prototype.forEach.call(root.querySelectorAll('.sc-vtabs .sc-tab'), function (tab) {
+    tab.addEventListener('click', function () {
+      vis.pane = tab.getAttribute('data-pane');
+      Array.prototype.forEach.call(root.querySelectorAll('.sc-vtabs .sc-tab'), function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        $('sc-pane-' + t.getAttribute('data-pane')).className = 'sc-pane sc-vpane' + (on ? ' sc-on' : '');
+      });
+      closeConfirm(); say('');
+      renderVision();
+    });
+  });
+  function segPick(id, attr, value) {
+    Array.prototype.forEach.call($(id).querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', b.getAttribute(attr) === String(value) ? 'true' : 'false'); });
+  }
+  function segClick(id, attr, fn) {
+    $(id).addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('button[' + attr + ']') : null;
+      if (b && !b.disabled) fn(b.getAttribute(attr));
+    });
+  }
+  // What has to be done first, shown at the top of a tab.
+  function needText(forCut) {
+    if (!cfg.lens) return 'Calibrate the picture first, under <b>Scale</b>. It takes about a minute and one printed tag.';
+    if (forCut && !cfg.offset) return 'Calibrate the camera offset first (<b>Camera</b> page, <b>Calibrate</b> tab), so the tool goes where the camera saw.';
+    return svEsc(zWarning());
+  }
+  function setNeed(id, html) { var el = $(id); setHtml(el, html || ''); el.classList.toggle('sv-show', !!html); }
+
+  // ---- Find: point, hole, corner, edge, measure ----------------------------------------------------
+  var TOOL_NOTES = {
+    point: 'Click a spot: its position.',
+    hole: 'Click inside a hole or a round part: its centre and diameter.',
+    corner: 'Click near a corner: where it is and how the part is turned.',
+    edge: 'Click next to a straight edge: its angle to the machine.',
+    measure: 'Click two spots: the distance and angle between them.'
+  };
+  segClick('sv-tools', 'data-tool', function (t) { vis.tool = t; vis.meas = []; renderVision(); });
+  function stageClick(ev) {
+    if (!vis.on || vis.busy) return;
+    var G = viewGeom();
+    if (!G) return;
+    var rect = $('sc-stage').getBoundingClientRect(), X = ev.clientX - rect.left, Y = ev.clientY - rect.top;
+    if (vis.pane === 'trace' && vis.trace.step >= 2) { traceClick(G, X, Y); return; }
+    if (vis.pane === 'tags') { tagClick(G, X, Y); return; }
+    if (vis.pane !== 'find') return;
+    if (!cfg.lens) { say('Calibrate the picture first, under Scale.', 'err'); return; }
+    var p = stageToPic(G, X, Y);
+    if (p[0] < 0 || p[1] < 0 || p[0] > G.nw || p[1] > G.nh) return;
+    var q = picToLens(G, p);
+    vis.busy = 'find'; say('Looking …'); renderVision();
+    grab().then(function (shot) {
+      var sc = vScale(), m = shot.m, r, tool = vis.tool, R = Math.min(cfg.lens.w, cfg.lens.h) * 0.2;
+      var abs = function (d) { return [m.x + d[0], m.y + d[1]]; };
+      if (tool === 'point' || tool === 'measure') r = { kind: tool, P: abs(SCV.pixToMm(cfg.lens, q[0], q[1], sc)) };
+      else if (tool === 'hole') { var c = SCV.findCircle(shot.g, cfg.lens, q[0], q[1], { scale: sc }); r = c.error ? c : { kind: 'hole', P: abs([c.x, c.y]), d: c.d, rms: c.rms }; }
+      else if (tool === 'corner') { var k = SCV.findCorner(shot.g, cfg.lens, q[0], q[1], { scale: sc, R: R }); r = k.error ? k : { kind: 'corner', P: abs([k.x, k.y]), angle: k.angle, edges: k.edges, between: k.between }; }
+      else { var e = SCV.findEdge(shot.g, cfg.lens, q[0], q[1], { scale: sc, R: R }); r = e.error ? e : { kind: 'edge', P: abs([e.x, e.y]), angle: e.angle }; }
+      vis.busy = '';
+      if (r.error) { say(r.error, 'err'); renderVision(); return; }
+      if (tool === 'measure') { vis.meas = vis.meas.length >= 2 ? [r.P] : vis.meas.concat([r.P]); r.meas = vis.meas.slice(); }
+      vis.res = r;
+      say('');
+      renderVision();
+    }).catch(function (e) { vis.busy = ''; say(e && e.message ? e.message : 'The picture could not be taken.', 'err'); renderVision(); });
+  }
+  $('sc-stage').addEventListener('click', stageClick);
+  $('sv-res-clear').addEventListener('click', function () { vis.res = null; vis.meas = []; renderVision(); });
+  function resTitle(r) {
+    if (r.kind === 'hole') return 'Hole Ø ' + fmt(r.d) + ' mm';
+    if (r.kind === 'corner') return 'Corner, turned ' + deg(r.angle);
+    if (r.kind === 'edge') return 'Edge at ' + deg(r.angle);
+    if (r.kind === 'measure') return r.meas.length < 2 ? 'First spot: now click the second' : 'Distance ' + fmt(Math.sqrt(Math.pow(r.meas[1][0] - r.meas[0][0], 2) + Math.pow(r.meas[1][1] - r.meas[0][1], 2))) + ' mm';
+    return 'Point';
+  }
+  function renderResult() {
+    var r = vis.res, box = $('sv-result');
+    box.hidden = !r;
+    if (!r) return;
+    $('sv-res-title').textContent = resTitle(r);
+    var rows = [], w = workOf(r.P);
+    if (w) rows.push([r.kind === 'corner' ? 'Corner (work)' : r.kind === 'edge' ? 'Edge point (work)' : 'Work X, Y', 'X ' + fmt(w[0]) + '  Y ' + fmt(w[1])]);
+    else rows.push(['Crosshair (machine)', 'X ' + fmt(r.P[0]) + '  Y ' + fmt(r.P[1])]);
+    if (r.kind === 'corner') rows.push(['Edges', deg(r.edges[0]) + ', ' + deg(r.edges[1]) + ' (' + fmt(r.between) + '° apart)']);
+    if (r.kind === 'measure' && r.meas.length === 2) {
+      var dx = r.meas[1][0] - r.meas[0][0], dy = r.meas[1][1] - r.meas[0][1];
+      rows.push(['X, Y apart', 'X ' + signed(dx) + '  Y ' + signed(dy)]);
+      rows.push(['Angle', deg(Math.atan2(dy, dx) * 180 / Math.PI)]);
+    }
+    setHtml($('sv-res-kv'), rows.map(function (x) { return '<span>' + svEsc(x[0]) + '</span><b>' + svEsc(x[1]) + '</b>'; }).join(''));
+    var s = steady(), single = r.kind !== 'measure' || r.meas.length === 1;
+    $('sv-zero').disabled = !s.ok || !cfg.offset || !single;
+    $('sv-go-cross').disabled = !s.ok || !single;
+    $('sv-go-tool').disabled = !s.ok || !cfg.offset || !single;
+    $('sv-keep').disabled = !single || cfg.points.length >= 12;
+    $('sv-use').disabled = !single || !cfg.offset;
+  }
+  var KIND_WORDS = { point: 'point', hole: 'hole centre', corner: 'corner', edge: 'edge point', measure: 'point' };
+  function visZeroAt(P, words) {
+    if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
+    var t = toolAt(P);
+    confirmBox('Set work X0 Y0 at the ' + words + '? The machine does not move and Z is not changed.', 'Set zero', function () {
+      send({ action: 'zero', target: 'at', point: { x: t[0], y: t[1] }, what: words }, function () { return 'X/Y zero is set at the ' + words + '.'; }, function () { vis.drawKey = ''; });
+    });
+  }
+  function goPrompt(P, who) {
+    var m = mpos();
+    if (!m) { say('The machine position is not known.', 'err'); return; }
+    var T = who === 'tool' ? toolAt(P) : P;
+    if (!T) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
+    var dx = T[0] - m.x, dy = T[1] - m.y;
+    confirmBox((who === 'tool' ? 'Move the tool over the point?' : 'Move the crosshair onto the point?') + ' X ' + signed(dx) + ' mm, Y ' + signed(dy) + ' mm.' + (who === 'tool' ? ' Z does not move: raise it first.' : ''), 'Move', function () {
+      send({ action: 'goto', why: who, to: { x: T[0], y: T[1] } }, function () { return 'Move sent: X ' + signed(dx) + ' mm, Y ' + signed(dy) + ' mm.'; });
+    });
+  }
+  function onePoint() { var r = vis.res; return r ? (r.kind === 'measure' ? r.meas[r.meas.length - 1] : r.P) : null; }
+  $('sv-zero').addEventListener('click', function () { if (vis.res) visZeroAt(onePoint(), KIND_WORDS[vis.res.kind]); });
+  $('sv-go-cross').addEventListener('click', function () { if (vis.res) goPrompt(onePoint(), 'crosshair'); });
+  $('sv-go-tool').addEventListener('click', function () { if (vis.res) goPrompt(onePoint(), 'tool'); });
+  $('sv-keep').addEventListener('click', function () {
+    var P = onePoint();
+    if (!P || cfg.points.length >= 12) return;
+    cfg.points.push({ x: Math.round(P[0] * 1000) / 1000, y: Math.round(P[1] * 1000) / 1000 });
+    saveSoon(); renderAll();
+    say('Point saved. It is listed on the Camera page, under Measure.', 'good');
+  });
+  $('sv-use').addEventListener('click', function () {
+    var r = vis.res;
+    if (r) useForAlign(onePoint(), r.kind === 'corner' || r.kind === 'edge' ? r.angle : null, resTitle(r));
+  });
+
+  // ---- Tags ----------------------------------------------------------------------------------------
+  function lookTags(quiet) {
+    if (!cfg.lens) { if (!quiet) say('Calibrate the picture first, under Scale.', 'err'); return Promise.resolve(); }
+    if (vis.tagBusy) return Promise.resolve();
+    vis.tagBusy = true;
+    if (!quiet) say('Looking for tags …');
+    return grab().then(function (shot) {
+      var sc = vScale(), m = shot.m, found = SCV.findTags(shot.g, { cal: cfg.lens });
+      vis.tags = found.map(function (t) {
+        var c = t.corners.map(function (p) { var d = SCV.pixToMm(cfg.lens, p[0], p[1], sc); return [m.x + d[0], m.y + d[1]]; });
+        var ctr = SCV.pixToMm(cfg.lens, t.center[0], t.center[1], sc), side = 0, i;
+        for (i = 0; i < 4; i++) side += Math.sqrt(Math.pow(c[(i + 1) % 4][0] - c[i][0], 2) + Math.pow(c[(i + 1) % 4][1] - c[i][1], 2));
+        // A tag's angle: its top edge, left to right, in machine X/Y.
+        return { id: t.id, P: [m.x + ctr[0], m.y + ctr[1]], corners: c, side: side / 4, angle: Math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]) * 180 / Math.PI, z: shot.m.z };
+      }).sort(function (a, b) { return a.id - b.id; });
+      if (vis.tagSel >= vis.tags.length) vis.tagSel = vis.tags.length ? 0 : -1;
+      if (vis.tagSel < 0 && vis.tags.length) vis.tagSel = 0;
+      vis.tagAt = Date.now(); vis.tagBusy = false;
+      if (!quiet) say(vis.tags.length ? vis.tags.length + (vis.tags.length === 1 ? ' tag' : ' tags') + ' found.' : 'No tags in the picture. Is there enough light, and is the whole tag with its white border in view?', vis.tags.length ? 'good' : 'err');
+      renderVision();
+    }).catch(function (e) { vis.tagBusy = false; vis.tagAt = Date.now(); if (!quiet) say(e && e.message ? e.message : 'The picture could not be taken.', 'err'); renderVision(); });
+  }
+  $('sv-tag-look').addEventListener('click', function () { lookTags(false); });
+  $('sv-tag-keep').addEventListener('change', function () { vis.tagKeep = this.checked; });
+  $('sv-tag-size').addEventListener('change', function () { cfg.vision.tagSize = parseInt(this.value, 10) || 20; saveSoon(); renderVision(); });
+  // How high a tag's surface is above the calibration surface, from its size. Only with a measured camera height.
+  function tagHeight(t) {
+    var L = cfg.lens;
+    if (!L || !L.d0 || !L.tag || Math.abs(L.tag - cfg.vision.tagSize) > cfg.vision.tagSize * 0.05) return null;
+    var s0 = SCV.heightScale(L, t.z, 0), sNow = vScale(), seen = t.side / sNow * s0;   // its size as if it lay on the calibration surface
+    var dist = L.d0 + (t.z - L.z0);
+    return dist - dist * L.tag / seen;
+  }
+  function tagClick(G, X, Y) {
+    var m = mpos(), best = -1, bd = 1e9;
+    if (!m || !cfg.lens) return;
+    vis.tags.forEach(function (t, i) { var s = machToStage(G, t.P, m, vScale()); if (s) { var d = Math.sqrt(Math.pow(s[0] - X, 2) + Math.pow(s[1] - Y, 2)); if (d < bd) { bd = d; best = i; } } });
+    if (best >= 0 && bd < 80) { vis.tagSel = best; renderVision(); }
+  }
+  $('sv-tag-list').addEventListener('click', function (ev) {
+    var tr = ev.target && ev.target.closest ? ev.target.closest('tr[data-i]') : null;
+    if (tr) { vis.tagSel = parseInt(tr.getAttribute('data-i'), 10); renderVision(); }
+  });
+  function selTag() { return vis.tagSel >= 0 ? vis.tags[vis.tagSel] : null; }
+  $('sv-tag-zero').addEventListener('click', function () { var t = selTag(); if (t) visZeroAt(t.P, 'tag ' + t.id); });
+  $('sv-tag-cross').addEventListener('click', function () { var t = selTag(); if (t) goPrompt(t.P, 'crosshair'); });
+  $('sv-tag-use').addEventListener('click', function () { var t = selTag(); if (t) useForAlign(t.P, t.angle, 'tag ' + t.id); });
+  $('sv-tag-surface').addEventListener('click', function () {
+    var t = selTag(), hgt = t ? tagHeight(t) : null;
+    if (hgt === null) return;
+    cfg.vision.surface = Math.round(hgt * 100) / 100;
+    saveSoon(); renderVision();
+    say('Work surface set to ' + fmt(cfg.vision.surface) + ' mm above the calibration sheet. Sizes now use it.', 'good');
+  });
+  function renderTags() {
+    $('sv-tag-size').value = String(cfg.vision.tagSize);
+    $('sv-tag-keep').checked = vis.tagKeep;
+    $('sv-tag-look').disabled = vis.tagBusy || !cfg.lens;
+    var rows = vis.tags.map(function (t, i) {
+      var w = workOf(t.P), at = w ? fmt(w[0]) + ', ' + fmt(w[1]) : fmt(t.P[0]) + ', ' + fmt(t.P[1]);
+      return '<tr data-i="' + i + '"' + (i === vis.tagSel ? ' class="sv-sel"' : '') + '><td>#' + t.id + '</td><td>' + at + '</td><td>' + deg(t.angle) + '</td></tr>';
+    });
+    setHtml($('sv-tag-list'), rows.length ? '<tr><th>Tag</th><th>' + (cfg.offset ? 'Work X, Y' : 'Crosshair X, Y') + '</th><th>Angle</th></tr>' + rows.join('') : '');
+    var note = '';
+    if (vis.tags.length >= 2) {
+      var a = vis.tags[0], b = vis.tags[1], dx = b.P[0] - a.P[0], dy = b.P[1] - a.P[1];
+      note = 'Tag ' + a.id + ' to tag ' + b.id + ': ' + fmt(Math.sqrt(dx * dx + dy * dy)) + ' mm at ' + deg(Math.atan2(dy, dx) * 180 / Math.PI) + '. ';
+    }
+    var t = selTag(), hgt = t ? tagHeight(t) : null;
+    if (t) note += 'Tag ' + t.id + ': ' + fmt(t.side) + ' mm across' + (hgt !== null ? ', its surface is ' + fmt(hgt) + ' mm above the calibration sheet.' : '.');
+    if (!vis.tags.length) note = vis.tagAt ? 'No tags found in the last picture.' : 'Print tags at the size above, lay them on the work, then Look for tags.';
+    $('sv-tag-note').textContent = note;
+    $('sv-tag-acts').hidden = !t;
+    var s = steady();
+    $('sv-tag-zero').disabled = !s.ok || !cfg.offset;
+    $('sv-tag-cross').disabled = !s.ok;
+    $('sv-tag-use').disabled = !cfg.offset;
+    $('sv-tag-surface').hidden = hgt === null;
+  }
+  // A page with tags to print: the black square of each is exactly the size chosen, if printed at 100 %.
+  $('sv-tag-print').addEventListener('click', function () {
+    var size = cfg.vision.tagSize, cell = size / 8, pitch = size * 1.25 + 8, cols = Math.max(1, Math.floor(180 / pitch)), rows = Math.max(1, Math.floor(240 / pitch));
+    var svgs = [], n = cols * rows, i, x, y;
+    for (i = 0; i < n; i++) {
+      var g = SCV.tagGrid(i), rects = '';
+      for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) if (!g[y][x]) rects += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02"/>';
+      svgs.push('<figure><svg width="' + (cell * 10) + 'mm" height="' + (cell * 10) + 'mm" viewBox="0 0 10 10" shape-rendering="crispEdges"><g fill="#000">' + rects + '</g></svg><figcaption>tag36h11 #' + i + ' · ' + size + ' mm</figcaption></figure>');
+    }
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Spindle Camera tags ' + size + ' mm</title><style>@page{size:A4;margin:12mm}body{font-family:sans-serif;margin:0}' +
+      'h1{font-size:12pt;margin:0 0 2mm}p{font-size:9pt;margin:0 0 4mm}.grid{display:grid;grid-template-columns:repeat(' + cols + ',' + pitch + 'mm);gap:0}figure{margin:0 0 3mm;text-align:center}figcaption{font-size:7pt;color:#444}' +
+      '.ruler{width:100mm;height:3mm;border:0.3mm solid #000;border-top:0;margin:2mm 0 5mm}</style></head><body><h1>Spindle Camera tags, ' + size + ' mm</h1>' +
+      '<p>Print at 100 % (no "fit to page"). The bar below should measure 100 mm. Keep the white border round each tag; lay tags flat. For the picture calibration any one tag will do.</p><div class="ruler"></div>' +
+      '<div class="grid">' + svgs.join('') + '</div><script>setTimeout(function(){window.print()},400)<\/script></body></html>';
+    var url = URL.createObjectURL(new Blob([html], { type: 'text/html' })), w = null;
+    try { w = window.open(url, '_blank'); } catch (e) { w = null; }
+    if (!w) { downloadText('spindle-camera-tags-' + size + 'mm.html', html, 'text/html'); say('The tag page was saved. Open it and print it at 100 %.', 'good'); }
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  });
+  function downloadText(name, text, type) {
+    var a = document.createElement('a'), url = URL.createObjectURL(new Blob([text], { type: type || 'text/plain' }));
+    a.href = url; a.download = name; a.style.display = 'none';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 2000);
+  }
+
+  // ---- Scale: the picture calibration ------------------------------------------------------------
+  function calSay(t, kind) { say(t, kind); }
+  function bar(id, share) { var el = $(id); el.hidden = share === null; if (share !== null) el.firstChild.style.width = Math.round(Math.max(0, Math.min(1, share)) * 100) + '%'; }
+  $('sv-cal-go').addEventListener('click', function () {
+    var s = steady();
+    if (!s.ok) { say(s.why, 'err'); return; }
+    confirmBox('Calibrate the picture? The machine moves in X and Y only, about 30 short moves round here, and comes back. Z does not move: make sure nothing is in the way.', 'Calibrate', runCalibration);
+  });
+  $('sv-cal-stop').addEventListener('click', function () { vis.cal.stop = true; vis.trace.stop = true; say('Stopping after this picture …'); });
+  function tagCentre(t) { return [(t.corners[0][0] + t.corners[1][0] + t.corners[2][0] + t.corners[3][0]) / 4, (t.corners[0][1] + t.corners[1][1] + t.corners[2][1] + t.corners[3][1]) / 4]; }
+  function runCalibration() {
+    var start = null, id = null, obs = [], w = 0, h = 0, plan = [], i = 0, pics = [];
+    vis.cal.busy = true; vis.cal.stop = false; bar('sv-cal-bar', 0); renderVision();
+    function shot(m) {
+      return grab(true).then(function (s) {
+        w = s.g.w; h = s.g.h;
+        var tags = SCV.findTags(s.g), t = null;
+        tags.forEach(function (x) { if (x.id === id) t = x; });
+        if (id === null && tags.length) {
+          // The tag nearest the middle of the picture.
+          var bd = 1e9;
+          tags.forEach(function (x) { var c = tagCentre(x), d = Math.pow(c[0] - w / 2, 2) + Math.pow(c[1] - h / 2, 2); if (d < bd) { bd = d; t = x; } });
+          id = t.id;
+        }
+        if (t) { obs.push({ m: [s.m.x, s.m.y], pts: t.corners }); pics.push({ g: s.g, m: [s.m.x, s.m.y] }); }
+        return { tag: t, m: s.m };
+      });
+    }
+    function fail(e) {
+      vis.cal.busy = false; bar('sv-cal-bar', null);
+      var msg = e && e.message ? e.message : 'The calibration stopped.';
+      if (start) goTo([start.x, start.y], 'back').then(function () { say(msg + ' The machine is back where it started.', 'err'); renderVision(); }, function () { say(msg, 'err'); renderVision(); });
+      else { say(msg, 'err'); renderVision(); }
+    }
+    say('Looking for the tag …');
+    shot(null).then(function (r) {
+      if (!r.tag) throw new Error('No tag in the picture. Lay a printed tag flat under the camera, near the middle.');
+      start = r.m;
+      var u0 = tagCentre(r.tag);
+      return goTo([start.x + SV_CAL_STEP, start.y], 'calibrate').then(function () { return shot(); }).then(function (rx) {
+        if (!rx.tag) throw new Error('The tag left the picture after a ' + SV_CAL_STEP + ' mm move. Is the camera very close?');
+        return goTo([start.x, start.y + SV_CAL_STEP], 'calibrate').then(function () { return shot(); }).then(function (ry) {
+          if (!ry.tag) throw new Error('The tag left the picture after a ' + SV_CAL_STEP + ' mm move. Is the camera very close?');
+          var ux = tagCentre(rx.tag), uy = tagCentre(ry.tag);
+          // Pixels per mm of machine motion, turned round: mm of machine motion per pixel.
+          var a = (ux[0] - u0[0]) / SV_CAL_STEP, b = (uy[0] - u0[0]) / SV_CAL_STEP, c = (ux[1] - u0[1]) / SV_CAL_STEP, d = (uy[1] - u0[1]) / SV_CAL_STEP, det = a * d - b * c;
+          if (!(Math.abs(det) > 1e-6)) throw new Error('The tag did not move in the picture. Is the camera fixed to the spindle?');
+          var J = [[d / det, -b / det], [-c / det, a / det]];
+          var half = Math.max.apply(null, r.tag.corners.map(function (p) { return Math.max(Math.abs(p[0] - u0[0]) / w, Math.abs(p[1] - u0[1]) / h); }));
+          var mx = Math.min(0.4, Math.max(0.08, half + 0.05)), my = mx;
+          for (var gy = 0; gy < 5; gy++) for (var gx = 0; gx < 5; gx++) {
+            var tx = w * (mx + (1 - 2 * mx) * (gy % 2 ? 4 - gx : gx) / 4), ty = h * (my + (1 - 2 * my) * gy / 4);
+            var du = u0[0] - tx, dv = u0[1] - ty;
+            plan.push([start.x + J[0][0] * du + J[0][1] * dv, start.y + J[1][0] * du + J[1][1] * dv]);
+          }
+          for (var k = 0; k < plan.length; k++) if (Math.abs(plan[k][0] - start.x) > 200 || Math.abs(plan[k][1] - start.y) > 200) throw new Error('The picture is too large for the moves (over 200 mm). Lower the camera.');
+        });
+      });
+    }).then(function next() {
+      if (vis.cal.stop) throw new Error('Stopped.');
+      if (i >= plan.length) return null;
+      var P = plan[i++];
+      bar('sv-cal-bar', (i + 2) / (plan.length + 4));
+      say('Picture ' + (i + 3) + ' of ' + (plan.length + 3) + ' …');
+      return goTo(P, 'calibrate').then(function () { return shot(); }).then(next);
+    }).then(function () {
+      return goTo([start.x, start.y], 'back');
+    }).then(function () {
+      bar('sv-cal-bar', 1);
+      var fit = SCV.fitPicture(obs, w, h);
+      if (fit.error) throw new Error(fit.error);
+      // Second pass: the tag's corners read again with the lens taken out (straight edges), then fitted again.
+      var obs2 = [];
+      pics.forEach(function (pc) {
+        var t2 = null;
+        SCV.findTags(pc.g, { cal: fit.cal }).forEach(function (x) { if (x.id === id) t2 = x; });
+        if (t2) obs2.push({ m: pc.m, pts: t2.corners });
+      });
+      pics = [];
+      var fit2 = obs2.length >= obs.length - 2 ? SCV.fitPicture(obs2, w, h) : null;
+      if (fit2 && !fit2.error && fit2.rms <= fit.rms * 1.05) fit = fit2;
+      var L = fit.cal;
+      L.z0 = start.z; L.d0 = null; L.tag = Math.round(SCV.tagSide(fit.spots) * 1000) / 1000;
+      L.rms = Math.round(fit.rms * 10000) / 10000; L.max = Math.round(fit.max * 10000) / 10000; L.at = Date.now();
+      cfg.lens = L;
+      vis.cal.busy = false; bar('sv-cal-bar', null);
+      saveSoon(); renderAll();
+      var mmpx = SCV.mmPerPixel(L);
+      say('Picture calibrated from ' + obs.length + ' pictures: ' + fmt(mmpx * 1000) + ' µm per pixel, within ' + fmt(fit.rms) + ' mm on average.' + (fit.rms > 3 * mmpx ? ' That is not very close: is the tag flat and the picture sharp?' : ''), fit.rms > 3 * mmpx ? 'err' : 'good');
+      renderVision();
+    }).catch(fail);
+  }
+  $('sv-cal-height').addEventListener('click', function () {
+    var L = cfg.lens, s = steady();
+    if (!L) { say('Calibrate the picture first.', 'err'); return; }
+    if (!s.ok) { say(s.why, 'err'); return; }
+    var dz = s.mpos.z - L.z0;
+    if (dz < 3) { say('Raise Z by about 10 mm first (it is ' + fmt(dz) + ' mm above the calibration height now).', 'err'); return; }
+    if (!L.tag) { say('Calibrate the picture again first: this calibration has no tag size.', 'err'); return; }
+    say('Measuring …');
+    grab().then(function (shot) {
+      var tags = SCV.findTags(shot.g, { cal: L });
+      if (!tags.length) throw new Error('No tag in the picture.');
+      var t = tags[0], side = 0, i;
+      tags.forEach(function (x) { if (x.id === t.id) t = x; });
+      for (i = 0; i < 4; i++) {
+        var a = SCV.pixToMm(L, t.corners[i][0], t.corners[i][1], 1), b = SCV.pixToMm(L, t.corners[(i + 1) % 4][0], t.corners[(i + 1) % 4][1], 1);
+        side += Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2));
+      }
+      side /= 4;
+      // A tag looks smaller from higher up: side / L.tag = d0 / (d0 + dz).
+      var d0 = dz * side / (L.tag - side);
+      if (!(d0 > 5 && d0 < 1500)) throw new Error('That did not give a sensible camera height (' + fmt(d0) + ' mm). Is it the same tag as during the calibration?');
+      L.d0 = Math.round(d0 * 100) / 100;
+      saveSoon(); renderVision();
+      say('The camera is ' + fmt(L.d0) + ' mm above the calibration sheet at the calibration Z. Sizes now follow Z and the work surface height.', 'good');
+    }).catch(function (e) { say(e && e.message ? e.message : 'The picture could not be taken.', 'err'); });
+  });
+  $('sv-surface').addEventListener('change', function () {
+    var v = parseFloat(this.value);
+    cfg.vision.surface = isFinite(v) ? Math.max(-50, Math.min(200, Math.round(v * 1000) / 1000)) : 0;
+    saveSoon(); renderVision();
+  });
+  $('sv-cal-clear').addEventListener('click', function () {
+    if (!cfg.lens) return;
+    confirmBox('Clear the picture calibration? Find, Tags, Trace and Align stop working until you calibrate again.', 'Clear', function () { cfg.lens = null; vis.res = null; vis.tags = []; saveSoon(); renderAll(); renderVision(); say('Picture calibration cleared.'); });
+  });
+  function renderScale() {
+    var L = cfg.lens, rows = [];
+    if (L) {
+      var mmpx = SCV.mmPerPixel(L), a = SCV.pixToMm(L, 0, L.h / 2), b = SCV.pixToMm(L, L.w, L.h / 2), c = SCV.pixToMm(L, L.w / 2, 0), d = SCV.pixToMm(L, L.w / 2, L.h);
+      rows.push(['Pixel', fmt(mmpx * 1000) + ' µm']);
+      rows.push(['View', fmt(Math.sqrt(Math.pow(b[0] - a[0], 2) + Math.pow(b[1] - a[1], 2))) + ' x ' + fmt(Math.sqrt(Math.pow(d[0] - c[0], 2) + Math.pow(d[1] - c[1], 2))) + ' mm']);
+      rows.push(['Picture turned', deg(SCV.pictureAngle(L))]);
+      if (L.rms !== null) rows.push(['Fit', fmt(L.rms) + ' mm average, ' + fmt(L.max) + ' mm at most']);
+      rows.push(['Calibrated at', 'machine Z ' + fmt(L.z0) + (L.at ? ', ' + new Date(L.at).toLocaleDateString() : '')]);
+      rows.push(['Camera height', L.d0 ? fmt(L.d0) + ' mm above the sheet' : 'not measured']);
+    } else rows.push(['Picture', 'Not calibrated yet']);
+    setHtml($('sv-scale-kv'), rows.map(function (x) { return '<span>' + svEsc(x[0]) + '</span><b>' + svEsc(x[1]) + '</b>'; }).join(''));
+    if (document.activeElement !== $('sv-surface')) $('sv-surface').value = String(cfg.vision.surface);
+    $('sv-surface').disabled = !L || !L.d0;
+    $('sv-scale-note').textContent = !L ? 'One printed tag and about a minute: the machine moves the camera over the tag and works out the scale, the turn and the lens from its own movements, so the print size does not matter.'
+      : !L.d0 ? 'Without the camera height, sizes are right only at Z ' + fmt(L.z0) + ' (machine) and on the surface the tag lay on.' : 'Sizes follow Z. Set the work surface height when the material is thicker than the sheet was.';
+    var s = steady();
+    $('sv-cal-go').disabled = vis.cal.busy || vis.trace.busy || !s.ok;
+    $('sv-cal-height').disabled = vis.cal.busy || !L || !s.ok;
+    $('sv-cal-stop').hidden = !vis.cal.busy && !vis.trace.busy;
+    $('sv-cal-clear').disabled = !L || vis.cal.busy;
+  }
+
+  // ---- Trace -------------------------------------------------------------------------------------
+  segClick('sv-trace-steps', 'data-tstep', function (s) { vis.trace.step = parseInt(s, 10); renderVision(); });
+  segClick('sv-area-mode', 'data-area', function (m) { vis.trace.mode = m; renderVision(); });
+  $('sv-corner1').addEventListener('click', function () { var m = mpos(); if (m) { vis.trace.c1 = [m.x, m.y]; renderVision(); } });
+  $('sv-corner2').addEventListener('click', function () { var m = mpos(); if (m) { vis.trace.c2 = [m.x, m.y]; renderVision(); } });
+  // The view, in mm, at the present height.
+  function viewMm() {
+    var L = cfg.lens, sc = vScale(), a = SCV.pixToMm(L, 0, L.h / 2, sc), b = SCV.pixToMm(L, L.w, L.h / 2, sc), c = SCV.pixToMm(L, L.w / 2, 0, sc), d = SCV.pixToMm(L, L.w / 2, L.h, sc);
+    return { w: Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) * 0, h: Math.abs(d[1] - c[1]) + Math.abs(d[0] - c[0]) * 0, wx: Math.max(Math.abs(b[0] - a[0]), Math.abs(d[0] - c[0])), hy: Math.max(Math.abs(b[1] - a[1]), Math.abs(d[1] - c[1])) };
+  }
+  function tracePlan() {
+    var t = vis.trace;
+    if (!cfg.lens || t.mode !== 'area' || !t.c1 || !t.c2) return null;
+    var v = viewMm(), x0 = Math.min(t.c1[0], t.c2[0]), x1 = Math.max(t.c1[0], t.c2[0]), y0 = Math.min(t.c1[1], t.c2[1]), y1 = Math.max(t.c1[1], t.c2[1]);
+    var sx = v.wx * SV_OVERLAP, sy = v.hy * SV_OVERLAP;
+    var nx = Math.max(1, Math.ceil((x1 - x0) / sx) + 1), ny = Math.max(1, Math.ceil((y1 - y0) / sy) + 1), pts = [], i, j;
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) {
+      var ii = j % 2 ? nx - 1 - i : i;
+      pts.push([nx === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * ii / (nx - 1), ny === 1 ? (y0 + y1) / 2 : y0 + (y1 - y0) * j / (ny - 1)]);
+    }
+    return { pts: pts, box: [x0 - v.wx / 2, y0 - v.hy / 2, x1 + v.wx / 2, y1 + v.hy / 2], w: x1 - x0, h: y1 - y0 };
+  }
+  $('sv-trace-go').addEventListener('click', function () {
+    var t = vis.trace, s = steady();
+    if (!cfg.lens) { say('Calibrate the picture first, under Scale.', 'err'); return; }
+    if (!s.ok) { say(s.why, 'err'); return; }
+    if (t.mode === 'one') { traceRun([[s.mpos.x, s.mpos.y]], null); return; }
+    var plan = tracePlan();
+    if (!plan) { say('Set both corners of the area first.', 'err'); return; }
+    if (plan.pts.length > SV_MAX_PICTURES) { say('That area needs ' + plan.pts.length + ' pictures; ' + SV_MAX_PICTURES + ' is the most. Make it smaller, or raise the camera.', 'err'); return; }
+    confirmBox('Take ' + plan.pts.length + ' pictures of the area? The machine moves in X and Y only and comes back here. Z does not move: make sure nothing is in the way.', 'Start', function () { traceRun(plan.pts, plan.box); });
+  });
+  function traceRun(points, box) {
+    var t = vis.trace, L = cfg.lens, sc = vScale(), mmpx = SCV.mmPerPixel(L) * sc, start = mpos(), i = 0, mos = null, v = viewMm();
+    if (!box) box = [start.x - v.wx * 0.55, start.y - v.hy * 0.55, start.x + v.wx * 0.55, start.y + v.hy * 0.55];
+    var cell = Math.max(mmpx, 0.005);
+    while ((box[2] - box[0]) / cell * (box[3] - box[1]) / cell > 20e6) cell *= 1.25;
+    mos = SCV.mosaic(box[0], box[1], box[2], box[3], cell);
+    if (!mos) { say('That area is too large.', 'err'); return; }
+    t.busy = true; t.stop = false; t.map = null; t.paths = []; t.loops = null; t.show = false; bar('sv-trace-bar', 0); renderVision();
+    var multi = points.length > 1;
+    (function next() {
+      if (t.stop) return Promise.reject(new Error('Stopped.'));
+      if (i >= points.length) return Promise.resolve();
+      var P = points[i++];
+      say('Picture ' + i + ' of ' + points.length + ' …');
+      var go = multi ? goTo(P, 'trace') : Promise.resolve();
+      return go.then(grab).then(function (shot) {
+        SCV.mosaicAdd(mos, shot.g, L, [shot.m.x, shot.m.y], sc, multi ? 0.03 : 0);
+        bar('sv-trace-bar', i / points.length);
+        return next();
+      });
+    })().then(function () {
+      return multi ? goTo([start.x, start.y], 'back') : null;
+    }).then(function () {
+      t.map = SCV.mosaicDone(mos); t.mapAt = Date.now();
+      t.level = SCV.otsu(t.map);
+      t.busy = false; bar('sv-trace-bar', null);
+      retrace();
+      t.step = 2;
+      say('Traced: ' + t.paths.length + ' outline' + (t.paths.length === 1 ? '' : 's') + '. Click one on the picture or in the preview to leave it out.', 'good');
+      renderVision();
+    }).catch(function (e) {
+      t.busy = false; bar('sv-trace-bar', null);
+      var msg = e && e.message ? e.message : 'The trace stopped.';
+      if (multi && start) goTo([start.x, start.y], 'back').then(function () { say(msg + ' The machine is back where it started.', 'err'); renderVision(); }, function () { say(msg, 'err'); renderVision(); });
+      else { say(msg, 'err'); renderVision(); }
+    });
+  }
+  function retrace() {
+    var t = vis.trace;
+    if (!t.map) return;
+    var r = SCV.trace(t.map, { level: t.level, dark: cfg.vision.dark, minArea: cfg.vision.minArea });
+    t.paths = r.paths.map(function (p) { p.keep = true; return p; });
+    t.loops = null;
+    t.flat = !!r.flat;
+  }
+  var retraceTimer = null;
+  function retraceSoon() { if (retraceTimer) clearTimeout(retraceTimer); retraceTimer = setTimeout(function () { retraceTimer = null; retrace(); renderVision(); }, 180); }
+  segClick('sv-dark', 'data-dark', function (d) { cfg.vision.dark = d === '1'; saveSoon(); retrace(); renderVision(); });
+  $('sv-level').addEventListener('input', function () { vis.trace.level = parseInt(this.value, 10) + 0.5; $('sv-level-text').textContent = this.value; retraceSoon(); });
+  $('sv-min').addEventListener('change', function () { var v = parseFloat(this.value); cfg.vision.minArea = isFinite(v) && v >= 0 ? Math.min(10000, v) : 2; saveSoon(); retrace(); renderVision(); });
+  $('sv-auto').addEventListener('click', function () { if (vis.trace.map) { vis.trace.level = SCV.otsu(vis.trace.map); retrace(); renderVision(); } });
+  $('sv-keep-all').addEventListener('click', function () { vis.trace.paths.forEach(function (p) { p.keep = true; }); vis.trace.loops = null; renderVision(); });
+  $('sv-keep-big').addEventListener('click', function () {
+    var big = null;
+    vis.trace.paths.forEach(function (p) { if (p.closed && (!big || p.area > big.area)) big = p; });
+    // The largest outline and the holes in it.
+    vis.trace.paths.forEach(function (p) { p.keep = p === big || (big && p.closed && p.depth === big.depth + 1 && SCV.inside(big.pts, p.pts[0][0], p.pts[0][1])); });
+    vis.trace.loops = null; renderVision();
+  });
+  $('sv-drop-open').addEventListener('click', function () { vis.trace.paths.forEach(function (p) { if (!p.closed || p.cut) p.keep = false; }); vis.trace.loops = null; renderVision(); });
+  // The path nearest a point (mm), within tol mm.
+  function nearestPath(P, tol) {
+    var best = null, bd = tol;
+    vis.trace.paths.forEach(function (p) {
+      var pts = p.pts, n = pts.length;
+      for (var i = 0; i < n; i++) {
+        var a = pts[i], b = pts[(i + 1) % n];
+        if (!p.closed && i === n - 1) break;
+        var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy, s = l2 ? Math.max(0, Math.min(1, ((P[0] - a[0]) * dx + (P[1] - a[1]) * dy) / l2)) : 0;
+        var d = Math.sqrt(Math.pow(P[0] - a[0] - s * dx, 2) + Math.pow(P[1] - a[1] - s * dy, 2));
+        if (d < bd) { bd = d; best = p; }
+      }
+    });
+    return best;
+  }
+  function toggle(p) { if (p) { p.keep = !p.keep; vis.trace.loops = null; renderVision(); } }
+  function traceClick(G, X, Y) {
+    var m = mpos();
+    if (!m || !cfg.lens) return;
+    var q = picToLens(G, stageToPic(G, X, Y)), d = SCV.pixToMm(cfg.lens, q[0], q[1], vScale());
+    toggle(nearestPath([m.x + d[0], m.y + d[1]], 12 * SCV.mmPerPixel(cfg.lens) * G.nw / Math.max(1, G.W)));
+  }
+  // The preview: the whole traced map with its outlines, clickable.
+  var prevGeom = null;
+  function drawPreview() {
+    var c = $('sv-preview'), t = vis.trace;
+    if (!c || !t.map) return;
+    var W = c.width, H = c.height, g = c.getContext('2d'), map = t.map;
+    var k = Math.min(W / (map.gw * map.cell), H / (map.gh * map.cell)), ox = (W - map.gw * map.cell * k) / 2, oy = (H - map.gh * map.cell * k) / 2;
+    prevGeom = { k: k, ox: ox, oy: oy, map: map };
+    g.fillStyle = '#0c1116'; g.fillRect(0, 0, W, H);
+    // The map in grey, at the preview's size (machine Y up = canvas up).
+    var iw = Math.max(1, Math.round(map.gw * map.cell * k)), ih = Math.max(1, Math.round(map.gh * map.cell * k)), im = g.createImageData(iw, ih), x, y;
+    for (y = 0; y < ih; y++) for (x = 0; x < iw; x++) {
+      var gi = Math.min(map.gw - 1, Math.floor(x / iw * map.gw)), gj = Math.min(map.gh - 1, Math.floor((ih - 1 - y) / ih * map.gh)), v = map.v[gj * map.gw + gi], o = (y * iw + x) * 4;
+      if (isNaN(v)) { im.data[o] = 12; im.data[o + 1] = 17; im.data[o + 2] = 22; } else { im.data[o] = im.data[o + 1] = im.data[o + 2] = v * 0.55; }
+      im.data[o + 3] = 255;
+    }
+    g.putImageData(im, Math.round(ox), Math.round(oy));
+    function px(p) { return [ox + (p[0] - map.x0) * k, oy + ih - (p[1] - map.y0) * k]; }
+    t.paths.forEach(function (p) {
+      g.beginPath();
+      p.pts.forEach(function (q, i) { var s = px(q); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); });
+      if (p.closed) g.closePath();
+      g.setLineDash(p.keep ? [] : [4, 3]);
+      g.lineWidth = 2; g.strokeStyle = p.keep ? '#2ee6a6' : '#e0605a';
+      g.stroke();
+    });
+    g.setLineDash([]);
+    if (t.loops && t.show) t.loops.forEach(function (l) {
+      g.beginPath(); l.pts.forEach(function (q, i) { var s = px(q); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); if (l.closed !== false) g.closePath();
+      g.lineWidth = 1.5; g.strokeStyle = '#4aa8ff'; g.stroke();
+    });
+  }
+  $('sv-preview').addEventListener('click', function (ev) {
+    if (!prevGeom) return;
+    var r = this.getBoundingClientRect(), sx = this.width / r.width, X = (ev.clientX - r.left) * sx, Y = (ev.clientY - r.top) * sx, gm = prevGeom;
+    var ih = Math.round(gm.map.gh * gm.map.cell * gm.k), P = [gm.map.x0 + (X - gm.ox) / gm.k, gm.map.y0 + (gm.oy + ih - Y) / gm.k];
+    toggle(nearestPath(P, 8 / gm.k));
+  });
+  // Cut settings: each field to cfg.vision.cut, in range.
+  var CUT_FIELDS = { tool: [0.1, 50], depth: [0.05, 100], step: [0.05, 50], leave: [-5, 5], feed: [10, 20000], plunge: [10, 20000], safe: [0.5, 100], rpm: [0, 100000], tabs: [0, 12], tabW: [0.5, 50], tabH: [0.1, 50] };
+  Object.keys(CUT_FIELDS).forEach(function (k) {
+    $('sv-c-' + k).addEventListener('change', function () {
+      var v = parseFloat(this.value), r = CUT_FIELDS[k];
+      if (isFinite(v)) cfg.vision.cut[k] = Math.max(r[0], Math.min(r[1], k === 'tabs' ? Math.round(v) : v));
+      vis.trace.loops = null; saveSoon(); renderVision();
+    });
+  });
+  $('sv-c-climb').addEventListener('change', function () { cfg.vision.cut.climb = this.checked; vis.trace.loops = null; saveSoon(); renderVision(); });
+  segClick('sv-side', 'data-side', function (s) { cfg.vision.cut.side = s; vis.trace.loops = null; saveSoon(); renderVision(); });
+  function kept() { return vis.trace.paths.filter(function (p) { return p.keep; }); }
+  function workShift() { var w = wco(); return cfg.offset ? [-cfg.offset.x - w.x, -cfg.offset.y - w.y] : [-w.x, -w.y]; }
+  function makeLoops() {
+    var c = cfg.vision.cut, k = kept();
+    var loops = SCV.toolLoops(k.filter(function (p) { return p.closed; }), c.side, c.side === 'on' ? 0 : c.tool / 2 + c.leave, { climb: c.climb });
+    // On the line, open lines (a cut-off edge, a scribble) are cut as they are.
+    if (c.side === 'on') k.forEach(function (p) { if (!p.closed) loops.push({ pts: p.pts.slice(), closed: false }); });
+    vis.trace.loops = loops;
+    return loops;
+  }
+  $('sv-cut-show').addEventListener('click', function () { var t = vis.trace; if (!t.loops) makeLoops(); t.show = !t.show; renderVision(); });
+  function stamp() { var d = new Date(); function z(n) { return (n < 10 ? '0' : '') + n; } return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
+  $('sv-dxf').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.dxf', SCV.dxf(k, workShift()), 'application/dxf'); say('DXF saved, in work coordinates' + (cfg.offset ? '' : ' of the crosshair (the camera offset is not calibrated)') + '.', 'good'); });
+  $('sv-svg').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.svg', SCV.svg(k, workShift()), 'image/svg+xml'); say('SVG saved, in millimetres.', 'good'); });
+  $('sv-cut-load').addEventListener('click', function () {
+    if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab), so the tool cuts where the camera saw.', 'err'); return; }
+    var loops = vis.trace.loops || makeLoops(), c = cfg.vision.cut;
+    if (loops.error) { say(loops.error, 'err'); return; }
+    var g = SCV.profileGcode(loops, workShift(), { depth: c.depth, step: c.step, feed: c.feed, plunge: c.plunge, safe: c.safe, rpm: c.rpm, tabs: c.tabs, tabW: c.tabW, tabH: c.tabH, tool: c.tool, side: c.side, name: 'Spindle Camera trace ' + stamp() });
+    if (g.error) { say(g.error, 'err'); return; }
+    confirmBox('Load this cut into ncSender (' + loops.length + ' path' + (loops.length === 1 ? '' : 's') + ', ' + fmt(c.depth) + ' mm deep)? It replaces the loaded program. Nothing runs until you start it: check it in ncSender first.', 'Load', function () {
+      loadProgram(g.text, 'Spindle Camera trace ' + stamp() + '.nc');
+    });
+  });
+  // Hands a program to ncSender as the loaded job, unless a job is running.
+  function loadProgram(text, name) {
+    say('Loading …');
+    fetch(apiBase() + '/api/server-state', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      if (!s || typeof s !== 'object') throw new Error('Could not read from ncSender whether a job is running, so nothing was loaded. Try again.');
+      var j = s.jobLoaded;
+      if (j && (j.status === 'running' || j.status === 'paused')) throw new Error('A job is running or paused. Load it when the job has finished.');
+      return fetch(apiBase() + '/api/gcode-files/load-temp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text, filename: name }) });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('ncSender answered ' + r.status + '.');
+      say('Loaded into ncSender as "' + name + '". Check it in the preview before you run it.', 'good');
+    }).catch(function (e) { say(e && e.message ? e.message : 'Could not load it into ncSender.', 'err'); });
+  }
+  function renderTrace() {
+    var t = vis.trace, c = cfg.vision.cut;
+    segPick('sv-trace-steps', 'data-tstep', t.step);
+    Array.prototype.forEach.call($('sv-trace-steps').querySelectorAll('button'), function (b) { b.disabled = b.getAttribute('data-tstep') !== '1' && !t.map; });
+    $('sv-ts1').hidden = t.step !== 1; $('sv-ts2').hidden = t.step !== 2; $('sv-ts3').hidden = t.step !== 3;
+    segPick('sv-area-mode', 'data-area', t.mode);
+    $('sv-area-box').hidden = t.mode !== 'area';
+    var rows = [];
+    if (cfg.lens) { var v = viewMm(); rows.push(['One picture', fmt(v.wx) + ' x ' + fmt(v.hy) + ' mm']); }
+    if (t.mode === 'area') {
+      rows.push(['First corner', t.c1 ? 'X ' + fmt(t.c1[0]) + '  Y ' + fmt(t.c1[1]) + ' (machine)' : 'not set']);
+      rows.push(['Second corner', t.c2 ? 'X ' + fmt(t.c2[0]) + '  Y ' + fmt(t.c2[1]) + ' (machine)' : 'not set']);
+      var plan = tracePlan();
+      if (plan) rows.push(['Area', fmt(plan.w) + ' x ' + fmt(plan.h) + ' mm, ' + plan.pts.length + ' picture' + (plan.pts.length === 1 ? '' : 's')]);
+    }
+    setHtml($('sv-area-kv'), rows.map(function (x) { return '<span>' + svEsc(x[0]) + '</span><b>' + svEsc(x[1]) + '</b>'; }).join(''));
+    $('sv-trace-go').textContent = t.mode === 'one' ? 'Take the picture' : 'Take the pictures';
+    var s = steady();
+    $('sv-trace-go').disabled = t.busy || vis.cal.busy || !cfg.lens || !s.ok || (t.mode === 'area' && !tracePlan());
+    $('sv-corner1').disabled = $('sv-corner2').disabled = !mpos() || t.busy;
+    segPick('sv-dark', 'data-dark', cfg.vision.dark ? '1' : '0');
+    if (t.level !== null && document.activeElement !== $('sv-level')) { $('sv-level').value = String(Math.round(t.level - 0.5)); $('sv-level-text').textContent = String(Math.round(t.level - 0.5)); }
+    if (document.activeElement !== $('sv-min')) $('sv-min').value = String(cfg.vision.minArea);
+    var k = kept(), open = t.paths.filter(function (p) { return !p.closed || p.cut; }).length;
+    $('sv-paths-note').textContent = t.map && t.flat ? 'Everything seen is one colour, so there is no outline. Put the part on a background that differs from it.' : t.map ? t.paths.length + ' outline' + (t.paths.length === 1 ? '' : 's') + ' found, ' + k.length + ' kept' + (open ? '; ' + open + ' run' + (open === 1 ? 's' : '') + ' off the edge of what was seen' : '') + '. Click an outline to keep it or leave it out.' : '';
+    segPick('sv-side', 'data-side', c.side);
+    Object.keys(CUT_FIELDS).forEach(function (f) { var el = $('sv-c-' + f); if (document.activeElement !== el) el.value = String(c[f]); });
+    $('sv-c-climb').checked = c.climb;
+    $('sv-c-tabs').disabled = $('sv-c-tabW').disabled = $('sv-c-tabH').disabled = c.side === 'on';
+    var closedKept = k.filter(function (p) { return p.closed; }).length;
+    $('sv-cut-note').textContent = !k.length ? 'Keep at least one outline (step 2).' : c.side !== 'on' && !closedKept ? 'Outside and inside need a closed outline; open lines can only be cut on the line.'
+      : (c.side === 'outside' ? 'The tool stays outside the kept outlines (holes are cut from inside).' : c.side === 'inside' ? 'The tool stays inside the kept outlines.' : 'The tool centre runs on the lines.') +
+        (c.leave ? ' ' + fmt(Math.abs(c.leave)) + ' mm ' + (c.leave > 0 ? 'more' : 'less') + ' is left on.' : '') + ' Sharp corners in the picture come out slightly rounded.';
+    $('sv-cut-show').textContent = t.show ? 'Hide the toolpath' : 'Show the toolpath';
+    $('sv-cut-load').disabled = !k.length || !cfg.offset;
+    $('sv-dxf').disabled = $('sv-svg').disabled = !k.length;
+    if (t.step === 2 || t.step === 3) drawPreview();
+  }
+
+  // ---- Align ---------------------------------------------------------------------------------------
+  segClick('sv-align-mode', 'data-mode', function (m) { vis.align.mode = m; vis.align.show = false; renderVision(); });
+  function useForAlign(P, angle, words) {
+    var a = vis.align;
+    if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
+    var slot = a.mode === 'one' ? 0 : (!a.a[0] ? 0 : !a.a[1] ? 1 : 1);
+    a.a[slot] = P.slice(); a.src[slot] = words;
+    if (a.mode === 'one' && angle !== null && angle !== undefined) a.aAng = angle;
+    if (a.mode === 'one' && (angle === null || angle === undefined)) a.aAng = null;
+    a.show = false;
+    say((a.mode === 'one' ? 'Reference' : 'Reference ' + (slot + 1)) + ' set from the ' + words + '. See the Align tab.', 'good');
+    renderVision();
+  }
+  $('sv-prog-get').addEventListener('click', function () {
+    var a = vis.align;
+    say('Getting the program …');
+    var name = '';
+    fetch(apiBase() + '/api/server-state', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
+      name = s && s.jobLoaded && typeof s.jobLoaded.filename === 'string' ? s.jobLoaded.filename : '';
+      return fetch(apiBase() + '/api/gcode-files/current/download', { cache: 'no-store' });
+    }).then(function (r) {
+      if (r.status === 404) throw new Error('No program is loaded in ncSender.');
+      if (!r.ok) throw new Error('ncSender answered ' + r.status + '.');
+      return r.text();
+    }).then(function (text) {
+      a.text = text; a.name = name || 'program'; a.lines = SCV.programLines(text); a.show = false;
+      say('Got "' + a.name + '".', 'good');
+      renderVision();
+    }).catch(function (e) { say(e && e.message ? e.message : 'Could not get the program.', 'err'); });
+  });
+  // The turn and move, from the references (all in work coordinates).
+  function alignNow() {
+    var a = vis.align;
+    if (!cfg.offset) return { error: 'Calibrate the camera offset first.' };
+    if (a.mode === 'two') {
+      if (!a.a[0] || !a.a[1]) return { error: 'Set both measured points: find them under Find or Tags and press Use for Align.' };
+      return SCV.alignTwo(a.d, [workOf(a.a[0]), workOf(a.a[1])]);
+    }
+    if (!a.a[0]) return { error: 'Set the measured point: a tag, or a corner or edge under Find, then Use for Align.' };
+    if (a.aAng === null) return { error: 'The measured point has no angle. Use a tag, a corner or an edge.' };
+    return SCV.alignOne(a.d[0], a.dAng, workOf(a.a[0]), a.aAng);
+  }
+  $('sv-refs').addEventListener('change', function (ev) {
+    var el = ev.target, k = el && el.getAttribute('data-k'), a = vis.align;
+    if (!k) return;
+    var v = parseFloat(el.value);
+    if (!isFinite(v)) return;
+    if (k === 'ang') a.dAng = v; else { var i = parseInt(k.charAt(1), 10), j = k.charAt(0) === 'x' ? 0 : 1; a.d[i][j] = v; }
+    a.show = false; renderVision();
+  });
+  $('sv-refs').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button[data-clear]') : null;
+    if (!b) return;
+    var i = parseInt(b.getAttribute('data-clear'), 10);
+    vis.align.a[i] = null; vis.align.src[i] = ''; if (vis.align.mode === 'one') vis.align.aAng = null; vis.align.show = false;
+    renderVision();
+  });
+  $('sv-align-show').addEventListener('click', function () { vis.align.show = !vis.align.show; renderVision(); });
+  $('sv-align-load').addEventListener('click', function () {
+    var a = vis.align, r = alignNow();
+    if (!a.text) { say('Get the loaded program first.', 'err'); return; }
+    if (r.error) { say(r.error, 'err'); return; }
+    var out = SCV.moveProgram(a.text, r);
+    if (out.error) { say(out.error, 'err'); return; }
+    var head = '(Aligned by Spindle Camera ' + stamp() + ': turned ' + (Math.round(r.rot * 1000) / 1000) + ' deg about X0 Y0, then moved X ' + fmt(r.tx) + ' Y ' + fmt(r.ty) + ')\n';
+    var nm = a.name.replace(/(\.[A-Za-z0-9]{1,5})?$/, function (ext) { return ' (aligned)' + (ext || '.nc'); });
+    confirmBox('Load the program turned ' + deg(r.rot) + ' and moved X ' + signed(r.tx) + ', Y ' + signed(r.ty) + ' mm into ncSender? It replaces the loaded program. Check it in ncSender first.', 'Load', function () { loadProgram(head + out.text, nm); });
+  });
+  function renderAlign() {
+    var a = vis.align, html = '', i;
+    segPick('sv-align-mode', 'data-mode', a.mode);
+    $('sv-prog-name').textContent = a.text ? a.name + (a.lines && a.lines.bounds ? ': X ' + fmt(a.lines.bounds.x0) + '..' + fmt(a.lines.bounds.x1) + ', Y ' + fmt(a.lines.bounds.y0) + '..' + fmt(a.lines.bounds.y1) : '') : 'No program yet.';
+    var n = a.mode === 'two' ? 2 : 1;
+    html += '<tr><th></th><th>In the program X, Y</th><th>Measured (work)</th></tr>';
+    for (i = 0; i < n; i++) {
+      var w = a.a[i] ? workOf(a.a[i]) : null;
+      html += '<tr><td>' + (n === 2 ? i + 1 : 'Point') + '</td><td><input class="sv-num" type="number" step="0.01" data-k="x' + i + '" value="' + a.d[i][0] + '"> <input class="sv-num" type="number" step="0.01" data-k="y' + i + '" value="' + a.d[i][1] + '"></td><td>' +
+        (w ? svEsc(fmt(w[0]) + ', ' + fmt(w[1])) + '<br><small>' + svEsc(a.src[i]) + '</small> <button class="sc-btn" type="button" data-clear="' + i + '">Clear</button>' : '<small>Use for Align under Find or Tags</small>') + '</td></tr>';
+    }
+    if (a.mode === 'one') html += '<tr><td>Angle</td><td><input class="sv-num" type="number" step="0.1" data-k="ang" value="' + a.dAng + '">°</td><td>' + (a.aAng !== null ? deg(a.aAng) : '<small>from a tag, corner or edge</small>') + '</td></tr>';
+    if (!$('sv-refs').contains(document.activeElement)) setHtml($('sv-refs'), html);
+    var r = alignNow(), rows = [];
+    if (!r.error) {
+      rows.push(['Turn', deg(r.rot)]);
+      rows.push(['Then move', 'X ' + signed(r.tx) + '  Y ' + signed(r.ty)]);
+      if (a.mode === 'two') rows.push(['Length check', (Math.abs(r.misfit) < 0.0005 ? 'exact' : signed(r.misfit) + ' mm ' + (r.misfit > 0 ? 'longer' : 'shorter') + ' than in the program')]);
+    }
+    setHtml($('sv-align-kv'), rows.map(function (x) { return '<span>' + svEsc(x[0]) + '</span><b>' + svEsc(x[1]) + '</b>'; }).join(''));
+    $('sv-align-note').textContent = r.error ? r.error : a.mode === 'two' && Math.abs(r.misfit) > 0.2 ? 'The measured points are ' + fmt(Math.abs(r.misfit)) + ' mm ' + (r.misfit > 0 ? 'further apart' : 'closer') + ' than in the program: check that they are the right ones.'
+      : 'The program is turned about its X0 Y0, then moved. The measured points are kept in machine coordinates, so set zero first if you want to, then align.';
+    $('sv-align-show').disabled = !a.text || !!r.error;
+    $('sv-align-show').textContent = a.show ? 'Hide from the picture' : 'Show on the picture';
+    $('sv-align-load').disabled = !a.text || !!r.error;
+  }
+
+  // ---- drawing over the picture ------------------------------------------------------------------
+  function drawVision() {
+    var svg = $('sc-vis'), G = viewGeom(), m = mpos();
+    if (!vis.on || !G || !cfg.lens || !m) { if (svg.innerHTML) svg.innerHTML = ''; vis.drawKey = ''; return; }
+    var sc = vScale(), t = vis.trace, a = vis.align;
+    var key = [G.W, G.H, G.nw, cfg.rotate, cfg.zoom, cfg.flipH, cfg.flipV, m.x, m.y, sc, vis.pane, vis.res ? JSON.stringify(vis.res.P) + vis.meas.length : '', vis.tagAt, vis.tagSel, t.mapAt, t.paths.length, kept().length, t.show && !!t.loops, a.show, JSON.stringify(a.a), a.d.join(), a.dAng, a.aAng, wco().x, wco().y].join('|');
+    if (key === vis.drawKey) return;
+    vis.drawKey = key;
+    var parts = [];
+    function S(P) { return machToStage(G, P, m, sc); }
+    function poly(pts, closedLine, colour, width, dash) {
+      var d = '', pen = false, last = null;
+      for (var i = 0; i < pts.length + (closedLine ? 1 : 0); i++) {
+        var s = S(pts[i % pts.length]);
+        if (!s) { pen = false; continue; }
+        d += (pen ? 'L' : 'M') + s[0].toFixed(1) + ' ' + s[1].toFixed(1); pen = true; last = s;
+      }
+      if (d) {
+        parts.push('<path d="' + d + '" fill="none" stroke="#000" stroke-opacity="0.6" stroke-width="' + (width + 2.5) + '"/>');
+        parts.push('<path d="' + d + '" fill="none" stroke="' + colour + '" stroke-width="' + width + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + '/>');
+      }
+      return last;
+    }
+    function label(P, text, colour) {
+      var s = S(P);
+      if (!s) return;
+      parts.push('<text x="' + (s[0] + 8).toFixed(1) + '" y="' + (s[1] - 8).toFixed(1) + '" fill="' + colour + '" stroke="#000" stroke-width="3" paint-order="stroke" font-size="13" font-weight="700">' + svEsc(text) + '</text>');
+    }
+    function mark(P, colour) {
+      var s = S(P);
+      if (!s) return;
+      parts.push('<circle cx="' + s[0].toFixed(1) + '" cy="' + s[1].toFixed(1) + '" r="5" fill="none" stroke="#000" stroke-width="4"/><circle cx="' + s[0].toFixed(1) + '" cy="' + s[1].toFixed(1) + '" r="5" fill="none" stroke="' + colour + '" stroke-width="2"/>');
+    }
+    if (vis.pane === 'find' && vis.res) {
+      var r = vis.res;
+      if (r.kind === 'hole') {
+        var circ = [];
+        for (var k = 0; k <= 72; k++) circ.push([r.P[0] + r.d / 2 * Math.cos(k * Math.PI / 36), r.P[1] + r.d / 2 * Math.sin(k * Math.PI / 36)]);
+        poly(circ, false, '#2ee6a6', 2);
+      }
+      if (r.kind === 'corner' || r.kind === 'edge') {
+        var span = Math.max(viewMm().wx * 0.15, 2);
+        (r.kind === 'corner' ? r.edges : [r.angle]).forEach(function (an) {
+          var c = Math.cos(an * Math.PI / 180), s = Math.sin(an * Math.PI / 180);
+          poly([[r.P[0] - c * span, r.P[1] - s * span], [r.P[0] + c * span, r.P[1] + s * span]], false, '#2ee6a6', 2);
+        });
+      }
+      if (r.kind === 'measure') {
+        r.meas.forEach(function (P) { mark(P, '#ffd166'); });
+        if (r.meas.length === 2) poly(r.meas, false, '#ffd166', 2, '6 4');
+      } else { mark(r.P, '#2ee6a6'); label(r.P, resTitle(r), '#2ee6a6'); }
+    }
+    if (vis.pane === 'tags' || vis.pane === 'align') vis.tags.forEach(function (tg, i) {
+      var col = i === vis.tagSel ? '#2ee6a6' : '#4aa8ff';
+      poly(tg.corners, true, col, 2);
+      poly([tg.corners[0], tg.corners[1]], false, '#ffd166', 3);
+      label(tg.P, '#' + tg.id, col);
+    });
+    if (vis.pane === 'trace' && t.step >= 2) {
+      t.paths.forEach(function (p) { poly(p.pts, p.closed, p.keep ? '#2ee6a6' : '#e0605a', 2, p.keep ? '' : '6 4'); });
+      if (t.show && t.loops) t.loops.forEach(function (l) { poly(l.pts, l.closed !== false, '#4aa8ff', 1.5); });
+    }
+    if (vis.pane === 'align') {
+      [0, 1].forEach(function (i) { if (a.a[i]) { mark(a.a[i], '#ffd166'); label(a.a[i], a.mode === 'one' ? 'reference' : 'reference ' + (i + 1), '#ffd166'); } });
+      var al = alignNow();
+      if (a.show && a.lines && !al.error) {
+        // Program (work) -> turned -> where the tool goes -> where the crosshair would be.
+        var w = wco(), back = function (p) { var q = SCV.turnPoint(al, p[0], p[1]); return [q[0] + w.x + cfg.offset.x, q[1] + w.y + cfg.offset.y]; };
+        var budget = 6000;
+        a.lines.cuts.forEach(function (seg) { if (budget <= 0) return; budget -= seg.length; poly(seg.map(back), false, '#ff9f43', 1.5); });
+      }
+    }
+    svg.setAttribute('viewBox', '0 0 ' + G.W + ' ' + G.H);
+    svg.innerHTML = parts.join('');
+  }
+
+  function renderVision() {
+    if (!vis.on) { drawVision(); return; }
+    setNeed('sv-find-need', needText(false));
+    setNeed('sv-tags-need', needText(false));
+    setNeed('sv-trace-need', needText(false));
+    setNeed('sv-align-need', needText(true));
+    segPick('sv-tools', 'data-tool', vis.tool);
+    $('sv-tool-note').textContent = vis.busy === 'find' ? 'Looking …' : TOOL_NOTES[vis.tool] + (cfg.lens ? '' : ' (after the picture is calibrated)');
+    renderResult();
+    renderTags();
+    renderScale();
+    renderTrace();
+    renderAlign();
+    drawVision();
+  }
+  // Every refresh: keep the drawings on the work as the machine moves; look for tags if asked to.
+  function visionTick() {
+    if (typeof vis === 'undefined' || !vis || !vis.on) return;
+    renderVision();
+    if (vis.pane === 'tags' && vis.tagKeep && !vis.tagBusy && Date.now() - vis.tagAt > 1500 && steady().ok) lookTags(true);
+  }
+
   // ---- Update this plugin from its own window ---------------------------------------------
   // Asks ncSender (GET /api/plugins/<id>/check-update) whether GitHub has a newer version, when the window
   // opens and every 30 minutes, and installs it with ncSender's own update (POST /api/plugins/<id>/update),

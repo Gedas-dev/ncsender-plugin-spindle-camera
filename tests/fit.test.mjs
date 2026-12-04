@@ -20,7 +20,7 @@ for (const [w, h] of [[2576, 1235], [2560, 1440], [1920, 1080], [1440, 900], [13
     const r = await page.evaluate(() => {
       const p = document.querySelector('.sc-panes'), m = document.getElementById('sc-motion').getBoundingClientRect();
       const off = document.getElementById('sc-root').classList.contains('sc-nomap');
-      const tabs = Array.from(document.querySelectorAll('.sc-tab')).map((e) => e.getBoundingClientRect());
+      const tabs = Array.from(document.querySelectorAll('.sc-tabs:not(.sc-vtabs) .sc-tab')).map((e) => e.getBoundingClientRect());
       return { scroll: p.scrollHeight - p.clientHeight, map: off ? 0 : Math.round(m.height), tabsIn: tabs.every((b) => b.width > 20 && b.right <= p.getBoundingClientRect().right + 1), rows: new Set(tabs.map((b) => Math.round(b.top))).size };
     });
     count++;

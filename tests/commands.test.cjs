@@ -177,20 +177,26 @@ test('floating window: it gives way while the camera window is open, and comes b
   assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false);
 });
 
+// What 0.7.0 adds to the settings, at their defaults: no picture calibration, the Vision page's defaults.
+const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: true, minArea: 2,
+  cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } };
+const NEW_07 = { lens: null, vision: VISION_DEFAULT };
+
 test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window off', () => {
   const old = { camera: '192.168.1.60', rotate: 90, flipH: true, flipV: false, crosshair: 'cross', color: 'red', circle: 35, zoom: 2.5,
     offset: { x: 40, y: -20, z: -10, at: 1700000000000 }, toolMark: null, points: [{ x: 10, y: 0 }, { x: 0, y: 10 }] };
   const h = boot(old);
   for (const k of Object.keys(old)) assert.deepStrictEqual(h.cfg[k], old[k], k);
   assert.deepStrictEqual([h.cfg.float, h.cfg.floatSize], [false, 400]);
-  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize']).sort());
+  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize', 'lens', 'vision']).sort());
+  assert.deepStrictEqual([h.cfg.lens, h.cfg.vision], [null, VISION_DEFAULT]);
 });
 
 test('settings saved by 0.1.0-beta.2 load unchanged', () => {
   const old = { camera: 'cnc-cam.local', rotate: 180, flipH: false, flipV: true, crosshair: 'both', color: 'cyan', circle: 20, zoom: 1.5,
     offset: { x: -35.5, y: 12.25, z: -8, at: 1760000000000 }, toolMark: { x: 100, y: 50, z: -8 }, points: [{ x: 1, y: 2 }], float: true, floatSize: 520 };
   const h = boot(old);
-  assert.deepStrictEqual(h.cfg, old);
+  assert.deepStrictEqual(h.cfg, Object.assign({}, old, NEW_07));
 });
 
 test('manifest: id, version, files that exist, no network permission', () => {
@@ -211,13 +217,16 @@ test('the script reports the same version as the manifest', () => {
 
 test('first start with no settings: defaults, not calibrated', () => {
   const h = boot();
-  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], float: false, floatSize: 400 });
+  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], float: false, floatSize: 400, lens: null, vision: VISION_DEFAULT });
   assert.strictEqual(h.ask({ action: 'status' }).calibrated, false);
 });
 
 test('settings saved by this version load unchanged', () => {
   const saved = { camera: '192.168.1.60', rotate: 270, flipH: true, flipV: false, crosshair: 'circle', color: 'cyan', circle: 35, zoom: 2.5,
-    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], float: true, floatSize: 520 };
+    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], float: true, floatSize: 520,
+    lens: { w: 1920, h: 1080, n: 1920, cx: 965.2, cy: 534.1, k1: -0.081, k2: 0.019, g: [57.5, 1.5, 1.4, -57.6, 0.004, -0.003], z0: -10, d0: 62.5, tag: 19.87, rms: 0.004, max: 0.011, at: 1760000000000 },
+    vision: { tagSize: 30, surface: 6.35, dark: false, minArea: 5,
+      cut: { side: 'inside', tool: 6, depth: 12.5, step: 2.5, feed: 1500, plunge: 300, safe: 10, rpm: 20000, leave: 0.1, tabs: 4, tabW: 5, tabH: 2, climb: false } } };
   assert.deepStrictEqual(boot(saved).cfg, saved);
   assert.deepStrictEqual(boot(saved).build(boot(saved).cfg), saved, 'loading twice changes nothing');
 });
@@ -267,9 +276,9 @@ test('bug hunt: nonsense requests in every machine state never throw and never s
   const states = [IDLE, null, {}, { connected: 'yes' }, { connected: true, machineStatus: 5, mpos: 'a' }, Object.assign({}, IDLE, { mpos: { x: 'a', y: null, z: [] } }), Object.assign({}, IDLE, { mpos: { x: 1e12, y: 2, z: 3 } }), Object.assign({}, IDLE, { wco: 'x' })];
   let asked = 0;
   for (const state of states) {
-    for (const action of ['zero', 'move', 'jog', 'status', 'nope', null, 5, {}]) for (const target of ['crosshair', 'point', 'tool', 'camera', null, 5, {}, '__proto__']) for (const j of junk) {
+    for (const action of ['zero', 'move', 'jog', 'goto', 'status', 'nope', null, 5, {}]) for (const target of ['crosshair', 'point', 'tool', 'camera', 'at', null, 5, {}, '__proto__']) for (const j of junk) {
       const h = boot(Object.assign({ points: [{ x: 1, y: 2 }], float: true }, CALIBRATED), state);
-      for (const req of [{ action, target, point: j }, { action, target, index: j, from: j }, { action, dir: target, step: j, feed: j }, { action, dir: 'x+', step: 1, feed: j }, { action, dir: 'y-', step: j, feed: 2000 }, j]) {
+      for (const req of [{ action, target, point: j }, { action, target, index: j, from: j }, { action, why: target, to: j }, { action, why: 'crosshair', to: j }, { action, target: 'at', point: j, what: j }, { action, dir: target, step: j, feed: j }, { action, dir: 'x+', step: 1, feed: j }, { action, dir: 'y-', step: j, feed: 2000 }, j]) {
         const r = h.ask(req); asked++; h.now += 2000;
         assert.ok(r && typeof r === 'object', JSON.stringify(req));
         assert.ok(r.ok === true || typeof r.error === 'string', 'refused without a reason: ' + JSON.stringify(req));
@@ -573,6 +582,65 @@ test('a double click sets zero once', () => {
 });
 
 // ---- X/Y move ----------------------------------------------------------------
+
+// ---- 0.7.0: go to a point found in the picture; set zero where the tool would be -----------------
+test('go to: one X/Y jog from where the machine is to the point, at the go-to feed, with what it is for', () => {
+  const h = boot(CALIBRATED);
+  const r = h.ask({ action: 'goto', why: 'crosshair', to: { x: 312.5, y: 190.25 } });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.deepStrictEqual(h.sent.map((x) => x.line), ['$J=G91 G21 X12.500 Y-9.750 F1500']);
+  assert.ok(/\(Spindle Camera: crosshair to the point\)$/.test(h.sent[0].shown), h.sent[0].shown);
+  assert.ok(MOVE_LINE.test(h.sent[0].line));
+});
+test('go to: every reason has its own words; an unknown one, or the tool without an offset, is refused', () => {
+  for (const [why, words] of [['tool', 'tool to the point'], ['calibrate', 'picture for the scale'], ['trace', 'picture for the trace'], ['back', 'back to the start'], ['tags', 'picture for the tags']]) {
+    const h = boot(CALIBRATED); h.ask({ action: 'goto', why, to: { x: 301, y: 201 } });
+    assert.ok(h.sent.length === 1 && h.sent[0].shown.indexOf('(Spindle Camera: ' + words + ')') > 0, why);
+  }
+  let h = boot(CALIBRATED);
+  for (const why of ['', 'z', 'spindle', '__proto__', 'hasOwnProperty', null, 5]) assert.strictEqual(h.ask({ action: 'goto', why, to: { x: 301, y: 201 } }).ok, false, String(why));
+  h = boot({});
+  const r = h.ask({ action: 'goto', why: 'tool', to: { x: 301, y: 201 } });
+  assert.ok(!r.ok && /offset first/.test(r.error));
+  assert.strictEqual(boot({}).ask({ action: 'goto', why: 'crosshair', to: { x: 301, y: 201 } }).ok, true, 'the crosshair needs no offset');
+  assert.deepStrictEqual(h.sent, []);
+});
+test('go to: never further than 400 mm in an axis, never Z, never while busy, and a second line too soon is refused', () => {
+  let h = boot(CALIBRATED);
+  assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 300 + 400.001, y: 200 } }).ok, false);
+  assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 300, y: 200 - 401 } }).ok, false);
+  assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 700, y: -200 } }).ok, true, '400 mm exactly is allowed');
+  assert.ok(!/Z/.test(h.sent[0].line.replace('G21', '')), h.sent[0].line);
+  h.now += 100;
+  assert.ok(/a moment ago/.test(h.ask({ action: 'goto', why: 'crosshair', to: { x: 301, y: 200 } }).error));
+  h.now += 300;
+  assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 301, y: 200 } }).ok, true);
+  for (const state of [Object.assign({}, IDLE, { machineStatus: 'Run' }), Object.assign({}, IDLE, { jobStatus: 'running' }), Object.assign({}, IDLE, { jobStatus: 'paused' }), Object.assign({}, IDLE, { connected: false }), Object.assign({}, IDLE, { machineStatus: 'Jog' })]) {
+    h = boot(CALIBRATED, state);
+    assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 301, y: 201 } }).ok, false, JSON.stringify(state));
+    assert.deepStrictEqual(h.sent, []);
+  }
+});
+test('go to: already there sends nothing; a bad point is refused', () => {
+  const h = boot(CALIBRATED);
+  assert.deepStrictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 300, y: 200 } }), { ok: true, dx: 0, dy: 0, command: '' });
+  for (const to of [null, {}, { x: 'a', y: 1 }, { x: Infinity, y: 1 }, { x: 1e12, y: 0 }, [1, 2]]) assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to }).ok, false, JSON.stringify(to));
+  assert.deepStrictEqual(h.sent, []);
+});
+test('zero at a point found in the picture: the tool there would read X0 Y0, the same in mm and inch mode', () => {
+  const h = boot(CALIBRATED);
+  const r = h.ask({ action: 'zero', target: 'at', point: { x: 250.5, y: 180.25 }, what: 'hole centre' });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.deepStrictEqual([r.x, r.y], [49.5, 19.75]);
+  assert.strictEqual(h.sent.length, 1);
+  assert.ok(ZERO_LINE.test(h.sent[0].line));
+  assert.ok(Math.abs(evalWord(h.sent[0].line, 'X', true) - 49.5) < 1e-9 && Math.abs(evalWord(h.sent[0].line, 'X', false) - 49.5 / 25.4) < 1e-9);
+  assert.ok(/X\/Y zero at hole centre\)$/.test(h.sent[0].shown), h.sent[0].shown);
+  // Odd words from the window are cleaned for the console line.
+  h.now += 5000;
+  h.ask({ action: 'zero', target: 'at', point: { x: 250, y: 180 }, what: 'tag #7 <script>alert(1)</script>' + 'x'.repeat(80) });
+  assert.ok(!/[<>()]/.test(h.sent[1].shown.replace(/\(Spindle Camera: X\/Y zero at /, '').replace(/\)$/, '')), h.sent[1].shown);
+});
 
 test('move the tool over the crosshair point: one X/Y jog by minus the offset', () => {
   const h = boot(CALIBRATED);

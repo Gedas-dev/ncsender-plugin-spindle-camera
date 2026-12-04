@@ -1,0 +1,161 @@
+// The Vision page's own maths, one function at a time, with right and with odd input.
+// Nothing may throw, nothing may come back as a made-up number, and every refusal has to hold.
+// Usage: node tests/vision-unit.test.mjs
+import { SCV, truthLens, bedScene, render } from './vision-bed.mjs';
+
+let fails = 0, count = 0;
+const check = (ok, text, extra) => { count++; if (!ok) fails++; console.log((ok ? 'ok   ' : 'FAIL ') + text + (ok || extra === undefined ? '' : '\n     got: ' + JSON.stringify(extra))); };
+const safe = (f) => { try { return { v: f() }; } catch (e) { return { err: e && e.message || String(e) }; } };
+const rnd = SCV.rng(12345);
+const finite = (o) => JSON.stringify(o, (k, v) => (typeof v === 'number' && !isFinite(v) ? '__BAD__' : v)).indexOf('__BAD__') < 0;
+const img = (w, h, f) => { const d = new Uint8Array(w * h); for (let i = 0; i < d.length; i++) d[i] = f(i % w, (i / w) | 0); return { w, h, d }; };
+const lens = Object.assign(truthLens(), { z0: -30, d0: null });
+
+// ---- tags -------------------------------------------------------------------------------------
+{
+  const scene = bedScene(), g = render(scene, truthLens(), { x: 108, y: 95, z: -30 }, { ss: 1 });
+  const r = safe(() => SCV.findTags(g));
+  const ids = r.v ? r.v.map((t) => t.id).sort((a, b) => a - b) : [];
+  check(!r.err && ids.join(',') === '0,5', 'tags: the two tags in the picture are found, and nothing else', r.err || ids);
+  const odd = [img(1, 1, () => 0), img(8, 8, () => 255), img(64, 48, () => 128), img(320, 240, () => (rnd() * 256) | 0), img(320, 240, (x, y) => ((x >> 3) + (y >> 3)) & 1 ? 255 : 0), img(3, 900, () => 40)];
+  const res = odd.map((g2) => safe(() => SCV.findTags(g2)));
+  check(res.every((x) => !x.err && Array.isArray(x.v) && x.v.length === 0), 'tags: blank, noisy, chequered and one-pixel pictures give no tags and do not throw', res.map((x) => x.err || x.v.length));
+  // A tag code that is one bit off from no real code is not read as a tag.
+  check(SCV.tagGrid(0).length === 10 && SCV.tagGrid(586).length === 10 && !safe(() => SCV.tagGrid(587)).err, 'tags: the code table has 587 tags (0 to 586) and an unknown number does not throw');
+}
+
+// ---- picture calibration ------------------------------------------------------------------------
+{
+  const bad = [[], [{ pts: [] }], [{ m: [0, 0], pts: [[1, 1]] }, { m: [1, 0], pts: [[2, 1]] }]].map((o) => safe(() => SCV.fitPicture(o, 1280, 720)));
+  check(bad.every((x) => !x.err && x.v && x.v.error), 'calibration: too few pictures is refused with a reason, not a made-up lens', bad);
+}
+
+// ---- find ---------------------------------------------------------------------------------------
+{
+  const plain = [img(640, 360, () => 128), img(640, 360, () => (rnd() * 256) | 0)];
+  const out = [];
+  for (const g of plain) for (const f of ['findCircle', 'findEdge', 'findCorner']) {
+    const r = safe(() => SCV[f](g, lens, 320, 180, { scale: 1 }));
+    out.push([f, r.err || (r.v && r.v.error ? 'refused' : 'answer:' + JSON.stringify(r.v).slice(0, 60))]);
+  }
+  check(out.every((o) => o[1] === 'refused'), 'find: a plain or noisy picture gives "nothing found" for hole, edge and corner', out);
+  const edges = [[-5, -5], [0, 0], [639, 359], [1e9, 3], [NaN, 4]].map(([u, v]) => safe(() => SCV.findCircle(plain[0], lens, u, v, {})));
+  check(edges.every((r) => !r.err && r.v && r.v.error), 'find: a click outside the picture or at its very edge is refused, not thrown', edges.map((r) => r.err || r.v));
+}
+
+// ---- trace --------------------------------------------------------------------------------------
+{
+  const empty = { x0: 0, y0: 0, cell: 0.1, gw: 20, gh: 20, v: new Float32Array(400).fill(NaN) };
+  const flat = { x0: 0, y0: 0, cell: 0.1, gw: 20, gh: 20, v: new Float32Array(400).fill(90) };
+  const r1 = safe(() => SCV.trace(empty, {})), r2 = safe(() => SCV.trace(flat, {}));
+  check(!r1.err && !r2.err && finite(r1.v) && finite(r2.v), 'trace: a map with no pictures and a map of one colour do not throw or give made-up numbers', [r1, r2]);
+  const lst = (x) => (Array.isArray(x) ? x : (x && x.paths) || []);
+  check(lst(r1.v).length === 0 && lst(r2.v).length === 0, 'trace: and they give no outlines', [lst(r1.v).length, lst(r2.v).length]);
+  // A 10 mm dark square in a light field: one closed outline of 100 mm2 (corners lose a little).
+  const sq = { x0: 0, y0: 0, cell: 0.05, gw: 300, gh: 300, v: new Float32Array(90000) };
+  for (let j = 0; j < 300; j++) for (let i = 0; i < 300; i++) sq.v[j * 300 + i] = i >= 50 && i < 250 && j >= 50 && j < 250 ? 30 : 220;
+  const r3 = lst(safe(() => SCV.trace(sq, { dark: true, minArea: 0.1 })).v);
+  const A = r3.length ? Math.abs(SCV.area(r3[0].pts)) : 0, xs = r3.length ? r3[0].pts.map((p) => p[0]) : [0];
+  check(r3.length === 1 && r3[0].closed && Math.abs(A - 100) < 0.5 && Math.abs(Math.max(...xs) - Math.min(...xs) - 10) < 0.02, 'trace: a 10 x 10 mm square comes back as one closed outline, 10 mm wide and within 0.5 % of 100 mm2', [r3.length, A]);
+}
+
+// ---- toolpaths ----------------------------------------------------------------------------------
+{
+  const odd = [[], [{ pts: [[0, 0], [1, 1]], closed: true }], [{ pts: [[0, 0], [0, 0], [0, 0]], closed: true }], [{ pts: [[0, 0], [10, 10], [10, 0], [0, 10]], closed: true }], [{ pts: [[0, 0], [5, 0]], closed: false }]];
+  const res = [];
+  for (const p of odd) for (const side of ['outside', 'inside', 'on']) for (const r of [0, 1.5, -1, NaN, 1e6]) res.push(safe(() => SCV.toolLoops(p, side, r, {})));
+  check(res.every((x) => !x.err && Array.isArray(x.v) && finite(x.v)), 'toolpath: empty, two-point, zero-size, crossed and open outlines with odd tool sizes never throw or give made-up numbers', res.filter((x) => x.err).slice(0, 3));
+  const sqr = [{ pts: [[0, 0], [20, 0], [20, 10], [0, 10]], closed: true }];
+  const out = SCV.toolLoops(sqr, 'outside', 1.5, {}), inn = SCV.toolLoops(sqr, 'inside', 1.5, {});
+  const bb = (l) => { const xs = l.flatMap((q) => q.pts.map((p) => p[0])), ys = l.flatMap((q) => q.pts.map((p) => p[1])); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map((v) => Math.round(v * 100) / 100); };
+  const bo = bb(out), bi = bb(inn);
+  check(Math.abs(bo[0] + 1.5) < 0.06 && Math.abs(bo[1] - 21.5) < 0.06 && Math.abs(bi[0] - 1.5) < 0.06 && Math.abs(bi[3] - 8.5) < 0.06, 'toolpath: a 20 x 10 mm square with a 3 mm tool runs 1.5 mm outside it, or 1.5 mm inside', [bo, bi]);
+  const big = SCV.toolLoops([{ pts: [[0, 0], [2, 0], [2, 2], [0, 2]], closed: true }], 'inside', 1.5, {});
+  check(big.length === 0, 'toolpath: a hole smaller than the tool gives no path inside it', big.length);
+  const huge = SCV.toolLoops(sqr, 'outside', 60, {}), wide = SCV.toolLoops([{ pts: [[0, 0], [5000, 0], [5000, 5000], [0, 5000]], closed: true }], 'outside', 1.5, {});
+  check(huge.length === 0 && huge.error && wide.length === 0 && wide.error, 'toolpath: a tool over 100 mm or an outline too large to work on is refused with a reason', [huge.error, wide.error]);
+}
+
+// ---- profile G-code -----------------------------------------------------------------------------
+{
+  const loop = [{ pts: [[0, 0], [40, 0], [40, 20], [0, 20]], closed: true }];
+  const base = { depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, tool: 3.175, tabs: 0, tabW: 4, tabH: 1, side: 'outside' };
+  const refuse = [{ depth: 0 }, { depth: 101 }, { depth: 'x' }, { step: 0 }, { step: -1 }, { feed: 0 }, { plunge: NaN }, { safe: 0 }, { safe: 101 }];
+  const r = refuse.map((o) => safe(() => SCV.profileGcode(loop, [0, 0], Object.assign({}, base, o))));
+  check(r.every((x) => !x.err && x.v.error), 'cut: a depth, pass, feed or safe height out of range is refused', r.map((x) => x.err || x.v.error || 'made a program'));
+  check(SCV.profileGcode([], [0, 0], base).error, 'cut: nothing to cut is refused');
+  const g = SCV.profileGcode(loop, [0, 0], base).text.split('\n');
+  const zs = g.filter((l) => /^G1 Z/.test(l)).map((l) => parseFloat(l.slice(4)));
+  check(Math.min(...zs) === -3 && zs.includes(-1) && zs.includes(-2), 'cut: 3 mm deep in 1 mm passes goes to -1, -2 and -3', zs);
+  const firstXY = g.findIndex((l) => /^G[01] X/.test(l)), firstZ = g.findIndex((l) => /^G0 Z/.test(l));
+  check(firstZ >= 0 && firstZ < firstXY && g[firstZ] === 'G0 Z5.000', 'cut: the program goes up to the safe height before any X/Y move', [g[firstZ], firstZ, firstXY]);
+  check(g.includes('M5') && g[g.length - 2] === 'M30' && !g.some((l) => /G28|G30|G10|G92|G53/.test(l)), 'cut: the spindle stops at the end and the program never homes or changes offsets');
+  // With tabs: every X/Y cut after a change of height carries the cutting feed again.
+  const t = SCV.profileGcode(loop, [0, 0], Object.assign({}, base, { tabs: 4, tabH: 1.5 })).text.split('\n');
+  let feed = null, slow = 0, lifts = 0;
+  for (const l of t) {
+    const f = /F(\d+)/.exec(l); if (f) feed = +f[1];
+    if (/^G1 Z/.test(l)) lifts++;
+    if (/^G1 X/.test(l) && feed !== base.feed) slow++;
+  }
+  check(lifts > 6 && slow === 0, 'cut: with tabs, the cut after going over a tab is at the cutting feed, not the plunge feed', { lifts, slow });
+  const tabTop = t.filter((l) => /^G1 Z-1\.500/.test(l)).length;
+  check(tabTop >= 4, 'cut: four tabs 1.5 mm high are left on the last pass', tabTop);
+  const sh = SCV.profileGcode(loop, [10, -5], base).text;
+  check(/G0 X10\.000 Y-5\.000/.test(sh), 'cut: the outline is moved by the picture-to-work shift');
+}
+
+// ---- align --------------------------------------------------------------------------------------
+{
+  let worst = 0;
+  for (let k = 0; k < 200; k++) {
+    const rot = (rnd() - 0.5) * 360, tx = (rnd() - 0.5) * 400, ty = (rnd() - 0.5) * 400, T = { rot, tx, ty };
+    const d = [[rnd() * 100, rnd() * 100], [rnd() * 100 + 120, rnd() * 100]], a = d.map((p) => SCV.turnPoint(T, p[0], p[1]));
+    const f = SCV.alignTwo(d, a), q = SCV.turnPoint(f, 33, 44), q0 = SCV.turnPoint(T, 33, 44);
+    worst = Math.max(worst, Math.hypot(q[0] - q0[0], q[1] - q0[1]));
+  }
+  check(worst < 1e-6, 'align: two points give back any turn and shift exactly (200 random cases)', worst);
+  check(SCV.alignTwo([[0, 0], [0.5, 0]], [[0, 0], [0.5, 0]]).error, 'align: two points closer than 1 mm are refused');
+  const one = SCV.alignOne([10, 0], 0, [20, 5], 90), p = SCV.turnPoint(one, 10, 0), p2 = SCV.turnPoint(one, 11, 0);
+  check(Math.hypot(p[0] - 20, p[1] - 5) < 1e-9 && Math.abs(p2[0] - 20) < 1e-9 && Math.abs(p2[1] - 6) < 1e-9, 'align: one point and its angle lands the point and turns the direction');
+}
+
+// ---- moving a program ---------------------------------------------------------------------------
+{
+  const T = { rot: 90, tx: 10, ty: 0 };
+  const refused = ['G92 X0 Y0', 'G92 Z0', 'G10 L2 P1 Z0', 'G52 Z1', 'G10 L20 P1 X0', 'G52 X5', 'G68 X0 Y0 R30', 'G1 X#1 Y0', 'G1 X[1+2] Y0', 'O100 sub', 'G28 X0 Y0', 'G30 X1', 'G18\nG0 X0 Y0 Z0\nG2 X10 Z0 I5 K0', 'G0 X5\nG1 Y3', 'G1 X1 Y2 @3'];
+  const r = refused.map((p) => safe(() => SCV.moveProgram(p, T)));
+  check(r.every((x) => !x.err && x.v.error), 'program: offsets, variables, expressions, subprograms, homing through a point, arcs off the X/Y plane and a first move without both axes are refused', r.map((x, i) => refused[i] + ' -> ' + (x.err || x.v.error || 'turned')));
+  const ok = SCV.moveProgram('G21 G90\nG0 X10 Y0 (start)\nG2 X0 Y10 I-10 J0 ; arc\nG91 G1 X5\nG28\nG53 G0 Z-1\nM30', T);
+  const L = ok.text.split('\n');
+  check(!ok.error && L[1] === 'G0 X10.000 Y10.000 (start)' && L[2] === 'G2 X0.000 Y0.000 I0.000 J-10.000 ; arc' && L[3] === 'G91 G1 X0.000 Y5.000' && L[4] === 'G28' && L[5] === 'G53 G0 Z-1', 'program: moves, arc centres and relative moves turn; comments, G28 and G53 lines stay as they were', L);
+  const inch = SCV.moveProgram('G20 G90\nG0 X1 Y1', { rot: 0, tx: 25.4, ty: 0 }).text.split('\n')[1];
+  check(inch === 'G0 X2.0000 Y1.0000', 'program: an inch program is shifted in inches', inch);
+  const rr = SCV.moveProgram('G0 X0 Y0\nG2 X10 Y0 R5', { rot: 30, tx: 0, ty: 0 }).text.split('\n')[1];
+  check(/R5$/.test(rr), 'program: an R arc keeps its radius when turned', rr);
+  const canned = SCV.moveProgram('G0 X0 Y0 Z5\nG81 X10 Y10 Z-2 R1 F100\nX20 Y10\nG80', { rot: 0, tx: 5, ty: 5 }).text.split('\n');
+  check(canned[1] === 'G81 X15.000 Y15.000 Z-2 R1 F100' && canned[2] === 'X25.000 Y15.000', 'program: drilling holes move, their depth and retract stay', canned);
+  // Odd text: never throws.
+  const chars = 'GXYZIJKRFSMT0123456789.-+ ()%;#[]\n\t\r';
+  let thrown = 0;
+  for (let k = 0; k < 2000; k++) {
+    let s = ''; const n = (rnd() * 60) | 0; for (let i = 0; i < n; i++) s += chars[(rnd() * chars.length) | 0];
+    const t = { rot: (rnd() - 0.5) * 720, tx: (rnd() - 0.5) * 1000, ty: (rnd() - 0.5) * 1000 };
+    const a = safe(() => SCV.moveProgram(s, t)), b = safe(() => SCV.programLines(s, {}));
+    if (a.err || b.err || (a.v && !a.v.error && /NaN|Infinity/.test(a.v.text))) thrown++;
+  }
+  check(thrown === 0, 'program: 2000 random scraps of G-code never throw and never write NaN', thrown);
+}
+
+// ---- files --------------------------------------------------------------------------------------
+{
+  const p = [{ pts: [[0, 0], [10, 0], [10, 5]], closed: true }, { pts: [[1, 1], [2, 2]], closed: false }];
+  const d = SCV.dxf(p, [0, 0]), s = SCV.svg(p, [0, 0]);
+  check(/SECTION/.test(d) && /EOF\s*$/.test(d) && (d.match(/POLYLINE/g) || []).length === 2, 'files: the DXF has one polyline per outline and ends properly');
+  check(/^<\?xml|^<svg/.test(s.trim()) && /viewBox/.test(s) && (s.match(/<path/g) || []).length === 2, 'files: the SVG has one path per outline and a size in mm');
+  const e = [safe(() => SCV.dxf([], [0, 0])), safe(() => SCV.svg([], [0, 0]))];
+  check(e.every((x) => !x.err && typeof x.v === 'string' && !/NaN|Infinity/.test(x.v)), 'files: no outlines still gives a valid empty file', e);
+}
+
+console.log('\n' + (count - fails) + ' of ' + count + ' vision unit checks passed.');
+process.exit(fails ? 1 : 0);

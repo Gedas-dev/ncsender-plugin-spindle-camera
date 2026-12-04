@@ -18,7 +18,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.6.0';
+var SC_VERSION = '0.7.0';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -27,6 +27,11 @@ var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (d
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
 var SC_MOVE_FEED = 1500;       // mm/min for the X/Y move
 var SC_MAX_MOVE_MM = 400;      // a camera offset is never larger than this
+var SC_GOTO_GAP_MS = 250;      // two "go to" lines at least this far apart (the window waits for idle in between)
+var SC_GOTO_FEED = 1500;       // mm/min for a "go to" in X and Y
+var SC_GOTO_WHY = { crosshair: 'crosshair to the point', tool: 'tool to the point', calibrate: 'picture for the scale', trace: 'picture for the trace', back: 'back to the start', tags: 'picture for the tags' };
+var SC_TAG_SIZES = [10, 15, 20, 30, 40];   // mm, the black square of a printed tag
+var SC_SIDES = ['outside', 'inside', 'on'];
 // The jog buttons: the same line and the same first steps as ncSender's own jog panel.
 var SC_JOG_STEPS = [0.1, 1, 10];       // mm
 var SC_JOG_FEEDS = [500, 1000, 2000];  // mm/min (2000 is ncSender's own default)
@@ -64,6 +69,8 @@ var SC = {
   lastZeroAt: 0,
   lastMove: null,              // { at, target, dx, dy, command }
   lastMoveAt: 0,
+  lastGotoAt: 0,
+  lastGoto: null,
   lastJog: null,               // { at, dir, step, feed, command }
   lastJogAt: 0,
   held: null,                  // a jog that runs while a button is held: { id, dir, feed, at, keptAt, command }
@@ -124,6 +131,57 @@ function scOffset(raw) {
   };
 }
 
+// The picture calibration: how pixels become millimetres. Saved by the camera window.
+// Every number is checked; a calibration with anything out of place is dropped as a whole.
+function scLens(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  function fin(v, lo, hi) { return typeof v === 'number' && isFinite(v) && v >= lo && v <= hi; }
+  if (!fin(raw.w, 16, 10000) || !fin(raw.h, 16, 10000) || !fin(raw.n, 16, 10000)) return null;
+  if (!fin(raw.cx, -raw.w, 2 * raw.w) || !fin(raw.cy, -raw.h, 2 * raw.h) || !fin(raw.k1, -5, 5) || !fin(raw.k2, -5, 5)) return null;
+  if (!raw.g || typeof raw.g.length !== 'number' || raw.g.length !== 6) return null;
+  var g = [];
+  for (var i = 0; i < 6; i++) { if (!fin(raw.g[i], -1e5, 1e5)) return null; g.push(raw.g[i]); }
+  // The map must not squash the picture flat.
+  if (Math.abs(g[0] * g[3] - g[1] * g[2]) < 1e-6) return null;
+  return {
+    w: Math.round(raw.w), h: Math.round(raw.h), n: raw.n, cx: raw.cx, cy: raw.cy, k1: raw.k1, k2: raw.k2, g: g,
+    z0: fin(raw.z0, -SC_MAX_MM, SC_MAX_MM) ? raw.z0 : 0,                       // machine Z at calibration
+    d0: fin(raw.d0, 1, 2000) ? raw.d0 : null,                                    // camera to the surface then, if measured
+    tag: fin(raw.tag, 1, 500) ? raw.tag : null,                                  // the calibration tag's real size, mm
+    rms: fin(raw.rms, 0, 100) ? raw.rms : null,
+    max: fin(raw.max, 0, 100) ? raw.max : null,
+    at: fin(raw.at, 1, 1e15) ? raw.at : 0
+  };
+}
+
+// Settings of the Vision page: tag size, the trace and the cut. Anything out of range takes its default.
+function scVision(raw) {
+  if (!raw || typeof raw !== 'object') raw = {};
+  var c = raw.cut && typeof raw.cut === 'object' ? raw.cut : {};
+  var tag = typeof raw.tagSize === 'number' ? raw.tagSize : 20;
+  return {
+    tagSize: SC_TAG_SIZES.indexOf(tag) >= 0 ? tag : 20,
+    surface: Math.round(scNum(raw.surface, 0, -50, 200) * 1000) / 1000,    // how far the work surface is above the calibration surface, mm
+    dark: raw.dark !== false,                                              // trace: the part is darker than what is round it
+    minArea: Math.round(scNum(raw.minArea, 2, 0, 10000) * 100) / 100,      // mm2: smaller outlines are left out
+    cut: {
+      side: SC_SIDES.indexOf(c.side) >= 0 ? c.side : 'outside',
+      tool: Math.round(scNum(c.tool, 3.175, 0.1, 50) * 1000) / 1000,
+      depth: Math.round(scNum(c.depth, 3, 0.05, 100) * 1000) / 1000,
+      step: Math.round(scNum(c.step, 1, 0.05, 50) * 1000) / 1000,
+      feed: Math.round(scNum(c.feed, 800, 10, 20000)),
+      plunge: Math.round(scNum(c.plunge, 200, 10, 20000)),
+      safe: Math.round(scNum(c.safe, 5, 0.5, 100) * 1000) / 1000,
+      rpm: Math.round(scNum(c.rpm, 18000, 0, 100000)),
+      leave: Math.round(scNum(c.leave, 0, -5, 5) * 1000) / 1000,
+      tabs: Math.round(scNum(c.tabs, 0, 0, 12)),
+      tabW: Math.round(scNum(c.tabW, 4, 0.5, 50) * 1000) / 1000,
+      tabH: Math.round(scNum(c.tabH, 1, 0.1, 50) * 1000) / 1000,
+      climb: c.climb !== false
+    }
+  };
+}
+
 function buildInitialConfig(raw) {
   if (!raw || typeof raw !== 'object') raw = {};
   var camera = typeof raw.camera === 'string' ? raw.camera.replace(/^\s+|\s+$/g, '') : '';
@@ -151,6 +209,8 @@ function buildInitialConfig(raw) {
     offset: scOffset(raw.offset),                             // null until the camera is calibrated
     toolMark: scXYZ(raw.toolMark),                            // step 1 of calibration, kept across a restart
     points: points,                                           // saved crosshair positions (machine X/Y)
+    lens: scLens(raw.lens),                                   // null until the picture is calibrated (Vision > Scale)
+    vision: scVision(raw.vision),
     float: raw.float === true,                                // the floating camera window; off until switched on
     floatSize: Math.round(scNum(raw.floatSize, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W))   // its width in pixels
   };
@@ -225,6 +285,13 @@ function scZeroValues(target, point, m) {
     if (!m.mpos) return { error: 'The machine position is not known.' };
     x = m.mpos.x - p.x + cfg.offset.x;
     y = m.mpos.y - p.y + cfg.offset.y;
+  } else if (target === 'at') {
+    // X0 Y0 goes where the tool would stand at machine position "point" (found in the picture by the window).
+    var t = scXY(point);
+    if (!t) return { error: 'That point is not valid.' };
+    if (!m.mpos) return { error: 'The machine position is not known.' };
+    x = m.mpos.x - t.x;
+    y = m.mpos.y - t.y;
   } else {
     return { error: 'Unknown request.' };
   }
@@ -247,7 +314,7 @@ function scSetZero(payload, now) {
 
   var line = 'G10 L20 P0 ' + scWord('X', v.x) + ' ' + scWord('Y', v.y);
   var shown = 'G10 L20 P0 X' + scFmt(v.x) + ' Y' + scFmt(v.y) + ' (Spindle Camera: X/Y zero at ' +
-    (target === 'crosshair' ? 'crosshair' : 'saved point') + ')';
+    (target === 'crosshair' ? 'crosshair' : target === 'at' ? (scWhy(payload && payload.what) || 'point in the picture') : 'saved point') + ')';
   pluginContext.sendCommand(line, shown);
   SC.lastZeroAt = now;
   SC.lastZero = { at: now, target: target, x: v.x, y: v.y, command: shown };
@@ -294,6 +361,38 @@ function scMove(payload, now) {
   SC.lastMoveAt = now;
   SC.lastMove = { at: now, target: target, dx: v.dx, dy: v.dy, command: shown };
   return { ok: true, dx: v.dx, dy: v.dy, command: shown };
+}
+
+// A short description from the window, only letters, digits, spaces and a few signs, for the console line.
+function scWhy(v) {
+  if (typeof v !== 'string') return '';
+  var s = v.replace(/[^A-Za-z0-9 .,:#+\-]/g, '').replace(/^\s+|\s+$/g, '');
+  return s.length > 40 ? s.substring(0, 40) : s;
+}
+
+// Jogs X and Y so the machine stands at machine position x, y: the crosshair onto a point in the picture,
+// the tool over it, or the next picture of a calibration or a trace. X and Y only, never Z, at most
+// SC_MAX_MOVE_MM in each axis, only with the machine idle and no job.
+function scGoto(payload, now) {
+  var m = scMachine();
+  var why = scBlocked(m);
+  if (why) return { ok: false, error: why + ' The machine was not moved.' };
+  if (SC.lastGotoAt && now - SC.lastGotoAt < SC_GOTO_GAP_MS && now >= SC.lastGotoAt) return { ok: false, error: 'A move was sent a moment ago. Nothing more was sent.' };
+  var reason = payload && SC_GOTO_WHY.hasOwnProperty(payload.why) ? payload.why : '';
+  if (!reason) return { ok: false, error: 'Unknown request.' };
+  if (reason === 'tool' && !(SC.cfg && SC.cfg.offset)) return { ok: false, error: 'Calibrate the camera offset first (Camera > Calibrate).' };
+  var p = scXY(payload && payload.to);
+  if (!p) return { ok: false, error: 'That point is not valid.' };
+  var dx = scCoord(p.x - m.mpos.x), dy = scCoord(p.y - m.mpos.y);
+  if (dx === null || dy === null) return { ok: false, error: 'That point is not valid.' };
+  if (Math.abs(dx) > SC_MAX_MOVE_MM || Math.abs(dy) > SC_MAX_MOVE_MM) return { ok: false, error: 'That is more than ' + SC_MAX_MOVE_MM + ' mm away, so the move was refused.' };
+  if (Math.abs(dx) < 0.0005 && Math.abs(dy) < 0.0005) return { ok: true, dx: 0, dy: 0, command: '' };
+  var line = '$J=G91 G21 X' + scFmt(dx) + ' Y' + scFmt(dy) + ' F' + SC_GOTO_FEED;
+  var shown = line + ' (Spindle Camera: ' + SC_GOTO_WHY[reason] + ')';
+  pluginContext.sendCommand(line, shown);
+  SC.lastGotoAt = now;
+  SC.lastGoto = { at: now, why: reason, dx: dx, dy: dy, command: shown };
+  return { ok: true, dx: dx, dy: dy, command: shown };
 }
 
 // One X or Y jog step, like a press on ncSender's own jog panel. Only the
@@ -503,6 +602,10 @@ function onRequest(payload) {
     try { return scMove(payload, now); }
     catch (e2) { return { ok: false, error: 'Could not move: ' + String(e2 && e2.message ? e2.message : e2) }; }
   }
+  if (action === 'goto') {
+    try { return scGoto(payload, now); }
+    catch (e6) { return { ok: false, error: 'Could not move: ' + String(e6 && e6.message ? e6.message : e6) }; }
+  }
   if (action === 'jog') {
     try { return scJog(payload, now); }
     catch (e4) { return { ok: false, error: 'Could not jog: ' + String(e4 && e4.message ? e4.message : e4) }; }
@@ -535,6 +638,7 @@ function scStatus(now) {
     calibrated: !!(SC.cfg && SC.cfg.offset),
     lastZero: SC.lastZero,
     lastMove: SC.lastMove,
+    lastGoto: SC.lastGoto || null,
     lastJog: SC.lastJog,
     held: SC.held ? { id: SC.held.id, dir: SC.held.dir } : null,
     lastHeldStop: SC.lastHeldStop,

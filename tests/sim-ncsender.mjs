@@ -30,7 +30,7 @@ export function makeFirmware({ version = '0.4', project = 'cnc_cam', min = 300, 
   return b;
 }
 
-export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, frame = null } = {}) {
+export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, frame = null, cameraHost = '127.0.0.1' } = {}) {
   const sim = {
     settings: {},                                   // what ncSender has saved for the plugin
     state: { connected: true, machineStatus: 'Idle', jobStatus: null, mpos: { x: 100, y: 100, z: -30 }, wco: { x: 0, y: 0, z: 0 } },
@@ -228,7 +228,24 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       sim.updateCalls = (sim.updateCalls || 0) + 1;
       setTimeout(() => sim.updateFails ? json(res, 400, { error: 'download failed' }) : json(res, 200, { success: true }), 1200); return;
     }
-    if (p === '/api/server-state') { json(res, 200, { jobLoaded: sim.job ? { status: sim.job } : null }); return; }
+    if (p === '/api/server-state' && sim.stateDown) { res.writeHead(500); res.end('busy'); return; }
+    if (p === '/api/server-state') { json(res, 200, { jobLoaded: sim.job || sim.program ? { status: sim.job || 'idle', filename: sim.program ? sim.program.name : '' } : null }); return; }
+    // The loaded program, as ncSender keeps it: download it, or load a new one in its place (Trace and Align).
+    if (p === '/api/gcode-files/current/download') {
+      if (!sim.program) { res.writeHead(404); res.end('No file loaded'); return; }
+      res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(sim.program.text); return;
+    }
+    if (p === '/api/gcode-files/load-temp' && req.method === 'POST') {
+      let body = ''; req.on('data', (c) => { body += c; });
+      req.on('end', () => {
+        let b = null; try { b = JSON.parse(body); } catch (e) { b = null; }
+        if (!b || typeof b.content !== 'string' || typeof b.filename !== 'string') { res.writeHead(400); res.end('Content and filename are required'); return; }
+        sim.loads = (sim.loads || []).concat([{ name: b.filename, text: b.content }]);
+        sim.program = { name: b.filename, text: b.content };
+        json(res, 200, { success: true });
+      });
+      return;
+    }
     json(res, 404, { error: 'not found' });
   });
 
@@ -327,7 +344,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
   });
 
   return new Promise((resolve) => {
-    server.listen(port, '127.0.0.1', () => cameraPage.listen(cameraPagePort, '127.0.0.1', () => camera.listen(cameraPort, '127.0.0.1', () => resolve({
+    server.listen(port, '127.0.0.1', () => cameraPage.listen(cameraPagePort, cameraHost, () => camera.listen(cameraPort, cameraHost, () => resolve({
       sim, url: `http://127.0.0.1:${port}/`,
       setFrame: (f) => { frame = f; },
       restart: loadPlugin,
