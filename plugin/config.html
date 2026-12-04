@@ -14,6 +14,17 @@
   #sc-root button { margin: 0; box-shadow: none; text-transform: none; letter-spacing: normal; min-height: 0; min-width: 0; line-height: 1.2; }
   #sc-root button:hover { opacity: 1; }
   #sc-root .sc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 18px; border-bottom: 1px solid var(--sc-line); }
+  /* The top bar, the same in every plugin: the name on the left, the page switch and a big Close on the right. */
+  #sc-root .sc-head { background: var(--color-surface-muted, #1c252e); }
+  #sc-root .sc-btn.sc-close { min-height: 44px; padding: 0 1.4em; font-size: calc(0.95 * var(--sc-f)); }
+  @media (max-width: 700px) {
+    #sc-root .sc-head .sc-title { flex: 1; order: 0; }
+    #sc-root .sc-head .sc-sub { display: none; }
+    #sc-root .sc-btn.sc-close { order: 1; }
+    #sc-root .sc-head .sc-pages { order: 2; flex: 1 1 100%; }
+    #sc-root .sc-head .sc-pages button { flex: 1; justify-content: center; }
+    #sc-root .sc-head .sc-bar { order: 3; }
+  }
   #sc-root .sc-head .sc-title { font-size: calc(1.08 * var(--sc-f)); font-weight: 800; white-space: nowrap; }
   #sc-root .sc-head .sc-sub { flex: 1; min-width: 0; font-size: calc(0.86 * var(--sc-f)); color: var(--color-text-secondary, #9aa7b3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #sc-root .sc-left { display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; min-height: 0; }
@@ -315,6 +326,7 @@
       <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
       <span class="sc-pos" id="sc-pos" title="Machine position"></span>
     </div>
+    <button class="sc-btn sc-primary sc-close" id="sc-close" type="button">Close</button>
   </div>
 
   <div class="scd" id="scd" hidden>
@@ -582,7 +594,6 @@
     </div>
     <button class="sc-btn sc-act" id="sc-point-add" type="button">Save this point</button>
     <button class="sc-btn sc-primary sc-act" id="sc-zero-cross" type="button">Set X/Y zero at the crosshair</button>
-    <button class="sc-btn" id="sc-close" type="button">Close</button>
   </div>
 </div>
 

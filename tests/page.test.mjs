@@ -104,8 +104,8 @@ const lay = await page.evaluate(() => {
     fits: root.bottom <= window.innerHeight + 1,
     ncHeader: getComputedStyle(document.querySelector('.plugin-dialog-header')).display,
     footAtBottom: Math.abs(foot.bottom - root.bottom) < 2,
-    inFoot: ['sc-point-add', 'sc-zero-cross', 'sc-close', 'sc-snap', 'sc-confirm', 'sc-msg'].map((id) => document.getElementById(id).closest('#sc-foot') !== null),
-    closeLast: document.getElementById('sc-foot').lastElementChild.id,
+    inFoot: ['sc-point-add', 'sc-zero-cross', 'sc-snap', 'sc-confirm', 'sc-msg'].map((id) => document.getElementById(id).closest('#sc-foot') !== null),
+    closeTop: [document.getElementById('sc-close').closest('.sc-head') !== null, document.querySelector('.sc-head').lastElementChild.id, Math.round(r('sc-close').height) >= 44, r('sc-close').right > root.right - 40],
     mapCorner: (() => { const side = r('sc-root').right, foot = r('sc-foot').top; return side - map.right < 20 && foot - map.bottom < 20 && map.left > stage.right; })(),
     mapSmall: map.width < 0.4 * root.width && map.width * map.height < 0.35 * stage.width * stage.height,
     gap: [Math.round(root.left), Math.round(window.innerWidth - root.right), Math.round(root.top), Math.round(window.innerHeight - root.bottom)],
@@ -120,8 +120,8 @@ check('ncSender\'s dialog styles do not leak in', await page.evaluate(() => {
   const root = document.getElementById('sc-root').getBoundingClientRect();
   return [cs('#sc-close').backgroundColor, cs('#sc-tab-zero').backgroundColor, cs('#sc-zero-cross').backgroundColor, cs('#sc-close').borderTopWidth, parseFloat(cs('#sc-pane-view h4:nth-of-type(2)').marginTop) > 8,
     cs('.plugin-dialog-container').maxHeight, cs('.plugin-dialog-container').borderTopLeftRadius, root.height > 0.9 * window.innerHeight];
-}), ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgb(26, 188, 156)', '1px', true, 'none', '16px', true]);
-check('layout: the buttons are in a bar at the bottom, Close last', [lay.footAtBottom, lay.inFoot, lay.closeLast], [true, [true, true, true, true, true, true], 'sc-close']);
+}), ['rgb(26, 188, 156)', 'rgba(0, 0, 0, 0)', 'rgb(26, 188, 156)', '1px', true, 'none', '16px', true]);
+check('layout: the action buttons are in a bar at the bottom; Close is big, at the top right, as in every plugin', [lay.footAtBottom, lay.inFoot, lay.closeTop], [true, [true, true, true, true, true], [true, 'sc-close', true, true]]);
 check('layout: the motion window is small, in the bottom corner of the side column', [lay.mapCorner, lay.mapSmall], [true, true]);
 check('layout: a gap all round, the same on every side', [lay.gap[0] === lay.gap[1], lay.gap[2] === lay.gap[3], lay.gap[0] === lay.gap[2], lay.gap[0] >= 8 && lay.gap[0] <= 34], [true, true, true, true]);
 check('layout: the position is one line under the picture, and the picture gets the height', [lay.strip, lay.pictureShare >= 70], [[true, true], true]);
@@ -436,7 +436,7 @@ const screenAt = async (w, h) => {
       inScreen: root.right <= window.innerWidth + 1 && root.bottom <= window.innerHeight + 1 && document.documentElement.scrollHeight <= window.innerHeight + 2,
       noSideways: document.documentElement.scrollWidth <= window.innerWidth + 2,
       pictureBiggest: stage.width * stage.height > 2.5 * motion.width * motion.height,
-      close: Math.round(box('#sc-close').height),
+      close: Math.round(box('#sc-zero-cross').height),
       full: (() => { const g = [root.left, window.innerWidth - root.right, root.top, window.innerHeight - root.bottom].map(Math.round); return g[0] === g[1] && g[2] === g[3] && g[0] === g[2] && g[0] >= 8 && g[0] <= 34; })(),   // the screen but for an even gap
       gap: Math.round(root.left),
       scrollsInside: document.getElementById('sc-root').scrollHeight > document.getElementById('sc-root').clientHeight + 2
@@ -469,7 +469,7 @@ await page.reload({ waitUntil: 'domcontentloaded' });
 await page.waitForSelector('#sc-root');
 await waitText('sc-cam-text', /Camera live/);
 await waitText('sc-mach-text', /Idle/);
-check('mouse screen: buttons keep their normal size', await page.evaluate(() => [matchMedia('(pointer: coarse)').matches, document.querySelector('#sc-close').getBoundingClientRect().height < 44]), [false, true]);
+check('mouse screen: buttons keep their normal size', await page.evaluate(() => [matchMedia('(pointer: coarse)').matches, document.querySelector('#sc-zero-cross').getBoundingClientRect().height < 44]), [false, true]);
 
 // ---- Light theme, and a narrow window -----------------------------------------
 await tab('view');
