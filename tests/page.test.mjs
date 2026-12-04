@@ -734,6 +734,60 @@ check('camera firmware: the older chip got the file made for it', [await text('s
 fwm.build = 'rev3'; fwm.chipRevision = 301; fwm.version = '0.3'; fwm.uploads = [];
 await waitText('sc-cam-text', /Camera live/, 15000);
 
+// ---- Devices: the camera laid out like ncSender's Accessories window, with the same update -------------
+const sentBeforeDevices = sim.sent.length;
+publish('0.4');
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+await page.click('#sc-pages button[data-page="devices"]');
+await page.waitForFunction(() => /Update to v0\.4/.test(document.getElementById('scd-go').textContent), { timeout: 8000 });
+const devState = () => page.evaluate(() => ({
+  chips: document.getElementById('scd-chips').textContent, go: document.getElementById('scd-go').textContent, goOff: document.getElementById('scd-go').disabled,
+  grid: getComputedStyle(document.querySelector('.sc-grid')).display, acts: ['sc-point-add', 'sc-zero-cross'].map((id) => getComputedStyle(document.getElementById(id)).display),
+  close: getComputedStyle(document.getElementById('sc-close')).display !== 'none', confirm: document.getElementById('scd-confirm').hidden,
+  pill: document.getElementById('sc-pages-pill').hidden ? '' : document.getElementById('sc-pages-pill').textContent,
+  hiddenSeen: Array.from(document.querySelectorAll('#sc-root [hidden]')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id || e.className) }));
+let ds = await devState();
+check('devices: the camera with its firmware and the update on offer; the camera page and its machine buttons are put away, Close stays',
+  [ds.chips, ds.go, ds.goOff, ds.grid, ds.acts, ds.close, ds.pill, ds.hiddenSeen], ['ConnectedESP32-P4 v3.0+Firmware 0.3', 'Update to v0.4', false, 'none', ['none', 'none'], true, '↑', []]);
+await shot('30-devices');
+await page.click('#scd-go');
+check('devices: Update asks first, inside the window', [await page.$eval('#scd-confirm', (e) => e.hidden), await text('scd-confirm-title'), fwm.uploads.length], [false, 'Update the camera to 0.4?', 0]);
+await page.click('#scd-cancel');
+await sleep(300);
+check('devices: Cancel sends nothing', [await page.$eval('#scd-confirm', (e) => e.hidden), fwm.uploads.length, sim.site.asked.filter((n) => /app\.bin/.test(n)).length], [true, 0, 0]);
+Object.assign(sim.state, { machineStatus: 'Run', jobStatus: 'running' });
+await sleep(1200);
+ds = await devState();
+check('devices: while a job runs Update is off and says why', [ds.goOff, await text('scd-fw-note')], [true, 'A job is running or paused. Update the camera when no job is running.']);
+await page.$eval('#scd-go', (e) => { e.disabled = false; e.click(); });
+check('devices: a forced press during a job opens nothing', await page.$eval('#scd-confirm', (e) => e.hidden), true);
+Object.assign(sim.state, { machineStatus: 'Idle', jobStatus: null });
+await sleep(1200);
+await page.click('#scd-go');
+Object.assign(sim.state, { machineStatus: 'Run', jobStatus: 'running' });
+await sleep(1200);
+check('devices: a job that starts while the question is open closes it', await page.$eval('#scd-confirm', (e) => e.hidden), true);
+Object.assign(sim.state, { machineStatus: 'Idle', jobStatus: null });
+await sleep(1200);
+await page.click('#scd-go');
+await page.click('#scd-yes');
+await page.click('#scd-yes').catch(() => {});
+await sleep(400);
+await shot('31-devices-updating');
+await waitText('sc-msg', /now runs firmware|did not|not finish|lost|went back/, 30000);
+await sleep(300);
+check('devices: the update ran once, the same way as from the Camera tab, and the page shows it done',
+  [await text('sc-msg'), fwm.uploads.length, fwm.version, await page.$eval('#scd-run', (e) => e.hidden), /Done/.test(await text('scd-run')), await text('scd-go')],
+  ['The camera now runs firmware 0.4.', 1, '0.4', false, true, 'Up to date']);
+await shot('32-devices-done');
+await page.click('#sc-pages button[data-page="camera"]');
+await sleep(300);
+check('devices: back on the camera page everything is where it was', [await page.$eval('.sc-grid', (e) => getComputedStyle(e).display), await page.$eval('#sc-zero-cross', (e) => getComputedStyle(e).display !== 'none'), await page.$eval('#scd', (e) => e.hidden)], ['grid', true, true]);
+check('devices: nothing was sent to the machine', sim.sent.slice(sentBeforeDevices).map((x) => x.line), []);
+fwm.version = '0.3'; fwm.uploads = []; fwm.running = 'ota_0';
+await waitText('sc-cam-text', /Camera live/, 15000);
+
 // Not while a job runs, and not when that is not known.
 publish('0.4');
 await reopenSetup();

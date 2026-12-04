@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.3.3** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.4.0** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair.
 
@@ -34,14 +34,16 @@ Under **Colour**, put white paper under the crosshair and press **Set white bala
 
 ## Camera firmware over Wi-Fi
 
-![Look for new firmware, press Update, and the camera restarts with the new firmware](docs/demo-firmware.gif)
+Choose **Devices** at the top. Like ncSender's own Accessories window, it shows the camera with a green dot when it answers, its connection, the firmware it runs and the newest one, and its chip and firmware space. **Update to v…** asks first, then shows the download, the sending and the restart until the camera is back on the new firmware. Updates wait while a job is running. The same update is still under **Camera** as **Look for new firmware** and **Update the camera**.
 
-Under **Camera**, press **Look for new firmware**, then **Update the camera**. The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
+![The Devices page: the spindle camera on the left with its dot, its firmware 0.3 and 0.4 on offer. Update is confirmed, and the page shows the sending and the restart, then the camera on 0.4.](docs/demo-devices.gif)
+
+The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
 
 ## Install
 
 1. **Camera:** program a Waveshare ESP32-P4-Module-DEV-KIT-A with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). Another MJPEG camera works too.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.3.3.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.4.0.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

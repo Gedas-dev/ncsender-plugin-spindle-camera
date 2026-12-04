@@ -228,16 +228,119 @@
     #sc-root input[type="range"] { min-height: 32px; }
     #sc-root input[type="checkbox"] { width: 22px; height: 22px; }
   }
+  /* ---------- Devices: laid out like ncSender's own Accessories window ---------- */
+  #sc-root .sc-pages { display: flex; gap: 3px; padding: 3px; border-radius: 10px; border: 1px solid var(--sc-line); }
+  #sc-root .sc-pages button { font: inherit; font-size: 0.88em; font-weight: 600; border: 0; border-radius: 8px; padding: 0.45em 0.95em; cursor: pointer; background: transparent; color: var(--color-text-secondary, #9aa7b3); display: inline-flex; align-items: center; gap: 6px; }
+  #sc-root .sc-pages button[aria-selected="true"] { background: var(--color-surface-muted, #1c252e); color: var(--color-text-primary, #e8edf2); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+  #sc-root .scd-pill { flex: none; min-width: 16px; height: 16px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; padding: 0 4px; background: color-mix(in srgb, var(--color-accent, #1abc9c) 20%, transparent); color: var(--color-accent, #1abc9c); }
+  #sc-root .scd-pill.busy { background: color-mix(in srgb, #9aa7b3 18%, transparent); color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .scd { flex: 1; min-height: 0; display: grid; grid-template-columns: 15em minmax(0, 1fr); overflow: hidden; }
+  #sc-root .scd[hidden], #sc-root .scd [hidden], #sc-root .sc-pages [hidden] { display: none !important; }
+  #sc-root.sc-devices .sc-grid, #sc-root.sc-devices .sc-foot .sc-act, #sc-root.sc-devices .sc-foot .sc-why { display: none !important; }
+  #sc-root .sc-head .sc-sub { flex-basis: 0; }
+  #sc-root .scd-nav { display: flex; flex-direction: column; gap: 6px; padding: 16px 12px; border-right: 1px solid var(--sc-line); overflow-y: auto; min-width: 0; }
+  #sc-root .scd-nav button { display: flex; align-items: center; gap: 10px; padding: 0.65em 0.8em; width: 100%; min-width: 0; background: transparent; border: 0; border-radius: 8px; color: var(--color-text-secondary, #9aa7b3); font: inherit; font-size: 0.92em; text-align: left; cursor: pointer; }
+  #sc-root .scd-nav button[aria-selected="true"] { background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent, #1abc9c) 16%, transparent), color-mix(in srgb, var(--color-accent, #1abc9c) 8%, transparent)); color: var(--color-text-primary, #e8edf2); }
+  #sc-root .scd-nav .scd-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sc-root .scd-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9aa7b3; opacity: .35; }
+  #sc-root .scd-dot.on { background: #2ecc71; opacity: 1; } #sc-root .scd-dot.bad { background: #e5484d; opacity: 1; }
+  #sc-root .scd-main { min-width: 0; overflow-y: auto; display: flex; flex-direction: column; }
+  #sc-root .scd-hero { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 1.1em 1.4em; border-bottom: 1px solid var(--sc-line); }
+  #sc-root .scd-hero-text { flex: 1 1 14em; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  #sc-root .scd-hero h2 { margin: 0; font-size: 1.3em; }
+  #sc-root .scd-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  #sc-root .scd-chip { padding: 0.25em 0.65em; border-radius: 999px; font-size: 0.75em; font-weight: 600; white-space: nowrap; background: color-mix(in srgb, #9aa7b3 16%, transparent); }
+  #sc-root .scd-chip.ok { background: rgba(40, 167, 69, .18); color: #3ecf8e; } #sc-root .scd-chip.warn { background: #e0a03022; color: #e0a030; }
+  #sc-root .scd-hero .sc-btn { min-height: 2.75em; padding: 0 1.1em; }
+  #sc-root .sc-btn.scd-idle { opacity: .5; }
+  #sc-root .scd-panel { display: flex; flex-direction: column; gap: 1em; padding: 1.1em 1.4em; }
+  #sc-root .scd-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1em; }
+  #sc-root .scd-tile { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 6.5em; padding: 1em 1.25em; border: 1px solid var(--sc-line); border-radius: 8px; }
+  #sc-root .scd-tile i { font-style: normal; font-size: 0.75em; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .scd-tile b { font-size: 1.55em; line-height: 1.15; }
+  #sc-root .scd-tile small { font-size: 0.9em; color: var(--color-text-secondary, #9aa7b3); min-height: 1.2em; }
+  #sc-root .scd-tile i, #sc-root .scd-tile b, #sc-root .scd-tile small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sc-root .scd-tile.ok b { color: #3ecf8e; } #sc-root .scd-tile.off b { color: var(--color-text-secondary, #9aa7b3); } #sc-root .scd-tile.bad b { color: #e5484d; }
+  #sc-root .scd-tile small.accent { color: var(--color-accent, #1abc9c); font-weight: 600; }
+  #sc-root .scd-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1em; align-items: start; }
+  #sc-root .scd-card { border: 1px solid var(--sc-line); border-radius: 8px; padding: 0.9em; min-width: 0; display: flex; flex-direction: column; gap: 0.65em; }
+  #sc-root .scd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #sc-root .scd-card h3 { margin: 0; font-size: 0.95em; }
+  #sc-root .scd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr)); gap: 0.9em 1.25em; }
+  #sc-root .scd-f { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  #sc-root .scd-f i { font-style: normal; font-size: 0.72em; font-weight: 600; letter-spacing: .02em; color: var(--color-text-secondary, #9aa7b3); text-transform: uppercase; }
+  #sc-root .scd-f span { font-size: 0.95em; line-height: 1.3; overflow-wrap: break-word; }
+  #sc-root .scd-f span.mono { font-family: var(--font-mono, ui-monospace, Menlo, monospace); font-size: 0.82em; }
+  #sc-root .scd-note { margin: 0; font-size: 0.86em; line-height: 1.45; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .scd-note.warn { color: #e0a030; } #sc-root .scd-note.err { color: #e5484d; } #sc-root .scd-note.good { color: #3fb950; font-weight: 600; }
+  #sc-root .scd-confirm { border: 1px solid var(--sc-line); border-left: 4px solid var(--color-accent, #1abc9c); border-radius: 8px; padding: 0.9em 1em; display: flex; flex-direction: column; gap: 0.65em; }
+  #sc-root .scd-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+  #sc-root .scd-run { display: flex; align-items: center; gap: 1.75em; flex-wrap: wrap; padding: 1.1em; border: 1px solid var(--sc-line); border-radius: 8px; }
+  #sc-root .scd-ring { position: relative; width: 8.25em; height: 8.25em; flex: none; }
+  #sc-root .scd-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  #sc-root .scd-ring circle { fill: none; stroke-width: 9; }
+  #sc-root .scd-ring .trk { stroke: color-mix(in srgb, #9aa7b3 22%, transparent); }
+  #sc-root .scd-ring .arc { stroke: var(--color-accent, #1abc9c); stroke-linecap: round; stroke-dasharray: 364.4; transition: stroke-dashoffset .5s ease; }
+  #sc-root .scd-ring.done .arc { stroke: #2ecc71; } #sc-root .scd-ring.fail .arc { stroke: #e5484d; }
+  #sc-root .scd-ring.spin svg { animation: scd-spin 1.1s linear infinite; }
+  #sc-root .scd-ring span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #sc-root .scd-ring small { font-size: 0.47em; font-weight: 500; color: var(--color-text-secondary, #9aa7b3); }
+  @keyframes scd-spin { to { transform: rotate(270deg); } }
+  @media (prefers-reduced-motion: reduce) { #sc-root .scd-ring.spin svg { animation: none; } }
+  #sc-root .scd-steps { flex: 1 1 16em; display: flex; flex-direction: column; gap: 0.75em; min-width: 0; }
+  #sc-root .scd-step { display: flex; gap: 12px; align-items: flex-start; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .scd-step em { font-style: normal; width: 1.65em; height: 1.65em; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8em; font-weight: 700; border: 2px solid var(--sc-line); }
+  #sc-root .scd-step b { display: block; font-size: 0.95em; } #sc-root .scd-step small { display: block; font-size: 0.82em; }
+  #sc-root .scd-step.now { color: var(--color-text-primary, #e8edf2); } #sc-root .scd-step.now em { border-color: var(--color-accent, #1abc9c); color: var(--color-accent, #1abc9c); }
+  #sc-root .scd-step.done em { background: #2ecc71; border-color: #2ecc71; color: #fff; }
+  @media (max-width: 900px), (orientation: portrait) { #sc-root .scd-cards { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 700px) {
+    #sc-root .scd { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    #sc-root .scd-nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--sc-line); padding: 10px 12px; }
+    #sc-root .scd-hero, #sc-root .scd-panel { padding-left: 14px; padding-right: 14px; }
+  }
 </style>
 
 <div class="sc-root" id="sc-root">
   <div class="sc-head">
     <span class="sc-title">Spindle Camera</span>
     <span class="sc-sub">Watch the cut, set X/Y zero and measure through the camera on the spindle</span>
+    <div class="sc-pages" id="sc-pages" role="tablist">
+      <button type="button" role="tab" data-page="camera" aria-selected="true">Camera</button>
+      <button type="button" role="tab" data-page="devices" aria-selected="false">Devices<span class="scd-pill" id="sc-pages-pill" hidden></span></button>
+    </div>
     <div class="sc-bar">
       <span class="sc-pill"><span class="sc-dot" id="sc-cam-dot"></span><span id="sc-cam-text">Camera</span></span>
       <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
       <span class="sc-pos" id="sc-pos" title="Machine position"></span>
+    </div>
+  </div>
+
+  <div class="scd" id="scd" hidden>
+    <nav class="scd-nav" id="scd-nav" role="tablist" aria-label="Devices">
+      <button type="button" role="tab" aria-selected="true"><span class="scd-dot" id="scd-dot"></span><span class="scd-name">Spindle camera</span><span class="scd-pill" id="scd-badge" hidden></span></button>
+    </nav>
+    <div class="scd-main">
+      <div class="scd-hero">
+        <div class="scd-hero-text"><h2>Spindle camera</h2><div class="scd-chips" id="scd-chips"></div></div>
+        <button class="sc-btn sc-primary" id="scd-go" type="button">Update</button>
+      </div>
+      <div class="scd-panel">
+        <div class="scd-confirm" id="scd-confirm" hidden>
+          <b id="scd-confirm-title"></b>
+          <p class="scd-note">The picture stops for about half a minute while the camera takes the firmware and restarts. Do not switch the camera off. The camera checks the file and keeps its old firmware when anything is wrong.</p>
+          <div class="scd-actions">
+            <button class="sc-btn" id="scd-cancel" type="button">Cancel</button>
+            <button class="sc-btn sc-primary" id="scd-yes" type="button">Update now</button>
+          </div>
+        </div>
+        <div class="scd-run" id="scd-run" hidden></div>
+        <div class="scd-tiles" id="scd-tiles"></div>
+        <div class="scd-cards">
+          <section class="scd-card"><div class="scd-card-head"><h3>Firmware</h3><button class="sc-btn" id="scd-check" type="button">Check now</button></div><div class="scd-grid" id="scd-fw-grid"></div><p class="scd-note" id="scd-fw-note"></p></section>
+          <section class="scd-card"><div class="scd-card-head"><h3>Device</h3></div><div class="scd-grid" id="scd-dev-grid"></div><p class="scd-note" id="scd-dev-note"></p></section>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1586,7 +1689,96 @@
     if (i) $('sc-fw-page').setAttribute('href', fw.base + 'update'); else $('sc-fw-page').removeAttribute('href');
     $('sc-fw-bar').hidden = !(fw.busy && fw.progress >= 0);
     if (fw.progress >= 0) $('sc-fw-bar').value = Math.min(1, fw.progress);
+    renderDevices();
   }
+
+  // ---- Devices: the camera laid out like ncSender's own Accessories window ----------------
+  // It shows the same firmware state as the Camera tab and starts the same update (fwRun), after its own question.
+  var devPage = false, devAsking = false, devAsked = false;
+  function devEsc(t) { return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function devField(label, value, mono) { return '<div class="scd-f"><i>' + devEsc(label) + '</i><span' + (mono ? ' class="mono"' : '') + '>' + (value === null || value === undefined || value === '' ? '—' : devEsc(value)) + '</span></div>'; }
+  function devTile(label, value, sub, kind, subKind) { return '<div class="scd-tile' + (kind ? ' ' + kind : '') + '"><i>' + devEsc(label) + '</i><b>' + devEsc(value) + '</b><small' + (subKind ? ' class="' + subKind + '"' : '') + '>' + devEsc(sub || '') + '</small></div>'; }
+  function devOffer() { var i = fw.info; return !!(i && i.possible && fw.latest && fwNewer(fw.latest.version, i.firmware)); }
+  function renderDevices() {
+    if (closed) return;
+    var i = fw.info, offer = devOffer();
+    var pill = $('sc-pages-pill');
+    pill.hidden = !fw.busy && !offer;
+    pill.className = 'scd-pill' + (fw.busy ? ' busy' : '');
+    pill.textContent = fw.busy ? '…' : '↑';
+    $('scd-badge').hidden = pill.hidden; $('scd-badge').className = pill.className; $('scd-badge').textContent = pill.textContent;
+    if (!devPage) return;
+    var online = cam.live || !!i;
+    $('scd-dot').className = 'scd-dot' + (online ? ' on' : (cfg.camera ? ' bad' : ''));
+    var chips = '<span class="scd-chip ' + (online ? 'ok' : 'warn') + '">' + (online ? 'Connected' : (cfg.camera ? 'Offline' : 'Not set up')) + '</span>';
+    if (i) chips += '<span class="scd-chip">ESP32-P4 ' + (i.build === 'rev1' ? 'before v3.0' : 'v3.0+') + '</span><span class="scd-chip">Firmware ' + devEsc(i.firmware) + '</span>';
+    $('scd-chips').innerHTML = chips;
+    var why = fwBlocked();
+    var can = offer && !fw.busy && !why;
+    var go = $('scd-go');
+    go.textContent = fw.busy ? 'Updating…' : offer ? 'Update to v' + fw.latest.version : (i && fw.latest ? 'Up to date' : 'Update');
+    go.disabled = !can;
+    go.className = 'sc-btn sc-primary' + (can ? '' : ' scd-idle');
+    go.title = offer && why ? why : '';
+    if (devAsking && !can) devAsking = false;
+    $('scd-confirm').hidden = !devAsking;
+    if (devAsking) $('scd-confirm-title').textContent = 'Update the camera to ' + fw.latest.version + '?';
+    renderDevRun();
+    var tiles = devTile('Connection', online ? 'Connected' : (cfg.camera ? 'Offline' : 'Not set up'), cfg.camera || 'Set the address on the Camera tab', online ? 'ok' : 'bad');
+    tiles += devTile('Firmware', i ? 'v' + i.firmware : '—', fw.busy ? 'Updating' : offer ? 'Latest v' + fw.latest.version : (i && fw.latest ? 'Up to date' : (fw.looking ? 'Looking…' : '')), '', offer ? 'accent' : '');
+    tiles += devTile('Picture', cam.live ? 'Live' : 'No picture', cam.live ? 'Streaming to this window' : '', cam.live ? 'ok' : 'off');
+    $('scd-tiles').innerHTML = tiles;
+    $('scd-fw-grid').innerHTML = devField('Installed', i ? 'v' + i.firmware : '') + devField('Latest', fw.latest ? 'v' + fw.latest.version : '');
+    $('scd-check').disabled = !i || !i.possible || fw.busy || fw.looking;
+    var note = $('sc-fw-note').textContent, kind = '';
+    if (fw.busy) note = fw.step;
+    else if (devAsked && fw.result) { note = fw.result.text; kind = fw.result.kind === 'good' ? 'good' : 'err'; }
+    else if (!note) note = $('sc-fw-now').textContent;
+    else if (offer && why) { note = why; kind = 'warn'; }
+    $('scd-fw-note').className = 'scd-note' + (kind ? ' ' + kind : '');
+    $('scd-fw-note').textContent = note;
+    $('scd-dev-grid').innerHTML = devField('Address', cfg.camera, true) + devField('Chip', i ? 'ESP32-P4 ' + (i.build === 'rev1' ? '(revision before v3.0)' : '(revision v3.0 or newer)') : '') +
+      devField('Updates over Wi-Fi', i ? (i.possible ? 'Yes' : 'Needs one USB flash') : '') + devField('Running from', i && i.running ? i.running : '') +
+      devField('Space for firmware', i && i.max ? (Math.round(i.max / 104857.6) / 10) + ' MB' : '');
+    $('scd-dev-note').textContent = !cfg.camera ? 'Set the camera address on the Camera tab.' : (i ? '' : $('sc-fw-now').textContent);
+  }
+  function renderDevRun() {
+    var el = $('scd-run');
+    var res = devAsked && fw.result && !fw.busy ? fw.result : null;
+    if (!fw.busy && !res) { el.hidden = true; return; }
+    el.hidden = false;
+    var stepAt = !fw.busy ? 3 : /internet/.test(fw.step) ? 0 : /Sending/.test(fw.step) ? 1 : 2;
+    var pct = fw.busy && fw.progress >= 0 ? Math.round(fw.progress * 100) : null;
+    var share = fw.busy ? (pct !== null ? pct / 100 : 0.25) : 1;
+    var fail = res && !res.ok;
+    var steps = [['Downloading', 'The firmware file comes from the project\'s page.'], ['Sending', 'Over Wi-Fi. The camera checks every byte.'], ['Restarting', res && res.ok ? res.text : 'The picture is back in a moment.']];
+    var list = fail ? '<div class="scd-step now"><em>!</em><span><b>The update did not finish</b><small>' + devEsc(res.text) + '</small></span></div>'
+      : steps.map(function (x, n) { var st = n < stepAt ? 'done' : n === stepAt ? 'now' : ''; return '<div class="scd-step ' + st + '"><em>' + (st === 'done' ? '✓' : n + 1) + '</em><span><b>' + devEsc(x[0]) + '</b><small>' + devEsc(x[1]) + '</small></span></div>'; }).join('');
+    el.innerHTML = '<div class="scd-ring' + (fw.busy ? (pct === null ? ' spin' : '') : fail ? ' fail' : ' done') + '"><svg viewBox="0 0 132 132" aria-hidden="true"><circle class="trk" cx="66" cy="66" r="58"/><circle class="arc" cx="66" cy="66" r="58" style="stroke-dashoffset:' + (364.4 * (1 - share)).toFixed(1) + '"/></svg>' +
+      '<span>' + (fw.busy ? (pct !== null ? pct + '%' : '…') : fail ? '!' : '✓') + '<small>' + (fw.busy ? 'about half a minute' : fail ? 'Failed' : 'Done') + '</small></span></div><div class="scd-steps">' + list + '</div>';
+  }
+  function showDevices(on) {
+    devPage = on; devAsking = false;
+    Array.prototype.forEach.call($('sc-pages').querySelectorAll('button'), function (b) { b.setAttribute('aria-selected', (b.getAttribute('data-page') === 'devices') === on ? 'true' : 'false'); });
+    $('scd').hidden = !on;
+    root.classList.toggle('sc-devices', on);
+    if (on && fw.info && fw.info.possible && !fw.latest && !fw.looking && !fw.lookError) fwLook();
+    renderDevices();
+    if (!on) { applyView(); fitSide(); }
+  }
+  $('sc-pages').addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('button[data-page]') : null;
+    if (b) showDevices(b.getAttribute('data-page') === 'devices');
+  });
+  $('scd-go').addEventListener('click', function () { if (devOffer() && !fw.busy && !fwBlocked()) { devAsking = true; renderDevices(); } });
+  $('scd-cancel').addEventListener('click', function () { devAsking = false; renderDevices(); });
+  $('scd-yes').addEventListener('click', function () {
+    if (!devAsking) return;
+    devAsking = false; devAsked = true; fw.result = null;
+    fwRun();
+    renderDevices();
+  });
+  $('scd-check').addEventListener('click', function () { fwLook(); });
 
   // The list of firmware on the project's page says which version is the newest and where its file is.
   function fwLook() {
@@ -1704,6 +1896,7 @@
   }
   function fwEnd(now, text, kind) {
     fw.busy = false; fw.step = ''; fw.progress = -1;
+    fw.result = { text: text, kind: kind, ok: !!now };
     if (now) fw.info = now;
     if (closed) return;
     say(text, kind);
