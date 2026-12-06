@@ -1,4 +1,7 @@
 ## What's Changed
 
 ### New Features
-- **A second camera board**: the Waveshare ESP32-S3-CAM-OV5640 can now be the spindle camera. The camera flasher sees the board and picks its firmware, Find lists it, and it updates over WiFi like the first camera. The picture is 800x600 at about 10 frames a second. The white balance, brightness and exposure settings do not work on this board, and an autofocus lens is not driven. It compiles, but has not run on this board yet.
+- **Autofocus**: with the Waveshare ESP32-S3-CAM and the OV5640 autofocus (AF) camera module, camera firmware 0.5 focuses the lens each time the camera starts. A new Focus now button on the Colour tab focuses again, for example after you change the height of the camera. Update the camera on the Devices page. It compiles, but has not run on a camera yet.
+
+### Bug Fixes
+- **Camera flasher**: choosing the older firmware 0.3 in the flasher flashed the newest one instead. Each version in the list now flashes itself.

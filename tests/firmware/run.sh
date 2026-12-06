@@ -145,6 +145,59 @@ ${CC:-cc} -std=c11 -Wall -Wextra -Werror -Wno-unused-function -DCAM_REST_AFTER_S
 if "$tmp/power" > "$tmp/power.out"; then grep '^ok' "$tmp/power.out"; else cat "$tmp/power.out"; fails=$((fails + 1)); fi
 check "the camera rests after the time cam_power.h names, as the README says" "$(sed -n 's/^#define CAM_REST_AFTER_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_power.h) $(grep -c 'needed a picture for 20 seconds' ../../firmware/README.md)" "20 1"
 
+# Autofocus: the firmware's focus code against a fake OV5640 that needs the real focus program.
+mkdir -p "$tmp/fx/freertos" "$tmp/fx/driver"
+cat > "$tmp/fx/sdkconfig.h" <<'FX'
+#define CONFIG_IDF_TARGET_ESP32S3 1
+#define CONFIG_EXAMPLE_DVP_SCCB_PORT 0
+#define CONFIG_EXAMPLE_DVP_SCCB_FREQ 100000
+FX
+cat > "$tmp/fx/freertos/FreeRTOS.h" <<'FX'
+typedef void *TaskHandle_t;
+#define pdMS_TO_TICKS(ms) (ms)
+#define portMAX_DELAY 0
+#define pdPASS 1
+#define eSetBits 0
+#define vTaskDelay(ms) fx_delay(ms)
+#define xTaskNotifyWait(a, b, note, d) fx_notify_wait(note)
+#define xTaskNotify(t, bits, how) fx_notify(bits)
+#define xTaskCreate(fn, name, stack, arg, prio, handle) (*(handle) = (void *)1, fx_task_create(fn))
+FX
+: > "$tmp/fx/freertos/task.h"
+cat > "$tmp/fx/esp_log.h" <<'FX'
+#define ESP_LOGW(tag, ...) ((void)(tag))
+#define ESP_LOGI(tag, ...) ((void)(tag))
+FX
+cat > "$tmp/fx/esp_err.h" <<'FX'
+#define ESP_OK 0
+FX
+cat > "$tmp/fx/driver/i2c_master.h" <<'FX'
+typedef void *i2c_master_bus_handle_t; typedef void *i2c_master_dev_handle_t;
+typedef struct { int dev_addr_length, device_address, scl_speed_hz; } i2c_device_config_t;
+#define I2C_ADDR_BIT_LEN_7 0
+#define i2c_master_get_bus_handle(port, bus) (*(bus) = (void *)1, 0)
+#define i2c_master_bus_add_device(bus, cfg, dev) ((cfg)->device_address == 0x3C ? (*(dev) = (void *)1, 0) : -1)
+#define i2c_master_transmit(dev, d, n, ms) fx_tx(d, n)
+#define i2c_master_transmit_receive(dev, d, n, out, m, ms) fx_txrx(d, out)
+FX
+cat > "$tmp/fx/esp_http_server.h" <<'FX'
+typedef struct { const char *query; } httpd_req_t; typedef void *httpd_handle_t;
+typedef struct { const char *uri; int method; esp_err_t (*handler)(httpd_req_t *); void *user_ctx; } httpd_uri_t;
+#define HTTP_GET 0
+static char reply[256];
+static size_t httpd_req_get_url_query_len(httpd_req_t *r) { return strlen(r->query); }
+static esp_err_t httpd_req_get_url_query_str(httpd_req_t *r, char *out, size_t n) { if (strlen(r->query) >= n) return -1; strcpy(out, r->query); return 0; }
+static esp_err_t httpd_query_key_value(const char *q, const char *key, char *out, size_t n) { size_t k = strlen(key); if (strncmp(q, key, k) || q[k] != '=' || strlen(q + k + 1) >= n) return -1; strcpy(out, q + k + 1); return 0; }
+static void httpd_resp_set_type(httpd_req_t *r, const char *t) { (void)r; (void)t; }
+static void httpd_resp_set_hdr(httpd_req_t *r, const char *a, const char *b) { (void)r; (void)a; (void)b; }
+static esp_err_t httpd_resp_sendstr(httpd_req_t *r, const char *s) { (void)r; strncpy(reply, s, sizeof(reply) - 1); return 0; }
+static esp_err_t httpd_register_uri_handler(httpd_handle_t h, const httpd_uri_t *u) { (void)h; (void)u; return 0; }
+FX
+(cd ../../firmware/main/ov5640_af && ld -r -b binary -z noexecstack -o "$tmp/af.o" ov5640_autofocus.bin)
+if ${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -I "$tmp/fx" -I ../../firmware/main -o "$tmp/focus" focus.c "$tmp/af.o" && "$tmp/focus" > "$tmp/focus.out"; then cat "$tmp/focus.out"; else cat "$tmp/focus.out" 2>/dev/null; echo "FAIL focus checks"; fails=$((fails + 1)); fi
+check "the focus program is the 4077-byte file, with its licence note beside it" "$(wc -c < ../../firmware/main/ov5640_af/ov5640_autofocus.bin | tr -d ' ') $(ls ../../firmware/main/ov5640_af | tr '\n' ' ')" "4077 LICENSE.GPL-2.0-only.txt README.md ov5640_autofocus.bin "
+check "the P4 firmware has no focus program in it, the S3 one has" "$(for v in ESP32-P4-rev3 ESP32-P4-rev1 ESP32-S3; do python3 -c "import sys;print(int(open(sys.argv[2],'rb').read()[:64] in open(sys.argv[1],'rb').read()))" "$fw/cnccam-$latest/$v/app.bin" ../../firmware/main/ov5640_af/ov5640_autofocus.bin; done | tr '\n' ' ')" "0 0 1 "
+
 # What the firmware README promises is what the code does.
 check "new firmware has 2 minutes to get on the network, as the README says" "$(sed -n 's/^#define CONFIRM_WAIT_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_update.c) $(grep -c 'does not get on the network within 2 minutes' ../../firmware/README.md)" "120 1"
 check "the update needs the header the README names" "$(grep -c '#define UPDATE_HEADER       "X-CncCam-Update"' ../../firmware/main/cam_update.c) $(grep -c 'curl -H "X-CncCam-Update: 1" --data-binary @app.bin http://cnc-cam.local/api/update' ../../firmware/README.md)" "1 1"

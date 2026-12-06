@@ -24,7 +24,7 @@
 #include "esp_http_server.h"
 
 /* The firmware version. Must be the same as PROJECT_VER in ../CMakeLists.txt. */
-#define CAM_FW_VERSION "0.4"
+#define CAM_FW_VERSION "0.5"
 /* The first firmware that takes updates over Wi-Fi. The plugin asks for at least this one. */
 #define CAM_UPDATE_SINCE "0.3"
 

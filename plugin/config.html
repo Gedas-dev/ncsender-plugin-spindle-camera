@@ -533,6 +533,11 @@
       </div>
 
       <div class="sc-pane" id="sc-pane-colour" role="tabpanel" aria-labelledby="sc-tab-colour">
+        <div id="sc-focus" hidden>
+          <h4>Focus</h4>
+          <button class="sc-btn sc-block" id="sc-focus-go" type="button">Focus now</button>
+          <div class="sc-note" id="sc-focus-note"></div>
+        </div>
         <h4>Colour and brightness</h4>
         <button class="sc-btn sc-block" id="sc-pic-white" type="button">Set white balance from white paper</button>
         <div class="sc-note">Fill the crosshair circle with white paper, then press. Use it when the picture looks yellow or blue. The camera keeps the result.</div>
@@ -1338,6 +1343,7 @@
     saveSoon();
     startCamera();
     picLoad();                              // the colour controls belong to the new camera from this moment
+    focLoad();
     say(/\.local(:\d+)?(\/|$)/i.test(v.replace(/^https?:\/\//i, '')) ? 'Camera address saved. Other computers and tablets may not find a .local name: if one shows no picture, use the number address (Find, then Use).' : 'Camera address saved.', 'good');
   });
 
@@ -2166,6 +2172,94 @@
     return false;
   }
   // What the camera says about its firmware. Only an answer in the expected shape is used.
+  // ---- Focus: a camera with an autofocus lens (camera firmware 0.5, ESP32-S3 board with the OV5640 AF module) ----
+  // GET api/focus says whether the camera can focus and what the lens is doing; api/focus?run=1 starts one run.
+  // Shown only when the camera says it can. The camera also focuses by itself each time it starts.
+  var FOC_SINCE = '0.5';                     // the first camera firmware with api/focus
+  var FOC_POLL_MS = 500, FOC_WAIT_MS = 15000;
+  var FOC_STATES = ['none', 'starting', 'focusing', 'focused', 'failed', 'error'];
+  var foc = { asked: undefined, base: null, can: false, state: 'none', busy: false, since: 0, note: '' };
+  function focBase() {
+    var u = cameraUrls(cfg.camera);
+    return u && u.snapshot ? u.page + 'api/focus' : null;        // only this project's camera
+  }
+  function focClean(r) {
+    if (!r || typeof r !== 'object' || r.ok !== true || typeof r.supported !== 'boolean' || FOC_STATES.indexOf(r.state) < 0) return null;
+    return { can: r.supported, state: r.state, started: r.started === true ? true : r.started === false ? false : null };
+  }
+  function focAsk(base, run) {
+    return picFetch(base + (run ? '?run=1' : '')).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (r) {
+      var c = focClean(r);
+      if (!c) throw new Error('not a camera answer');
+      return c;
+    });
+  }
+  function focMoving() { return foc.state === 'starting' || foc.state === 'focusing'; }
+  function renderFocus() {
+    $('sc-focus').hidden = !foc.can;
+    if (!foc.can) return;
+    var moving = foc.busy || focMoving();
+    $('sc-focus-go').disabled = moving;
+    $('sc-focus-go').textContent = moving ? 'Focusing…' : 'Focus now';
+    $('sc-focus-note').textContent = foc.note ? foc.note
+      : moving ? 'The lens is moving. Keep the camera still.'
+      : foc.state === 'focused' ? 'The picture is in focus. The lens holds its place until you focus again or the camera restarts. Focus again after you change the height of the camera.'
+      : foc.state === 'failed' ? 'The camera could not get a sharp picture. Point it at something with detail and enough light, then press again.'
+      : foc.state === 'error' ? 'The focus of the camera does not answer. Is this the camera module with autofocus (AF)?'
+      : 'The camera focuses by itself when it starts. Press to focus again.';
+  }
+  // Ask the camera whether it can focus: when the address changes, and once its firmware is known.
+  // A camera with firmware older than FOC_SINCE has no such address and is not asked.
+  function focLoad() {
+    var base = focBase();
+    if (base && !(fw.info && !fwNewer(FOC_SINCE, fw.info.firmware))) base = null;
+    if (base === foc.asked) return;
+    foc.asked = base; foc.base = base; foc.can = false; foc.state = 'none'; foc.busy = false; foc.note = '';
+    renderFocus();
+    if (!base) return;
+    focAsk(base, false).then(function (c) {
+      if (foc.base !== base) return;
+      foc.can = c.can; foc.state = c.state;
+      if (focMoving()) focWatch(base);
+    }, function () {}).then(function () { if (!closed && foc.base === base) renderFocus(); });
+  }
+  // Follow a run until the lens has stopped, or give up after FOC_WAIT_MS.
+  function focWatch(base) {
+    if (foc.busy) return;
+    foc.busy = true; foc.since = Date.now();
+    (function again() {
+      setTimeout(function () {
+        if (closed || foc.base !== base) { foc.busy = false; return; }
+        focAsk(base, false).then(function (c) { foc.state = c.state; }, function () {}).then(function () {
+          if (closed || foc.base !== base) { foc.busy = false; return; }
+          if (focMoving() && Date.now() - foc.since < FOC_WAIT_MS) { renderFocus(); again(); return; }
+          foc.busy = false;
+          if (focMoving()) { foc.state = 'none'; foc.note = 'The camera did not finish focusing in time. Press to try again.'; }
+          renderFocus();
+        });
+      }, FOC_POLL_MS);
+    })();
+  }
+  $('sc-focus-go').addEventListener('click', function () {
+    var base = foc.base;
+    if (!base || !foc.can || foc.busy) return;
+    foc.note = ''; foc.state = 'starting';
+    renderFocus();
+    focAsk(base, true).then(function (c) {
+      if (foc.base !== base) return;
+      if (c.started === false) { foc.state = 'error'; renderFocus(); return; }
+      foc.state = c.state === 'focused' || c.state === 'failed' || c.state === 'none' ? 'starting' : c.state;
+      focWatch(base);
+    }, function () {
+      if (foc.base !== base) return;
+      foc.state = 'none'; foc.note = 'The camera did not answer. Try again.';
+      renderFocus();
+    });
+  });
+
   // Each build of the camera firmware, and the chip it is for (the key in the firmware list).
   var FW_BUILDS = { rev3: 'ESP32-P4', rev1: 'ESP32-P4', s3: 'ESP32-S3' };
   function fwBuildChip(build) { return Object.prototype.hasOwnProperty.call(FW_BUILDS, build) ? FW_BUILDS[build] : null; }
@@ -2482,6 +2576,7 @@
     renderFloat();
     picLoad();
     renderPic();
+    focLoad();
     fwLoad();
     fitSide();
     renderFw();

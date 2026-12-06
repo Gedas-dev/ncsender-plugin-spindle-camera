@@ -1043,6 +1043,14 @@ test('numbers the README gives are the numbers in the code', () => {
   assert.strictEqual(list.firmwares[0].id, /var FW_ID = '([^']+)';/.exec(page)[1], 'the newest firmware in the flasher list is the one the window looks for');
   assert.strictEqual(list.firmwares[0].version, /#define CAM_FW_VERSION "([\d.]+)"/.exec(upd)[1], 'and it is the version of the firmware source');
   for (const v of list.firmwares[0].builds['ESP32-P4'].variants) assert.ok(v.parts.some((p) => /(^|\/)app\.bin$/.test(p.path)) && ['rev3', 'rev1'].indexOf(v.id) >= 0, 'each chip revision has its app.bin');
+  // Autofocus: the window asks the address the firmware answers, and starts a run the way the firmware reads it.
+  const focusC = readText('firmware/main/cam_focus.c');
+  assert.ok(focusC.includes('.uri = "/api/focus"') && page.includes("u.page + 'api/focus'") && page.includes("run ? '?run=1' : ''") && focusC.includes('strcmp(text, "1") == 0'), 'the focus address and the run mark');
+  for (const st of ['starting', 'focusing', 'focused', 'failed', 'error', 'none']) assert.ok(focusC.includes('"' + st + '"') && /var FOC_STATES = \[[^\]]*\]/.exec(page)[0].includes("'" + st + "'"), 'state ' + st);
+  assert.strictEqual(/#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1], list.firmwares[0].version, 'the firmware with autofocus is the one in the flasher');
+  assert.strictEqual(/var FOC_SINCE = '([\d.]+)';/.exec(page)[1], /#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1], 'and the window asks cameras from that firmware on');
+  assert.ok(readme.includes('camera firmware 0.5, the camera focuses by itself each time it starts'), 'the README names the firmware that focuses');
+  assert.strictEqual(new Set(list.firmwares.map((f) => f.id)).size, list.firmwares.length, 'every firmware in the flasher list has its own id (0.3 used to flash the newest)');
   // The ESP32-S3 camera board: its build is under the chip name the window looks it up by.
   const s3 = list.firmwares[0].builds['ESP32-S3'];
   assert.ok(s3 && s3.variants.length === 1 && s3.variants[0].id === 's3' && s3.variants[0].parts.some((p) => /ESP32-S3\/app\.bin$/.test(p.path)), 'the ESP32-S3 build has its app.bin');

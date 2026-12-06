@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.4** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.5** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -87,6 +87,12 @@ The camera window works on every computer, laptop or tablet that opens ncSender,
 
 When a device gets no picture, the window says which of these it is, for that device.
 
+## Focus
+
+With the Waveshare ESP32-S3-CAM, the OV5640 autofocus (AF) camera module and camera firmware 0.5, the camera focuses by itself each time it starts. **Focus now** on the Colour tab focuses again; use it after you change the height of the camera. The lens holds its place between runs, so the picture does not hunt while you work. The button shows only for a camera that can focus. This has only been tested against a simulated camera so far.
+
+![The Colour tab with the Focus now button: the picture is soft, Focus now is pressed, the button says Focusing while the lens moves, and the picture comes out sharp. Recorded against a simulated camera.](docs/demo-focus.gif)
+
 ## Power saving
 
 With camera firmware 0.4, the camera rests when nobody watches: about 20 seconds after the last live view closes (this window, the floating window, the camera's own page), it switches the camera off and Wi-Fi saves power, so it draws much less while idle. The next view starts it again in about a second. The Devices page says whether your camera's firmware does this. Leave the floating window off when you don't need it: while it is open the camera is always watching. Camera firmware 0.4 compiles for both chip revisions but has not run on a camera yet.
@@ -95,8 +101,8 @@ With camera firmware 0.4, the camera rests when nobody watches: about 20 seconds
 
 1. **Camera:** program one of these boards with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). The flasher sees which board is connected and picks its firmware. Another MJPEG camera works too.
    - **Waveshare ESP32-P4-Module-DEV-KIT-A** with the Raspberry Pi Camera (B): Full HD picture.
-   - **Waveshare ESP32-S3-CAM-OV5640** (new, camera firmware 0.4): 800x600 picture at about 10 frames a second. The white balance, brightness and exposure settings do not work on this board; the OV5640 sets its own colour and light. With the autofocus (AF) camera module the lens is not driven, so it stays at its rest focus. This firmware compiles, but has not run on this board yet.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.4.zip`. Do not unzip it.
+   - **Waveshare ESP32-S3-CAM-OV5640** (new, camera firmware 0.4): 800x600 picture at about 10 frames a second. The white balance, brightness and exposure settings do not work on this board; the OV5640 sets its own colour and light. With the autofocus (AF) camera module and camera firmware 0.5, the camera focuses by itself each time it starts, and **Focus now** on the Colour tab focuses again, for example after you change the height. This firmware compiles, but has not run on this board yet.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.5.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

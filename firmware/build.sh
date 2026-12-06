@@ -8,7 +8,7 @@
 # ../docs/flasher/manifest.json to match (tests/firmware checks that they do).
 set -e
 cd "$(dirname "$0")"
-VERSION=0.4
+VERSION=0.5
 
 if ! command -v idf.py >/dev/null 2>&1; then
   echo "idf.py not found. Run '. \$IDF_PATH/export.sh' first (ESP-IDF v5.5.x)."

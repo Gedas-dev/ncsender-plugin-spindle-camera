@@ -45,6 +45,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     firmware: { has: true, version: '0.3', build: 'rev3', chipRevision: 301, possible: true, max: 4194304, running: 'ota_0', rebootMs: 2500, after: 'new', down: false, busy: false, uploads: [], asked: 0, hook: null },
     // The project's page on the internet with the list of firmware: manifest = an object, a string (sent as it is) or null (404); files by path.
     site: { manifest: null, files: {}, asked: [] },
+    focus: { has: false, supported: true, state: 'focused', runs: 1, runMs: 1200, result: 'focused', calls: [], timer: null },
     hasStorage: true,                               // pluginContext.storage (one JSON value kept over restarts); false = an ncSender without it
     stored: null,
     closesPanelOnRestart: 800,                      // ms after a script restart at which a panel that was shown is closed (0 = never)
@@ -274,6 +275,21 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
       const jpeg = sim.capture ? await sim.capture(sim.picture) : frame;
       if (!jpeg) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg;name=image0.jpg' }, sim.picture.firmware ? cors : {})); res.end(jpeg); return;
+    }
+    // ---- autofocus, as camera firmware 0.5 does it (has: false = a firmware without it: 404) ----
+    // A camera on firmware 0.5 or newer always has the address; without focus.has it answers as its board does.
+    if (url.pathname === '/api/focus' && (sim.focus.has || (sim.firmware.has && parseFloat(sim.firmware.version) >= 0.5))) {
+      const f = sim.focus, run = url.searchParams.get('run') === '1';
+      if (!f.has) f.supported = sim.firmware.chip === 'ESP32-S3';
+      f.calls.push(url.search.slice(1));
+      let started = null;
+      if (run) {
+        started = f.supported && f.result !== 'refuse';
+        if (started) { f.state = 'focusing'; clearTimeout(f.timer); f.timer = setTimeout(() => { if (f.result !== 'never') { f.state = f.result; f.runs++; } }, f.runMs); }
+      }
+      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
+      res.end(JSON.stringify({ ok: true, supported: f.supported, state: f.supported ? f.state : 'none', runs: f.runs, started }));
+      return;
     }
     if (url.pathname === '/api/picture' && sim.pictureHook && await sim.pictureHook(url, res, cors)) return;
     if (url.pathname === '/api/picture' && sim.picture.firmware) {

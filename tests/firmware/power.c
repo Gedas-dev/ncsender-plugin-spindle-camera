@@ -61,6 +61,8 @@ static int ioctl(int fd, int req, void *arg)
 static int notes_on, notes_off, reapplied;
 static void cam_power_note(bool on) { if (on) notes_on++; else notes_off++; }
 static void cam_picture_reapply(void) { reapplied++; }
+static int focused_on_start;
+static void cam_focus_camera_on(void) { focused_on_start++; }
 
 typedef struct web_cam_video {
     int fd; uint8_t index;

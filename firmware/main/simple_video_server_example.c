@@ -28,6 +28,7 @@
 #include "cam_picture.h"
 #include "cam_update.h"
 #include "cam_board.h"
+#include "cam_focus.h"
 #include "mdns.h"
 #include "lwip/inet.h"
 #include "lwip/apps/netbiosns.h"
@@ -158,6 +159,7 @@ static esp_err_t cam_stream_on(web_cam_video_t *video)
     video->streaming = true;
     video->on_since_us = esp_timer_get_time();
     cam_picture_reapply();
+    cam_focus_camera_on();
     cam_power_note(true);
     return ESP_OK;
 }
@@ -1035,6 +1037,7 @@ static esp_err_t http_server_init(web_cam_t *web_cam)
         httpd_register_uri_handler(stream_httpd, &camera_settings_uri);
         cam_picture_register(stream_httpd);
         cam_update_register(stream_httpd);
+        cam_focus_register(stream_httpd);
 
         /* Register wildcard static file handler to catch all other requests */
         httpd_register_uri_handler(stream_httpd, &static_file_uri);

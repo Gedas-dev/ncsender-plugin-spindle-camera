@@ -4,8 +4,100 @@
       "id": "cnc-cam",
       "kind": "camera",
       "name": "CNC Spindle Camera",
+      "version": "0.5",
+      "description": "For the Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B) (Full HD live view), or the Waveshare ESP32-S3-CAM-OV5640 (800x600 live view). Snapshots over WiFi, up to 4 viewers at the same time, new firmware over WiFi, and the camera rests when nobody watches. The page picks the right one for the board you connect. New in 0.5: autofocus for the OV5640 autofocus (AF) camera module on the ESP32-S3-CAM.",
+      "device": "Waveshare ESP32-P4-Module-DEV-KIT or Waveshare ESP32-S3-CAM-OV5640",
+      "builds": {
+        "ESP32-P4": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "rev3",
+              "label": "chip revision v3.0 or newer",
+              "minRevision": 300,
+              "maxRevision": 399,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev3/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev3/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev3/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            },
+            {
+              "id": "rev1",
+              "label": "chip revision older than v3.0",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev1/bootloader.bin",
+                  "address": 8192
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev1/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev1/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-P4-rev1/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            }
+          ]
+        },
+        "ESP32-S3": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "s3",
+              "label": "Waveshare ESP32-S3-CAM-OV5640",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-S3/bootloader.bin",
+                  "address": 0
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-S3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-S3/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.5/ESP32-S3/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cnc-cam-0.4",
+      "kind": "camera",
+      "name": "CNC Spindle Camera, version 0.4",
       "version": "0.4",
-      "description": "For the Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B) (Full HD live view), or the Waveshare ESP32-S3-CAM-OV5640 (800x600 live view). Snapshots over WiFi, up to 4 viewers at the same time, and new firmware over WiFi. The page picks the right one for the board you connect. New in 0.4: the camera rests when nobody watches, and WiFi saves power then, so it draws much less power while idle.",
+      "description": "The version before, to go back to if 0.5 gives trouble. No autofocus.",
       "device": "Waveshare ESP32-P4-Module-DEV-KIT or Waveshare ESP32-S3-CAM-OV5640",
       "builds": {
         "ESP32-P4": {
@@ -93,11 +185,11 @@
       }
     },
     {
-      "id": "cnc-cam",
+      "id": "cnc-cam-0.3",
       "kind": "camera",
       "name": "CNC Spindle Camera, version 0.3",
       "version": "0.3",
-      "description": "The version before, to go back to if 0.4 gives trouble. Updates over WiFi; the camera stays on all the time.",
+      "description": "Two versions back. Updates over WiFi; the camera stays on all the time.",
       "device": "Waveshare ESP32-P4-Module-DEV-KIT",
       "builds": {
         "ESP32-P4": {
@@ -160,7 +252,7 @@
       "kind": "camera",
       "name": "CNC Spindle Camera, version 0.2",
       "version": "0.2",
-      "description": "Two versions back. Up to 4 viewers. No updates over WiFi.",
+      "description": "Three versions back. Up to 4 viewers. No updates over WiFi.",
       "device": "Waveshare ESP32-P4-Module-DEV-KIT",
       "builds": {
         "ESP32-P4": {

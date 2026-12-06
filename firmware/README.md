@@ -5,12 +5,13 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 - **Board:** Waveshare ESP32-P4-Module-DEV-KIT-A (ESP32-P4 + ESP32-C6)
 - **Camera:** Raspberry Pi Camera (B), OV5647, manual focus
 - **Picture:** 1920x1080, live MJPEG stream and JPEG snapshots over Wi-Fi
-- **Second board (firmware 0.4):** Waveshare ESP32-S3-CAM-OV5640 (ESP32-S3R8, OV5640 on the 24-pin DVP connector). Picture 800x600 at about 10 frames a second, which is the only DVP mode of the OV5640 driver. No image processor on this chip: `/api/picture` answers, but white balance, brightness and exposure are reported as not applied. Autofocus modules are not driven. Pins and the I/O expander setup are from Waveshare's own example for this board. The build compiles but has not run on the board yet.
+- **Second board (firmware 0.4):** Waveshare ESP32-S3-CAM-OV5640 (ESP32-S3R8, OV5640 on the 24-pin DVP connector). Picture 800x600 at about 10 frames a second, which is the only DVP mode of the OV5640 driver. No image processor on this chip: `/api/picture` answers, but white balance, brightness and exposure are reported as not applied. From firmware 0.5 the lens of an OV5640 autofocus (AF) module is focused (see below). Pins and the I/O expander setup are from Waveshare's own example for this board. The build compiles but has not run on the board yet.
 - **Cables at the spindle:** power only (USB-C, 5 V)
 
 > **Status:** firmware 0.1 runs on a real camera. Firmware 0.2 (several viewers,
-> picture settings), 0.3 (updates over Wi-Fi) and 0.4 (the camera rests when
-> nobody watches) compile for both chip revisions but have not run on a camera yet.
+> picture settings), 0.3 (updates over Wi-Fi), 0.4 (the camera rests when
+> nobody watches) and 0.5 (autofocus on the ESP32-S3 board) compile for every
+> board but have not run on a camera yet.
 
 ## Flash from your browser
 
@@ -71,9 +72,17 @@ About 20 seconds after flashing:
 | Live video stream (MJPEG) | `http://cnc-cam.local:81/stream` |
 | One snapshot (JPEG) | `http://cnc-cam.local/api/capture_image?source=0` |
 | Picture settings (firmware 0.2 and newer; `resting` from 0.4) | `http://cnc-cam.local/api/picture` |
+| Focus (firmware 0.5; `?run=1` starts one focus run) | `http://cnc-cam.local/api/focus` |
 | Update page (firmware 0.3) | `http://cnc-cam.local/update` |
 | Which firmware runs (firmware 0.3) | `http://cnc-cam.local/api/firmware` |
 | Camera info (JSON) | `http://cnc-cam.local/api/get_camera_info` |
+
+**Firmware 0.5: autofocus (ESP32-S3 board with the OV5640 AF module)**
+
+- **What it does:** each time the camera starts (the first viewer after power-up, or after resting), the firmware copies the OV5640's own focus program into the sensor, waits 0.7 seconds for the exposure, and makes one focus run. The lens then holds its place. `GET /api/focus?run=1` makes one more run; the plugin's **Focus now** button does that.
+- **What it says:** `GET /api/focus` answers `supported` (true on the ESP32-S3 board, false on the ESP32-P4 one) and `state`: `starting`, `focusing`, `focused`, `failed` (nothing sharp found) or `error` (the sensor's focus does not answer, for example a module without a lens motor).
+- **The focus program:** `main/ov5640_af/ov5640_autofocus.bin` runs inside the sensor, not on the ESP32. It comes from Adafruit's OV5640 library, which marks it GPL-2.0-only; see `main/ov5640_af/README.md`.
+- **Not run on a camera yet.** It is checked on a PC against a stand-in sensor that only answers when the whole program was copied in and started the right way.
 
 **Firmware 0.4: the camera rests when nobody watches**
 
@@ -175,6 +184,6 @@ firmware files of every version are tried on both chip revisions). Needs `cc`,
 
 ## Not done yet
 
-- First run of firmware 0.2, 0.3 and 0.4 on a camera, the first update over Wi-Fi on a real camera, and a current measurement of the camera resting and watching
+- First run of firmware 0.2, 0.3, 0.4 and 0.5 on a camera, the first focus run on a real OV5640 AF module, the first update over Wi-Fi on a real camera, and a current measurement of the camera resting and watching
 - 1080p H.264 stream (smoother than MJPEG)
 - Spindle mount and sealed housing
