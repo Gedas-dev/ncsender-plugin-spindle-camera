@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.5** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.6** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -102,7 +102,7 @@ With camera firmware 0.4, the camera rests when nobody watches: about 20 seconds
 1. **Camera:** program one of these boards with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). The flasher sees which board is connected and picks its firmware. Another MJPEG camera works too.
    - **Waveshare ESP32-P4-Module-DEV-KIT-A** with the Raspberry Pi Camera (B): Full HD picture.
    - **Waveshare ESP32-S3-CAM-OV5640** (new, camera firmware 0.4): 800x600 picture at about 10 frames a second. The white balance, brightness and exposure settings do not work on this board; the OV5640 sets its own colour and light. With the autofocus (AF) camera module and camera firmware 0.5, the camera focuses by itself each time it starts, and **Focus now** on the Colour tab focuses again, for example after you change the height. This firmware compiles, but has not run on this board yet.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.5.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.6.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

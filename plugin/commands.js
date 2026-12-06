@@ -18,7 +18,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.7.5';
+var SC_VERSION = '0.7.6';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -79,6 +79,7 @@ var SC = {
   panelApplied: false,         // the floating window was shown or hidden after this start
   panelError: '',              // what ncSender said when showing or hiding it failed
   panelSince: 0,               // when it was last switched on, resized or applied after a start
+  panelOwnBox: false,          // ncSender shows the floating page in a box of another size than 640 x 360
   panelSeenAt: 0,              // when its page last asked for the status from a visible panel
   panelTryAt: 0,               // when it was last shown
   panelTries: 0,               // how often it was shown since its page was last seen
@@ -496,6 +497,8 @@ function scHasOverlay() {
 }
 
 function scPanelShape(size) {
+  // ncSender shows the page in a box of another size than this plugin asked for: the picture fills it all.
+  if (SC.panelOwnBox) return 'inset(0px 0px 0px 0px round 10px)';
   var w = Math.min(SC_FLOAT_W, Math.max(SC_FLOAT_MIN, Math.round(size)));
   var h = Math.round(w * 9 / 16);
   return 'inset(' + (SC_FLOAT_H - h) + 'px 0px 0px ' + (SC_FLOAT_W - w) + 'px round 10px)';
@@ -541,6 +544,18 @@ function scPanelShow(now) {
     pluginContext.overlay.show();
     SC.panelError = '';
   } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+}
+
+// The floating page says how large its box really is. When that is not the box this plugin asked for,
+// the cut-out is opened to the whole box (and put back when the box is the usual one again).
+function scPanelBox(w, h) {
+  if (typeof w !== 'number' || typeof h !== 'number' || !isFinite(w) || !isFinite(h) || w <= 0 || h <= 0) return;
+  var own = Math.abs(w - SC_FLOAT_W) > 2 || Math.abs(h - SC_FLOAT_H) > 2;
+  if (own === SC.panelOwnBox) return;
+  SC.panelOwnBox = own;
+  if (!SC.cfg || !SC.cfg.float || !scHasOverlay()) return;
+  try { pluginContext.overlay.set({ shape: scPanelShape(SC.cfg.floatSize) }); SC.panelError = ''; }
+  catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
 }
 
 function scPanelHide() {
@@ -626,6 +641,7 @@ function onRequest(payload) {
   if (payload && payload.from === 'window') SC.windowAt = now;
   // The floating window's page is on a screen and can be seen: no need to show it again.
   if (payload && payload.from === 'float' && payload.seen !== false) { SC.panelSeenAt = now; SC.panelTries = 0; }
+  if (payload && payload.from === 'float') scPanelBox(payload.boxW, payload.boxH);
   return scStatus(now);
 }
 

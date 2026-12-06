@@ -130,6 +130,27 @@ test('floating window: off by default and hidden; switched on it is shaped and s
   assert.strictEqual(MANIFEST.overlay.shape, 'inset(135px 0px 0px 240px round 10px)', 'the manifest starts with the default size');
 });
 
+// Found on a real ncSender: the floating picture was cut off and the crosshair sat at its edge.
+test('floating window: in a box of another size than asked for, the cut-out opens to the whole box, and goes back', () => {
+  const h = boot({ float: true, floatSize: 400 });
+  h.tick(); h.tick();
+  h.panel.length = 0;
+  const ask = (w, hh, more) => h.ask(Object.assign({ action: 'status', from: 'float', seen: true, boxW: w, boxH: hh }, more || {}));
+  ask(640, 360); ask(641, 359);
+  assert.deepStrictEqual(h.panel, [], 'the usual box: nothing changes');
+  for (const bad of [[0, 0], [-5, 300], [NaN, 300], ['330', '350'], [undefined, undefined], [null, 5], [Infinity, 300]]) ask(bad[0], bad[1]);
+  h.ask({ action: 'status', from: 'window', boxW: 300, boxH: 300 });
+  assert.deepStrictEqual(h.panel, [], 'no size, nonsense, or not from the floating page: nothing changes');
+  ask(330, 350); ask(330, 350); ask(300, 340);
+  assert.deepStrictEqual(h.panel, ['set inset(0px 0px 0px 0px round 10px)'], 'another box: opened once');
+  ask(640, 360);
+  assert.deepStrictEqual(h.panel, ['set inset(0px 0px 0px 0px round 10px)', 'set inset(135px 0px 0px 240px round 10px)'], 'the usual box again: the cut-out is back');
+  assert.deepStrictEqual(h.sent, [], 'nothing goes to the machine');
+  const off = boot({ float: false }); off.tick(); off.panel.length = 0;
+  off.ask({ action: 'status', from: 'float', seen: true, boxW: 330, boxH: 350 });
+  assert.deepStrictEqual(off.panel, [], 'switched off: the panel is left alone');
+});
+
 test('floating window: the shape is the picture, 16:9, in the bottom-right of the 640 x 360 box', () => {
   assert.deepStrictEqual([MANIFEST.overlay.width, MANIFEST.overlay.height, MANIFEST.overlay.frame, MANIFEST.overlay.corner], [640, 360, false, 'bottom-right']);
   for (const [size, w] of [[240, 240], [280, 280], [400, 400], [520, 520], [640, 640], [100, 240], [9999, 640], ['abc', 400], [333.4, 333]]) {

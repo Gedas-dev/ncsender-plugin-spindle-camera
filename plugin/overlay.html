@@ -159,15 +159,27 @@
     document.getElementById('cross').innerHTML = parts.join('');
   }
 
+  // The space ncSender really gives this page. Normally the fixed 640 x 360 box, with the picture in its
+  // bottom-right corner. When ncSender shows the page in a box of another size (seen on a real ncSender: the
+  // picture was cut off and the crosshair sat at the edge), the picture fills that box, so its middle and the
+  // crosshair are always in the middle of what can be seen.
+  var BOX_H = 360;
+  function box() {
+    var vw = 0, vh = 0;
+    try { vw = Math.round(window.innerWidth) || 0; vh = Math.round(window.innerHeight) || 0; } catch (e) {}
+    return { w: vw, h: vh, own: vw > 0 && vh > 0 && (Math.abs(vw - BOX_W) > 2 || Math.abs(vh - BOX_H) > 2) };
+  }
+  window.addEventListener('resize', function () { render(null); });
+
   function widthOf(c) { return Math.min(BOX_W, Math.max(MIN_W, Math.round(parseFloat(c && c.floatSize) || 400))); }
 
   function render(r) {
     if (r && !saving && usable(r.cfg)) cfg = r.cfg;
     if (!cfg || !cfg.float) { cam.style.display = 'none'; stop(''); return; }
-    var w = widthOf(cfg);
+    var w = widthOf(cfg), b = box();
     cam.style.display = '';
-    cam.style.width = w + 'px';
-    cam.style.height = Math.round(w * 9 / 16) + 'px';
+    cam.style.width = b.own ? '100%' : w + 'px';
+    cam.style.height = b.own ? '100%' : Math.round(w * 9 / 16) + 'px';
     view();
     // One viewer at a time from this ncSender: while the camera window is open, it has the picture.
     if (r && r.windowOpen === true) { if (streamUrl || note.textContent.indexOf('camera window') < 0) stop('The picture is in the Spindle Camera window while it is open.'); return; }
@@ -252,7 +264,7 @@
   function tick() {
     if (busy) return;
     busy = true;
-    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float', seen: onScreen() }) })
+    get(PLUGIN + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status', from: 'float', seen: onScreen(), boxW: box().w, boxH: box().h }) })
       .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
       .then(function (r) { if (!r || typeof r !== 'object' || r.ok !== true) throw new Error('not a status answer'); fails = 0; render(r); })
       .catch(function () { fails++; if (fails >= 3 && cfg && cfg.float) stop('Cannot reach ncSender.'); })

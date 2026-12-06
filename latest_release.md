@@ -1,7 +1,4 @@
 ## What's Changed
 
-### New Features
-- **Autofocus**: with the Waveshare ESP32-S3-CAM and the OV5640 autofocus (AF) camera module, camera firmware 0.5 focuses the lens each time the camera starts. A new Focus now button on the Colour tab focuses again, for example after you change the height of the camera. Update the camera on the Devices page. It compiles, but has not run on a camera yet.
-
 ### Bug Fixes
-- **Camera flasher**: choosing the older firmware 0.3 in the flasher flashed the newest one instead. Each version in the list now flashes itself.
+- **Floating camera window**: on some ncSender screens the floating picture was cut off and the crosshair sat at its edge instead of the middle. The picture now fits the space ncSender really gives it, with the crosshair on the middle of the picture. This has only been tested in simulation so far.
