@@ -320,7 +320,7 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
     if (url.pathname === '/api/firmware' && fwm.has) {
       fwm.asked++;
       res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
-      res.end(JSON.stringify({ ok: true, firmware: fwm.version, project: 'cnc_cam', build: fwm.build, chip: fwm.chip || 'ESP32-P4', chipRevision: fwm.chipRevision,
+      res.end(JSON.stringify({ ok: true, firmware: fwm.version, project: 'cnc_cam', build: fwm.build, chip: fwm.chip || 'ESP32-P4', chipRevision: fwm.chipRevision, chipSleeps: fwm.chip === 'ESP32-S3' && parseFloat(fwm.version) >= 0.6,
         update: { possible: fwm.possible, max: fwm.possible ? fwm.max : 0, running: fwm.running, next: fwm.possible ? (fwm.running === 'ota_0' ? 'ota_1' : 'ota_0') : '', unconfirmed: false, busy: fwm.busy } }));
       return;
     }

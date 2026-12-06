@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.6** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.7** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender). Watch the cut, set X/Y zero at the point under the crosshair, and measure by jogging the crosshair. On the Vision page: click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 
@@ -73,7 +73,7 @@ Choose **Devices** at the top. Like ncSender's own Accessories window, it shows 
 
 ![The Devices page: the spindle camera on the left with its dot, its firmware 0.3 and 0.4 on offer. Update is confirmed, and the page shows the sending and the restart, then the camera on 0.4.](docs/demo-devices.gif)
 
-![The Devices page with the second camera board: the spindle camera is shown as ESP32-S3 (Waveshare ESP32-S3-CAM) on firmware 0.4, an update is confirmed, sent over Wi-Fi, and the camera comes back on the new firmware. Recorded against a simulated camera.](docs/demo-devices-s3.gif)
+![The Devices page with the ESP32-S3 camera: on firmware 0.5, the update to 0.6 is confirmed and sent over Wi-Fi, and the camera comes back on 0.6 with Power saving saying it rests 20 s after nobody watches and the chip sleeps then. Recorded against a simulated camera.](docs/demo-devices-s3.gif)
 
 The camera checks the file first, and goes back to the firmware it had if the new one does not start. Needs camera firmware 0.3 or newer, flashed once by USB with the camera flasher. Without internet on the ncSender computer, send the file from the camera's own page, `http://cnc-cam.local/update`.
 
@@ -95,14 +95,14 @@ With the Waveshare ESP32-S3-CAM, the OV5640 autofocus (AF) camera module and cam
 
 ## Power saving
 
-With camera firmware 0.4, the camera rests when nobody watches: about 20 seconds after the last live view closes (this window, the floating window, the camera's own page), it switches the camera off and Wi-Fi saves power, so it draws much less while idle. The next view starts it again in about a second. The Devices page says whether your camera's firmware does this. Leave the floating window off when you don't need it: while it is open the camera is always watching. Camera firmware 0.4 compiles for both chip revisions but has not run on a camera yet.
+With camera firmware 0.6 on the ESP32-S3-CAM, the chip itself also sleeps while the camera rests, and an autofocus lens is let go, so the idle draw drops further (not measured on a real board yet). With camera firmware 0.4 or newer, the camera rests when nobody watches: about 20 seconds after the last live view closes (this window, the floating window, the camera's own page), it switches the camera off and Wi-Fi saves power, so it draws much less while idle. The next view starts it again in about a second. The Devices page says whether your camera's firmware does this. Leave the floating window off when you don't need it: while it is open the camera is always watching. Camera firmware 0.4 compiles for both chip revisions but has not run on a camera yet.
 
 ## Install
 
 1. **Camera:** program one of these boards with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/). The flasher sees which board is connected and picks its firmware. Another MJPEG camera works too.
    - **Waveshare ESP32-P4-Module-DEV-KIT-A** with the Raspberry Pi Camera (B): Full HD picture.
    - **Waveshare ESP32-S3-CAM-OV5640** (new, camera firmware 0.4): 800x600 picture at about 10 frames a second. The white balance, brightness and exposure settings do not work on this board; the OV5640 sets its own colour and light. With the autofocus (AF) camera module and camera firmware 0.5, the camera focuses by itself each time it starts, and **Focus now** on the Colour tab focuses again, for example after you change the height. This firmware compiles, but has not run on this board yet.
-2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.6.zip`. Do not unzip it.
+2. **Plugin:** in ncSender open **Plugins -> Install from a ZIP file** and choose `community.spindle-camera_v0.7.7.zip`. Do not unzip it.
 3. **Open it:** **Tools -> Spindle Camera**. Under **Camera**, type the camera address. Under **Calibrate**, do the two steps with the camera pointing straight down.
 
 Needs ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.

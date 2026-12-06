@@ -13,6 +13,7 @@
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/semphr.h"
 #include "esp_log.h"
 #include "cam_focus.h"
 
@@ -49,8 +50,12 @@ static const char *TAG = "cam_focus";
 extern const uint8_t af_bin_start[] asm("_binary_ov5640_autofocus_bin_start");
 extern const uint8_t af_bin_end[] asm("_binary_ov5640_autofocus_bin_end");
 
+#define OFF_WAIT_MS         1000    /* the longest the camera's stop waits for the lens */
+
 static i2c_master_dev_handle_t s_dev;
 static TaskHandle_t s_task;
+static SemaphoreHandle_t s_busy;    /* held while the sensor's focus registers are in use */
+static bool s_loaded;               /* the sensor has the focus program and it runs */
 
 static bool wr(uint16_t reg, uint8_t value)
 {
@@ -135,21 +140,24 @@ static focus_state_t focus_once(void)
 static void focus_task(void *arg)
 {
     uint32_t note;
-    static bool loaded;     /* the sensor has the focus program and it runs */
 
     (void)arg;
     for (;;) {
         xTaskNotifyWait(0, UINT32_MAX, &note, portMAX_DELAY);
-        s_state = loaded && !(note & NOTE_CAMERA_ON) ? FOCUS_FOCUSING : FOCUS_STARTING;
+        s_state = s_loaded && !(note & NOTE_CAMERA_ON) ? FOCUS_FOCUSING : FOCUS_STARTING;
         if (note & NOTE_CAMERA_ON) {
             /* The sensor was stopped or reset: its focus program is put in again. */
             vTaskDelay(pdMS_TO_TICKS(SETTLE_MS));
-            loaded = load_program();
         }
-        if (!loaded) {
-            loaded = load_program();
+        xSemaphoreTake(s_busy, portMAX_DELAY);
+        if (note & NOTE_CAMERA_ON) {
+            s_loaded = load_program();
         }
-        if (!loaded) {
+        if (!s_loaded) {
+            s_loaded = load_program();
+        }
+        if (!s_loaded) {
+            xSemaphoreGive(s_busy);
             ESP_LOGW(TAG, "the sensor's focus program does not start");
             s_state = FOCUS_ERROR;
             continue;
@@ -158,9 +166,10 @@ static void focus_task(void *arg)
         focus_state_t got = focus_once();
         if (got == FOCUS_ERROR) {
             /* Once more from the start, in case the sensor lost the program. */
-            loaded = load_program();
-            got = loaded ? focus_once() : FOCUS_ERROR;
+            s_loaded = load_program();
+            got = s_loaded ? focus_once() : FOCUS_ERROR;
         }
+        xSemaphoreGive(s_busy);
         s_runs++;
         s_state = got;
         ESP_LOGI(TAG, "focus run %u: %s", s_runs, got == FOCUS_FOCUSED ? "sharp" : (got == FOCUS_FAILED ? "not sharp" : "no answer"));
@@ -184,7 +193,8 @@ static bool focus_setup(void)
         ESP_LOGW(TAG, "no I2C bus to the sensor: no autofocus");
         return false;
     }
-    if (xTaskCreate(focus_task, "cam_focus", 4096, NULL, 4, &s_task) != pdPASS) {
+    s_busy = xSemaphoreCreateMutex();
+    if (!s_busy || xTaskCreate(focus_task, "cam_focus", 4096, NULL, 4, &s_task) != pdPASS) {
         s_task = NULL;
         return false;
     }
@@ -209,6 +219,21 @@ void cam_focus_camera_on(void)
     focus_ask(NOTE_CAMERA_ON);
 }
 
+void cam_focus_camera_off(void)
+{
+    if (!s_task || !s_loaded) {
+        return;
+    }
+    /* A focus run still going is left alone: the camera's stop does not wait for it. */
+    if (xSemaphoreTake(s_busy, pdMS_TO_TICKS(OFF_WAIT_MS)) != pdTRUE) {
+        return;
+    }
+    if (command(CMD_RELEASE, OFF_WAIT_MS)) {
+        s_state = FOCUS_NONE;       /* the lens is at rest; the next start focuses again */
+    }
+    xSemaphoreGive(s_busy);
+}
+
 #define FOCUS_SUPPORTED true
 static bool focus_run(void)
 {
@@ -216,6 +241,10 @@ static bool focus_run(void)
 }
 #else
 void cam_focus_camera_on(void)
+{
+}
+
+void cam_focus_camera_off(void)
 {
 }
 

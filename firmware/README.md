@@ -10,8 +10,9 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 
 > **Status:** firmware 0.1 runs on a real camera. Firmware 0.2 (several viewers,
 > picture settings), 0.3 (updates over Wi-Fi), 0.4 (the camera rests when
-> nobody watches) and 0.5 (autofocus on the ESP32-S3 board) compile for every
-> board but have not run on a camera yet.
+> nobody watches) and 0.6 (the chip sleeps while the camera rests) compile for every
+> board but have not run on a camera yet. Firmware 0.5 has given a picture on a real
+> ESP32-S3-CAM; its autofocus has not been confirmed there.
 
 ## Flash from your browser
 
@@ -76,6 +77,17 @@ About 20 seconds after flashing:
 | Update page (firmware 0.3) | `http://cnc-cam.local/update` |
 | Which firmware runs (firmware 0.3) | `http://cnc-cam.local/api/firmware` |
 | Camera info (JSON) | `http://cnc-cam.local/api/get_camera_info` |
+
+**Firmware 0.6: the chip sleeps while the camera rests (ESP32-S3 board)**
+
+- **Before:** while the camera rested, the sensor was stopped and Wi-Fi saved power, but the ESP32-S3 itself kept running at 240 MHz, and an autofocus lens was held in place by its motor all the time.
+- **Now, while resting:** the processor drops to 80 MHz and goes into light sleep between Wi-Fi beacons (ESP-IDF power management with tickless idle), waking for each beacon and for any request. The camera clock stops with it. Before the camera stops, the autofocus lens is let go (focus command "release"), so its motor takes no current; the next start focuses again.
+- **While someone watches:** nothing changes. The chip runs at full speed and stays awake from before the camera starts until after it has stopped.
+- **With a computer on the USB port** the chip stays awake, so the log and the flasher keep working. The saving is there when the camera is powered from a charger or a power supply.
+- **Also fixed:** the camera now focuses at power-up too. In 0.5 the first focus run came only after the camera had rested once, or with Focus now.
+- **What it says:** `GET /api/firmware` has `"chipSleeps": true` on a build that does this.
+- **ESP32-P4 board:** unchanged. Its Wi-Fi runs on a second chip, and sleeping the two together is not done yet.
+- **Not measured.** I have no figures from a real board; the current has to be measured on one with a USB power meter.
 
 **Firmware 0.5: autofocus (ESP32-S3 board with the OV5640 AF module)**
 
@@ -184,6 +196,6 @@ firmware files of every version are tried on both chip revisions). Needs `cc`,
 
 ## Not done yet
 
-- First run of firmware 0.2, 0.3, 0.4 and 0.5 on a camera, the first focus run on a real OV5640 AF module, the first update over Wi-Fi on a real camera, and a current measurement of the camera resting and watching
+- First run of firmware 0.2, 0.3, 0.4 and 0.6 on a camera, a current measurement of the ESP32-S3 board resting with firmware 0.6, the first focus run on a real OV5640 AF module, the first update over Wi-Fi on a real camera, and a current measurement of the camera resting and watching
 - 1080p H.264 stream (smoother than MJPEG)
 - Spindle mount and sealed housing

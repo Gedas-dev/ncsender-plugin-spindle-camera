@@ -21,6 +21,7 @@
 #include "cam_wifi.h"
 #include "cam_update.h"
 #include "cam_update_check.h"
+#include "cam_power.h"
 
 static const char *TAG = "cam_update";
 
@@ -89,9 +90,9 @@ static esp_err_t firmware_handler(httpd_req_t *req)
     const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
 
     snprintf(out, sizeof(out),
-             "{\"ok\":true,\"firmware\":\"%s\",\"project\":\"%s\",\"build\":\"%s\",\"chip\":\"%s\",\"chipRevision\":%u,"
+             "{\"ok\":true,\"firmware\":\"%s\",\"project\":\"%s\",\"build\":\"%s\",\"chip\":\"%s\",\"chipRevision\":%u,\"chipSleeps\":%s,"
              "\"update\":{\"possible\":%s,\"max\":%u,\"running\":\"%s\",\"next\":\"%s\",\"unconfirmed\":%s,\"busy\":%s}}",
-             CAM_FW_VERSION, esp_app_get_description()->project_name, BUILD_NAME, CAM_CHIP_NAME, chip_revision(),
+             CAM_FW_VERSION, esp_app_get_description()->project_name, BUILD_NAME, CAM_CHIP_NAME, chip_revision(), cam_power_chip_sleeps() ? "true" : "false",
              next ? "true" : "false", next ? (unsigned)next->size : 0u,
              run ? run->label : "", next ? next->label : "",
              s_unconfirmed ? "true" : "false", (atomic_load(&s_busy) || s_restarting) ? "true" : "false");

@@ -17,6 +17,8 @@ static int fx_task_create(void (*fn)(void *)) { task_fn = fn; return 1; }
 static int fx_notify_wait(uint32_t *note) { if (!pending) longjmp(back, 1); *note = pending; pending = 0; return 1; }
 static void fx_notify(uint32_t bits) { pending |= bits; }
 static void fx_delay(int ms) { slept_ms += ms; }
+static bool busy_taken;
+static int fx_take(int wait) { if (busy_taken) return 0; (void)wait; return 1; }
 
 /* ---- fake OV5640 ---- */
 static uint8_t mem[0x10000];
@@ -83,6 +85,15 @@ int main(void)
     check("a dead bus ends as error", s_state == FOCUS_ERROR);
     dead_bus = false; ask("run=1"); run_task();
     check("and it works again when the sensor is back", s_state == FOCUS_FOCUSED);
+    run_task();
+    /* Resting: the lens is let go so its motor takes no current. */
+    { int before = writes; uint8_t st = mem[0x3029]; cam_focus_camera_off();
+      check("before resting the lens is let go (release command), and the state says so", writes > before && st == 0x10 && mem[0x3029] == 0x70 && mem[0x3022] == 0x08 && s_state == FOCUS_NONE); }
+    cam_focus_camera_on(); run_task();
+    check("the next start focuses again", s_state == FOCUS_FOCUSED);
+    busy_taken = true; { int before = writes; cam_focus_camera_off(); check("a focus run still going is not disturbed by resting", writes == before && s_state == FOCUS_FOCUSED); } busy_taken = false;
+    dead_bus = true; cam_focus_camera_off(); dead_bus = false;
+    check("a dead bus at resting changes nothing and does not hang", s_state == FOCUS_FOCUSED);
     check("the answer always fits its buffer", strlen(ask("run=1")) < 160);
     return fails ? 1 : 0;
 }

@@ -164,6 +164,14 @@ typedef void *TaskHandle_t;
 #define xTaskCreate(fn, name, stack, arg, prio, handle) (*(handle) = (void *)1, fx_task_create(fn))
 FX
 : > "$tmp/fx/freertos/task.h"
+cat > "$tmp/fx/freertos/semphr.h" <<'FX'
+typedef void *SemaphoreHandle_t;
+#define pdTRUE 1
+#define xSemaphoreCreateMutex() ((void *)1)
+#define xSemaphoreTake(s, wait) fx_take(wait)
+#define xSemaphoreGive(s) ((void)(s))
+FX
+: > "$tmp/fx/_unused"
 cat > "$tmp/fx/esp_log.h" <<'FX'
 #define ESP_LOGW(tag, ...) ((void)(tag))
 #define ESP_LOGI(tag, ...) ((void)(tag))

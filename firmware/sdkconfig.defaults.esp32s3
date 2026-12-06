@@ -58,3 +58,13 @@ CONFIG_EXAMPLE_MDNS_HOST_NAME="cnc-cam"
 CONFIG_EXAMPLE_MDNS_INSTANCE="cnc-cam"
 
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Chip sleep (firmware 0.6): while the camera rests, the processor drops to 80 MHz and
+# sleeps between Wi-Fi beacons (see main/cam_power.c). While a computer is connected to
+# the USB port the chip stays awake, so the log and the flasher keep working.
+CONFIG_PM_ENABLE=y
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y
+CONFIG_ESP_PHY_MAC_BB_PD=y
+CONFIG_PM_SLP_IRAM_OPT=y
+CONFIG_ESP_WIFI_SLP_IRAM_OPT=y

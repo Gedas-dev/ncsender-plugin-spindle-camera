@@ -61,8 +61,11 @@ static int ioctl(int fd, int req, void *arg)
 static int notes_on, notes_off, reapplied;
 static void cam_power_note(bool on) { if (on) notes_on++; else notes_off++; }
 static void cam_picture_reapply(void) { reapplied++; }
-static int focused_on_start;
+static int focused_on_start, lens_let_go, awake = 1 /* awake at power-up, as new_web_cam leaves it */, awake_ons, awake_offs, off_order_bad;
 static void cam_focus_camera_on(void) { focused_on_start++; }
+/* The lens is let go while the camera still runs, and the chip may sleep only once the camera has stopped. */
+static void cam_focus_camera_off(void) { lens_let_go++; if (!drv_on || !awake) off_order_bad++; }
+static void cam_power_awake(bool on) { if (on) { if (drv_on) off_order_bad++; awake_ons += !awake; } else { if (drv_on) off_order_bad++; awake_offs += awake; } awake = on; }
 
 typedef struct web_cam_video {
     int fd; uint8_t index;
@@ -89,9 +92,11 @@ int main(void)
     check("on at power-up, still on after 19 s unused", drv_on && v->streaming && drv_offs == 0);
     for (int s = 0; s < 2; s++) { now_us += 1000000; cam_rest_step(&wc); }
     check("after 20 s with nobody watching the camera rests", !drv_on && !v->streaming && drv_offs == 1 && notes_off == 1);
+    check("resting: the lens was let go first, then the chip may sleep", lens_let_go == 1 && !awake && awake_offs == 1 && off_order_bad == 0);
 
     /* A viewer arrives: on again, with every buffer queued again. */
     check("a viewer starts it again", cam_use_begin(v) == ESP_OK && drv_on && v->streaming && drv_ons == 1 && v->users == 1 && notes_on == 1);
+    check("the chip was woken before the camera started, and focuses again", awake && off_order_bad == 0 && focused_on_start >= 1);
     check("every buffer is queued again before the start", drv_queued[0] && drv_queued[1]);
     check("the picture settings are put back after the start", reapplied == 1);
     struct v4l2_buffer b = {0};

@@ -1068,7 +1068,14 @@ test('numbers the README gives are the numbers in the code', () => {
   const focusC = readText('firmware/main/cam_focus.c');
   assert.ok(focusC.includes('.uri = "/api/focus"') && page.includes("u.page + 'api/focus'") && page.includes("run ? '?run=1' : ''") && focusC.includes('strcmp(text, "1") == 0'), 'the focus address and the run mark');
   for (const st of ['starting', 'focusing', 'focused', 'failed', 'error', 'none']) assert.ok(focusC.includes('"' + st + '"') && /var FOC_STATES = \[[^\]]*\]/.exec(page)[0].includes("'" + st + "'"), 'state ' + st);
-  assert.strictEqual(/#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1], list.firmwares[0].version, 'the firmware with autofocus is the one in the flasher');
+  assert.ok(list.firmwares.some((f) => f.version === /#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1] && f.builds['ESP32-S3']), 'the first firmware with autofocus is in the flasher');
+  // Chip sleep: the S3 build has it switched on, keeps awake with a computer on USB, and the window reads what the firmware says.
+  const s3cfg = readText('firmware/sdkconfig.defaults.esp32s3');
+  for (const k of ['CONFIG_PM_ENABLE=y', 'CONFIG_FREERTOS_USE_TICKLESS_IDLE=y', 'CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION=y']) assert.ok(s3cfg.includes(k), k);
+  assert.ok(!/CONFIG_PM_ENABLE/.test(readText('firmware/sdkconfig.defaults') + readText('firmware/sdkconfig.defaults.esp32p4')), 'the ESP32-P4 builds are left as they were');
+  assert.ok(readText('firmware/main/cam_update.c').includes('\\"chipSleeps\\":%s') && page.includes('sleeps: r.chipSleeps === true'), 'chipSleeps');
+  const example = readText('firmware/main/simple_video_server_example.c');
+  assert.ok(/cam_power_awake\(true\);\s+ESP_GOTO_ON_ERROR\(ioctl\(wc->video\[i\]\.fd, VIDIOC_STREAMON/.test(example) && /wc->video\[i\]\.streaming = true;\s+cam_focus_camera_on\(\);/.test(example), 'awake and focused from power-up');
   assert.strictEqual(/var FOC_SINCE = '([\d.]+)';/.exec(page)[1], /#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1], 'and the window asks cameras from that firmware on');
   assert.ok(readme.includes('camera firmware 0.5, the camera focuses by itself each time it starts'), 'the README names the firmware that focuses');
   assert.strictEqual(new Set(list.firmwares.map((f) => f.id)).size, list.firmwares.length, 'every firmware in the flasher list has its own id (0.3 used to flash the newest)');

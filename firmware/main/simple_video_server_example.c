@@ -145,6 +145,8 @@ static esp_err_t cam_stream_on(web_cam_video_t *video)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 
+    /* The chip runs at full speed and stays awake from before the camera starts until after it has stopped. */
+    cam_power_awake(true);
     for (uint32_t i = 0; i < video->buffer_count; i++) {
         struct v4l2_buffer buf;
 
@@ -155,7 +157,11 @@ static esp_err_t cam_stream_on(web_cam_video_t *video)
         /* A buffer still queued from before is refused; that is fine. */
         ioctl(video->fd, VIDIOC_QBUF, &buf);
     }
-    ESP_RETURN_ON_FALSE(ioctl(video->fd, VIDIOC_STREAMON, &type) == 0, ESP_FAIL, TAG, "video%d: failed to start the camera", video->index);
+    if (ioctl(video->fd, VIDIOC_STREAMON, &type) != 0) {
+        cam_power_awake(false);
+        ESP_LOGW(TAG, "video%d: failed to start the camera", video->index);
+        return ESP_FAIL;
+    }
     video->streaming = true;
     video->on_since_us = esp_timer_get_time();
     cam_picture_reapply();
@@ -224,9 +230,12 @@ static void cam_rest_step(web_cam_t *web_cam)
             }
             xSemaphoreTake(video->power_lock, portMAX_DELAY);
             if (video->streaming && video->users == 0 && esp_timer_get_time() - video->last_use_us > rest_after_us) {
+                /* An autofocus lens is let go first: holding it in place takes current all the time. */
+                cam_focus_camera_off();
                 if (ioctl(video->fd, VIDIOC_STREAMOFF, &type) == 0) {
                     video->streaming = false;
                     cam_power_note(false);
+                    cam_power_awake(false);
                 } else {
                     ESP_LOGW(TAG, "video%d: failed to stop the camera; trying again later", video->index);
                     video->last_use_us = esp_timer_get_time();
@@ -942,9 +951,11 @@ static esp_err_t new_web_cam(const web_cam_video_config_t *config, int config_co
             wc->video[i].buffer_count = EXAMPLE_CAMERA_VIDEO_BUFFER_NUMBER;
             wc->video[i].power_lock = xSemaphoreCreateMutex();
             ESP_GOTO_ON_FALSE(wc->video[i].power_lock, ESP_ERR_NO_MEM, fail1, TAG, "failed to create power lock");
+            cam_power_awake(true);
             ESP_GOTO_ON_ERROR(ioctl(wc->video[i].fd, VIDIOC_STREAMON, &type), fail1, TAG, "failed to start stream");
             /* On at power-up, so the first look is quick; it rests after CAM_REST_AFTER_S unused. */
             wc->video[i].streaming = true;
+            cam_focus_camera_on();
             wc->video[i].on_since_us = esp_timer_get_time();
             wc->video[i].last_use_us = esp_timer_get_time();
         }
@@ -1174,6 +1185,7 @@ void app_main(void)
     int config_count = sizeof(config) / sizeof(config[0]);
 
     assert(config_count > 0);
+    cam_power_init();
     ESP_ERROR_CHECK(start_cam_web_server(config, config_count));
     cam_board_init();
 

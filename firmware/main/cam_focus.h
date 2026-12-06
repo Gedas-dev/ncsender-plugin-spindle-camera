@@ -23,3 +23,6 @@
 esp_err_t cam_focus_register(httpd_handle_t server);
 /* Call each time the camera has started giving pictures. Returns at once. */
 void cam_focus_camera_on(void);
+/* Call before the camera is stopped to rest: the lens is let go, so its motor takes no current
+ * while nobody watches. Waits at most a second. The next start focuses again. */
+void cam_focus_camera_off(void);

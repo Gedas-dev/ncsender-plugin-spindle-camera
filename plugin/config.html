@@ -2272,7 +2272,7 @@
   function fwClean(r) {
     if (!r || typeof r !== 'object' || r.ok !== true || !fwVersion(r.firmware) || !fwBuildChip(r.build)) return null;
     var u = r.update && typeof r.update === 'object' ? r.update : {};
-    return { firmware: r.firmware, build: r.build, possible: u.possible === true, max: finite(u.max) && u.max > 0 ? u.max : 0, running: typeof u.running === 'string' ? u.running : '' };
+    return { firmware: r.firmware, build: r.build, sleeps: r.chipSleeps === true, possible: u.possible === true, max: finite(u.max) && u.max > 0 ? u.max : 0, running: typeof u.running === 'string' ? u.running : '' };
   }
   function fwAsk(base) {
     return picFetch(base + 'api/firmware').then(function (res) {
@@ -2375,7 +2375,7 @@
       devField('Updates over Wi-Fi', i ? (i.possible ? 'Yes' : 'Needs one USB flash') : '') + devField('Running from', i && i.running ? i.running : '') +
       devField('Space for firmware', i && i.max ? (Math.round(i.max / 104857.6) / 10) + ' MB' : '') +
       // Camera firmware 0.4 switches the camera off while nobody watches (this window, the floating window, a phone).
-      devField('Power saving', i ? (fwNewer(i.firmware, '0.3') ? 'Rests ' + CAM_REST_S + ' s after nobody watches' : 'None: always on. Update to 0.4 or newer') : '');
+      devField('Power saving', i ? (fwNewer(i.firmware, '0.3') ? 'Rests ' + CAM_REST_S + ' s after nobody watches' + (i.sleeps ? ', and the chip sleeps then' : (i.build === 's3' ? '. Update to 0.6 or newer and the chip sleeps then too' : '')) : 'None: always on. Update to 0.4 or newer') : '');
     $('scd-dev-note').textContent = !cfg.camera ? 'Set the camera address on the Camera tab.' : (i ? '' : $('sc-fw-now').textContent);
   }
   function renderDevRun() {
