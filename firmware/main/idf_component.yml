@@ -13,4 +13,9 @@ dependencies:
     - if: target in [esp32p4]
     version: '>=2.11,<3.0'
   espressif/mdns: ^1.0.3
+  # Waveshare ESP32-S3-CAM-OVxxxx: the board's I/O expander (power, speaker, LCD lines).
+  waveshare/custom_io_expander_ch32v003:
+    rules:
+    - if: target in [esp32s3]
+    version: ^1.0.1
   idf: '>=5.3'

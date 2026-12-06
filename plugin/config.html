@@ -1441,7 +1441,7 @@
 
   // ---- Find: cameras on the network ----------------------------------------------------
   // The window asks every address of one home network for /api/firmware, which the camera answers
-  // with "chip":"ESP32-P4". At most FIND_BATCH at once, each given up after FIND_WAIT_MS. Nothing is changed.
+  // with "chip":"ESP32-P4" or "ESP32-S3". At most FIND_BATCH at once, each given up after FIND_WAIT_MS. Nothing is changed.
   var FIND_BATCH = 32, FIND_WAIT_MS = 1500;
   var find = { open: false, prefix: '', running: false, done: 0, found: [], error: '', gen: 0 };
   function findPrefix(text) {
@@ -1486,7 +1486,7 @@
       var timer = setTimeout(function () { if (ctl) ctl.abort(); }, FIND_WAIT_MS);
       fetch('http://' + ip + '/api/firmware', { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { if (gen === find.gen && j && j.chip === 'ESP32-P4' && typeof j.firmware === 'string') find.found.push({ ip: ip, firmware: j.firmware.slice(0, 16) }); }, function () {})
+        .then(function (j) { if (gen === find.gen && j && (j.chip === 'ESP32-P4' || j.chip === 'ESP32-S3') && typeof j.firmware === 'string') find.found.push({ ip: ip, firmware: j.firmware.slice(0, 16) }); }, function () {})
         .then(function () { clearTimeout(timer); out--; find.done++; if (gen === find.gen) { renderFind(); one(); } });
     };
     for (var i = 0; i < FIND_BATCH; i++) one();
@@ -2166,8 +2166,17 @@
     return false;
   }
   // What the camera says about its firmware. Only an answer in the expected shape is used.
+  // Each build of the camera firmware, and the chip it is for (the key in the firmware list).
+  var FW_BUILDS = { rev3: 'ESP32-P4', rev1: 'ESP32-P4', s3: 'ESP32-S3' };
+  function fwBuildChip(build) { return Object.prototype.hasOwnProperty.call(FW_BUILDS, build) ? FW_BUILDS[build] : null; }
+  // How the board is named: "ESP32-P4 v3.0+", "ESP32-P4 before v3.0", "ESP32-S3".
+  function fwChipName(build, long) {
+    if (build === 's3') return 'ESP32-S3' + (long ? ' (Waveshare ESP32-S3-CAM)' : '');
+    if (build === 'rev1') return 'ESP32-P4 ' + (long ? '(revision before v3.0)' : 'before v3.0');
+    return 'ESP32-P4 ' + (long ? '(revision v3.0 or newer)' : 'v3.0+');
+  }
   function fwClean(r) {
-    if (!r || typeof r !== 'object' || r.ok !== true || !fwVersion(r.firmware) || (r.build !== 'rev3' && r.build !== 'rev1')) return null;
+    if (!r || typeof r !== 'object' || r.ok !== true || !fwVersion(r.firmware) || !fwBuildChip(r.build)) return null;
     var u = r.update && typeof r.update === 'object' ? r.update : {};
     return { firmware: r.firmware, build: r.build, possible: u.possible === true, max: finite(u.max) && u.max > 0 ? u.max : 0, running: typeof u.running === 'string' ? u.running : '' };
   }
@@ -2195,7 +2204,7 @@
     var i = fw.info, now, note = '', go = '';
     if (!fw.base) now = cfg.camera ? 'Updating over Wi-Fi is for this project\'s camera. Another kind of camera is updated its own way.' : 'Set the camera address first.';
     else if (fw.asking) now = 'Asking the camera which firmware it runs …';
-    else if (i) now = 'The camera runs firmware ' + i.firmware + (i.build === 'rev1' ? ' (for chip revisions older than v3.0).' : ' (for chip revision v3.0 or newer).');
+    else if (i) now = 'The camera runs firmware ' + i.firmware + (i.build === 's3' ? ' (for the ESP32-S3 camera board).' : i.build === 'rev1' ? ' (for chip revisions older than v3.0).' : ' (for chip revision v3.0 or newer).');
     else if (fw.odd) now = 'The camera gave an answer about its firmware that this plugin does not understand.';
     else if (cam.live) now = 'This camera\'s firmware cannot take new firmware over Wi-Fi yet. Flash camera firmware 0.3 or newer once by USB with the camera flasher. After that, updates go over Wi-Fi.';
     else now = 'Shown when the camera is connected.';
@@ -2242,7 +2251,7 @@
     var online = cam.live || !!i;
     $('scd-dot').className = 'scd-dot' + (online ? ' on' : (cfg.camera ? ' bad' : ''));
     var chips = '<span class="scd-chip ' + (online ? 'ok' : 'warn') + '">' + (online ? 'Connected' : (cfg.camera ? 'Offline' : 'Not set up')) + '</span>';
-    if (i) chips += '<span class="scd-chip">ESP32-P4 ' + (i.build === 'rev1' ? 'before v3.0' : 'v3.0+') + '</span><span class="scd-chip">Firmware ' + devEsc(i.firmware) + '</span>';
+    if (i) chips += '<span class="scd-chip">' + fwChipName(i.build) + '</span><span class="scd-chip">Firmware ' + devEsc(i.firmware) + '</span>';
     $('scd-chips').innerHTML = chips;
     var why = fwBlocked();
     var can = offer && !fw.busy && !why;
@@ -2268,7 +2277,7 @@
     else if (offer && why) { note = why; kind = 'warn'; }
     $('scd-fw-note').className = 'scd-note' + (kind ? ' ' + kind : '');
     $('scd-fw-note').textContent = note;
-    $('scd-dev-grid').innerHTML = devField('Address', cfg.camera, true) + devField('Chip', i ? 'ESP32-P4 ' + (i.build === 'rev1' ? '(revision before v3.0)' : '(revision v3.0 or newer)') : '') +
+    $('scd-dev-grid').innerHTML = devField('Address', cfg.camera, true) + devField('Chip', i ? fwChipName(i.build, true) : '') +
       devField('Updates over Wi-Fi', i ? (i.possible ? 'Yes' : 'Needs one USB flash') : '') + devField('Running from', i && i.running ? i.running : '') +
       devField('Space for firmware', i && i.max ? (Math.round(i.max / 104857.6) / 10) + ' MB' : '') +
       // Camera firmware 0.4 switches the camera off while nobody watches (this window, the floating window, a phone).
@@ -2329,7 +2338,7 @@
     }).then(function (m) {
       var found = null, path = null;
       (m && Array.isArray(m.firmwares) ? m.firmwares : []).forEach(function (f) { if (!found && f && f.id === FW_ID) found = f; });
-      var b = found && found.builds && typeof found.builds === 'object' ? found.builds['ESP32-P4'] : null;
+      var b = found && found.builds && typeof found.builds === 'object' ? found.builds[fwBuildChip(build)] : null;
       (b && Array.isArray(b.variants) ? b.variants : []).forEach(function (v) {
         if (!v || v.id !== build || !Array.isArray(v.parts)) return;
         v.parts.forEach(function (p) { if (p && typeof p.path === 'string' && /(^|\/)app\.bin$/.test(p.path)) path = p.path; });

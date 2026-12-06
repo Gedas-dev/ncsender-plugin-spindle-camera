@@ -158,7 +158,12 @@ esp_err_t cam_picture_start(int cam_fd)
         return ESP_ERR_NO_MEM;
     }
     s_cam_fd = cam_fd;
+#ifdef ESP_VIDEO_ISP1_DEVICE_NAME
     s_isp_fd = open(ESP_VIDEO_ISP1_DEVICE_NAME, O_RDWR);
+#else
+    /* ESP32-S3: no image processor. The OV5640 does its own white balance. */
+    s_isp_fd = -1;
+#endif
     if (s_isp_fd < 0) {
         ESP_LOGW(TAG, "no image processor device: white balance and brightness cannot be set");
     }

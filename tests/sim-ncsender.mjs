@@ -304,7 +304,7 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
     if (url.pathname === '/api/firmware' && fwm.has) {
       fwm.asked++;
       res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
-      res.end(JSON.stringify({ ok: true, firmware: fwm.version, project: 'cnc_cam', build: fwm.build, chip: 'ESP32-P4', chipRevision: fwm.chipRevision,
+      res.end(JSON.stringify({ ok: true, firmware: fwm.version, project: 'cnc_cam', build: fwm.build, chip: fwm.chip || 'ESP32-P4', chipRevision: fwm.chipRevision,
         update: { possible: fwm.possible, max: fwm.possible ? fwm.max : 0, running: fwm.running, next: fwm.possible ? (fwm.running === 'ota_0' ? 'ota_1' : 'ota_0') : '', unconfirmed: false, busy: fwm.busy } }));
       return;
     }
@@ -327,7 +327,8 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
       if (body.length > fwm.max) return refuse(400, 'The file is larger than the space for firmware on the camera.');
       if (body.length < 288) return refuse(400, 'This is not a firmware file (it is too small).');
       if (body[0] !== 0xE9 || body.readUInt32LE(32) !== 0xABCD5432) return refuse(400, 'This is not a firmware file. Use the file named app.bin.');
-      if (body.readUInt16LE(12) !== 0x0012) return refuse(400, 'This firmware is for another kind of chip, not the ESP32-P4.');
+      const s3 = (fwm.chip || 'ESP32-P4') === 'ESP32-S3';         // the ESP32-S3 camera board checks for its own chip
+      if (body.readUInt16LE(12) !== (s3 ? 0x0009 : 0x0012)) return refuse(400, 'This firmware is for another kind of chip, not the ' + (s3 ? 'ESP32-S3' : 'ESP32-P4') + '.');
       if (text(80) !== 'cnc_cam') return refuse(400, 'This firmware is for another device, not the CNC spindle camera.');
       if (fwm.chipRevision < body.readUInt16LE(15)) return refuse(400, 'This firmware is for a newer chip revision than this camera has. Use the other file (for chip revisions older than v3.0).');
       if (fwm.chipRevision > body.readUInt16LE(17)) return refuse(400, 'This firmware is for an older chip revision than this camera has. Use the other file (for chip revision v3.0 or newer).');

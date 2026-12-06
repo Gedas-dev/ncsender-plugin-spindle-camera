@@ -745,9 +745,10 @@ const sentBeforeFirmware = sim.sent.length;
 const fwm = sim.firmware;
 const listOf = (version, more) => Object.assign({ firmwares: [{ id: 'cnc-cam', kind: 'camera', version, builds: { 'ESP32-P4': { settingsAddress: 4259840, variants: [
   { id: 'rev3', parts: [{ path: `firmware/cnccam-${version}/ESP32-P4-rev3/bootloader.bin`, address: 8192 }, { path: `firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`, address: 65536 }, { path: `firmware/cnccam-${version}/ESP32-P4-rev3/otadata.bin`, address: 4263936 }] },
-  { id: 'rev1', parts: [{ path: `firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`, address: 65536 }] }] } } },
+  { id: 'rev1', parts: [{ path: `firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`, address: 65536 }] }] },
+  'ESP32-S3': { settingsAddress: 4259840, variants: [{ id: 's3', parts: [{ path: `firmware/cnccam-${version}/ESP32-S3/bootloader.bin`, address: 0 }, { path: `firmware/cnccam-${version}/ESP32-S3/app.bin`, address: 65536 }] }] } } },
   { id: 'cnc-cam-0.2', kind: 'camera', version: '0.2', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.2/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] }, more || {});
-const publish = (version, files) => { sim.site.manifest = listOf(version); sim.site.files = files || { [`firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`]: makeFirmware({ version }), [`firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`]: makeFirmware({ version, min: 0, max: 199 }) }; sim.site.asked = []; };
+const publish = (version, files) => { sim.site.manifest = listOf(version); sim.site.files = files || { [`firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`]: makeFirmware({ version }), [`firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`]: makeFirmware({ version, min: 0, max: 199 }), [`firmware/cnccam-${version}/ESP32-S3/app.bin`]: makeFirmware({ version, min: 0, max: 99, chip: 0x0009 }) }; sim.site.asked = []; };
 const fwState = async () => [await text('sc-fw-now'), await text('sc-fw-note'), await disabled('sc-fw-check'), await page.$eval('#sc-fw-go', (e) => (getComputedStyle(e).display === 'none' ? null : e.textContent))];
 const reopenSetup = async () => {
   await page.evaluate(() => window.closePlugin()); await sleep(300);
@@ -803,7 +804,18 @@ check('camera firmware: an older chip is told so, and offered the update', await
 await update();
 await waitText('sc-msg', /now runs firmware|did not|not finish|lost|went back/, 30000);
 check('camera firmware: the older chip got the file made for it', [await text('sc-msg'), sim.site.asked.filter((n) => /app\.bin/.test(n)), fwm.running], ['The camera now runs firmware 0.5.', ['firmware/cnccam-0.5/ESP32-P4-rev1/app.bin'], 'ota_0']);
-fwm.build = 'rev3'; fwm.chipRevision = 301; fwm.version = '0.3'; fwm.uploads = [];
+// The Waveshare ESP32-S3-CAM gets the ESP32-S3 file, and Find lists it.
+await waitText('sc-cam-text', /Camera live/, 15000);
+fwm.build = 's3'; fwm.chip = 'ESP32-S3'; fwm.chipRevision = 2; fwm.version = '0.5'; fwm.uploads = [];
+publish('0.6');
+await reopenSetup();
+await waitText('sc-fw-now', /runs firmware/);
+await look();
+check('camera firmware: an ESP32-S3 camera is named so, and offered the update', await fwState(), ['The camera runs firmware 0.5 (for the ESP32-S3 camera board).', 'Firmware 0.6 is available.', false, 'Update the camera to 0.6']);
+await update();
+await waitText('sc-msg', /now runs firmware|did not|not finish|lost|went back/, 30000);
+check('camera firmware: the ESP32-S3 camera got the ESP32-S3 file', [await text('sc-msg'), sim.site.asked.filter((n) => /app\.bin/.test(n)), fwm.uploads.length], ['The camera now runs firmware 0.6.', ['firmware/cnccam-0.6/ESP32-S3/app.bin'], 1]);
+fwm.build = 'rev3'; fwm.chip = 'ESP32-P4'; fwm.chipRevision = 301; fwm.version = '0.3'; fwm.uploads = [];
 await waitText('sc-cam-text', /Camera live/, 15000);
 
 // ---- Devices: the camera laid out like ncSender's Accessories window, with the same update -------------

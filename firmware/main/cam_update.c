@@ -30,7 +30,9 @@ static const char *TAG = "cam_update";
 #define RESTART_AFTER_MS    1500        /* time for the answer to reach the browser */
 #define CONFIRM_WAIT_S      120         /* new firmware must be on the network within this time */
 
-#if CONFIG_ESP32P4_SELECTS_REV_LESS_V3
+#if CONFIG_IDF_TARGET_ESP32S3
+#define BUILD_NAME "s3"
+#elif CONFIG_ESP32P4_SELECTS_REV_LESS_V3
 #define BUILD_NAME "rev1"
 #else
 #define BUILD_NAME "rev3"
@@ -87,9 +89,9 @@ static esp_err_t firmware_handler(httpd_req_t *req)
     const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
 
     snprintf(out, sizeof(out),
-             "{\"ok\":true,\"firmware\":\"%s\",\"project\":\"%s\",\"build\":\"%s\",\"chip\":\"ESP32-P4\",\"chipRevision\":%u,"
+             "{\"ok\":true,\"firmware\":\"%s\",\"project\":\"%s\",\"build\":\"%s\",\"chip\":\"%s\",\"chipRevision\":%u,"
              "\"update\":{\"possible\":%s,\"max\":%u,\"running\":\"%s\",\"next\":\"%s\",\"unconfirmed\":%s,\"busy\":%s}}",
-             CAM_FW_VERSION, esp_app_get_description()->project_name, BUILD_NAME, chip_revision(),
+             CAM_FW_VERSION, esp_app_get_description()->project_name, BUILD_NAME, CAM_CHIP_NAME, chip_revision(),
              next ? "true" : "false", next ? (unsigned)next->size : 0u,
              run ? run->label : "", next ? next->label : "",
              s_unconfirmed ? "true" : "false", (atomic_load(&s_busy) || s_restarting) ? "true" : "false");

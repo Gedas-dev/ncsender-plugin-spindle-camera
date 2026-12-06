@@ -15,6 +15,21 @@ extern "C" {
 /* The first bytes of a firmware file that are needed to judge it. */
 #define CAM_UPDATE_HEAD_BYTES   288
 
+/* Which chip this firmware is built for. On a PC (the tests) there is no
+ * sdkconfig.h: the ESP32-P4 unless CONFIG_IDF_TARGET_ESP32S3 is given. */
+#if defined(__has_include)
+#if __has_include("sdkconfig.h")
+#include "sdkconfig.h"
+#endif
+#endif
+#if CONFIG_IDF_TARGET_ESP32S3
+#define CAM_CHIP_ID     0x0009
+#define CAM_CHIP_NAME   "ESP32-S3"
+#else
+#define CAM_CHIP_ID     0x0012
+#define CAM_CHIP_NAME   "ESP32-P4"
+#endif
+
 /* What the head of a firmware file says about it. */
 typedef struct {
     char     version[33];       /* the version written into the file by the build */

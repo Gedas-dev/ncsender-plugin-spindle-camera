@@ -27,6 +27,7 @@
 #include "esp_timer.h"
 #include "cam_picture.h"
 #include "cam_update.h"
+#include "cam_board.h"
 #include "mdns.h"
 #include "lwip/inet.h"
 #include "lwip/apps/netbiosns.h"
@@ -1171,6 +1172,7 @@ void app_main(void)
 
     assert(config_count > 0);
     ESP_ERROR_CHECK(start_cam_web_server(config, config_count));
+    cam_board_init();
 
     /* Firmware that came over Wi-Fi is kept once the camera is on the network. */
     cam_update_boot_check();

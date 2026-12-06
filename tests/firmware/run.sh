@@ -101,6 +101,22 @@ check "firmware for another kind of chip is refused" "$("$tmp/upd" head "$tmp/ch
 printf '<html><body>Not Found</body></html>' > "$tmp/page.bin"
 check "a web page saved as app.bin is refused" "$("$tmp/upd" head "$tmp/page.bin" $MAX 300)" "refused: This is not a firmware file (it is too small)."
 
+# The ESP32-S3 build (Waveshare ESP32-S3-CAM-OV5640): the same checks, compiled the way that firmware is.
+${CC:-cc} -std=c11 -Wall -Wextra -Werror -DCONFIG_IDF_TARGET_ESP32S3=1 -I ../../firmware/main -o "$tmp/upd_s3" update_check.c ../../firmware/main/cam_update_check.c
+s3app="$fw/cnccam-$latest/ESP32-S3/app.bin"
+check "the S3 file is taken by an S3 camera (chip v0.2)" "$("$tmp/upd_s3" head "$s3app" $MAX 2 | cut -d' ' -f1,2,3)" "ok version=$latest project=cnc_cam"
+check "the S3 file is refused by a P4 camera" "$("$tmp/upd" head "$s3app" $MAX 300)" "refused: This firmware is for another kind of chip, not the ESP32-P4."
+check "a P4 file is refused by an S3 camera" "$("$tmp/upd_s3" head "$app" $MAX 2)" "refused: This firmware is for another kind of chip, not the ESP32-S3."
+check "the S3 file says it runs on every S3 chip revision" "$("$tmp/upd_s3" head "$s3app" $MAX 0 | cut -d' ' -f4,5)" "min=0 max=99"
+check "the S3 build in the flasher list: addresses, files, settings block" "$(node -e '
+  const m = require("../../docs/flasher/manifest.json").firmwares[0], csv = require("fs").readFileSync("../../firmware/partitions.csv", "utf8");
+  const at = (name) => parseInt(new RegExp("^" + name + ",[^,]*,[^,]*,\\s*(0x[0-9a-fA-F]+)", "m").exec(csv)[1], 16);
+  const b = m.builds["ESP32-S3"], v = b.variants[0], p = Object.fromEntries(v.parts.map((x) => [x.path.split("/").pop(), x.address]));
+  const o = require("fs").readFileSync("../../docs/flasher/firmware/cnccam-" + m.version + "/ESP32-S3/otadata.bin");
+  console.log(b.variants.length, v.id, b.settingsAddress === at("camcfg"), p["bootloader.bin"] === 0, p["partitions.bin"] === 0x8000, p["app.bin"] === at("ota_0"), p["otadata.bin"] === at("otadata"),
+    v.parts.every((x) => x.path.includes("cnccam-" + m.version + "/ESP32-S3/") && require("fs").existsSync("../../docs/flasher/" + x.path)), o.length === 8192 && o.every((x) => x === 0xff));')" "1 s3 true true true true true true true"
+check "the S3 bootloader and partition table are for the ESP32-S3" "$(od -An -tx1 -j12 -N2 "$fw/cnccam-$latest/ESP32-S3/bootloader.bin" | tr -d ' ') $(cmp -s "$fw/cnccam-$latest/ESP32-S3/partitions.bin" "$fw/cnccam-$latest/ESP32-P4-rev3/partitions.bin" && echo same-table)" "0900 same-table"
+
 # One version everywhere, and the flasher writes what the partition table expects.
 check "the version in CMakeLists.txt is the version in build.sh" "$(sed -n 's/^set(PROJECT_VER "\(.*\)")$/\1/p' ../../firmware/CMakeLists.txt)" "$latest"
 check "the version in cam_update.h is the version in build.sh" "$(sed -n 's/^#define CAM_FW_VERSION "\(.*\)"$/\1/p' ../../firmware/main/cam_update.h)" "$latest"

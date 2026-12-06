@@ -3,7 +3,7 @@
  * file is written out here (it is fixed by the ESP-IDF image format).
  *
  *   0    0xE9                     image magic
- *   12   chip id, 2 bytes         0x0012 = ESP32-P4
+ *   12   chip id, 2 bytes         0x0012 = ESP32-P4, 0x0009 = ESP32-S3
  *   15   lowest chip revision, 2 bytes, major * 100 + minor
  *   17   highest chip revision, 2 bytes
  *   24   first segment header, 8 bytes
@@ -14,7 +14,6 @@
 #include "cam_update_check.h"
 
 #define IMAGE_MAGIC         0xE9
-#define CHIP_ID_ESP32P4     0x0012
 #define DESC_OFFSET         32
 #define DESC_MAGIC          0xABCD5432u
 #define DESC_VERSION        (DESC_OFFSET + 16)
@@ -142,8 +141,8 @@ const char *cam_update_check_head(const uint8_t *buf, size_t len, size_t total, 
     if (buf[0] != IMAGE_MAGIC || le32(buf + DESC_OFFSET) != DESC_MAGIC) {
         return "This is not a firmware file. Use the file named app.bin.";
     }
-    if (le16(buf + 12) != CHIP_ID_ESP32P4) {
-        return "This firmware is for another kind of chip, not the ESP32-P4.";
+    if (le16(buf + 12) != CAM_CHIP_ID) {
+        return "This firmware is for another kind of chip, not the " CAM_CHIP_NAME ".";
     }
     if (head) {
         copy_text(head->version, buf + DESC_VERSION);
@@ -155,11 +154,17 @@ const char *cam_update_check_head(const uint8_t *buf, size_t len, size_t total, 
         strlen(project) > 31 || buf[DESC_PROJECT + strlen(project)] != 0) {
         return "This firmware is for another device, not the CNC spindle camera.";
     }
+#if CONFIG_IDF_TARGET_ESP32S3
+    if (chip_revision < le16(buf + 15) || chip_revision > le16(buf + 17)) {
+        return "This firmware is not for the chip revision this camera has.";
+    }
+#else
     if (chip_revision < le16(buf + 15)) {
         return "This firmware is for a newer chip revision than this camera has. Use the other file (for chip revisions older than v3.0).";
     }
     if (chip_revision > le16(buf + 17)) {
         return "This firmware is for an older chip revision than this camera has. Use the other file (for chip revision v3.0 or newer).";
     }
+#endif
     return NULL;
 }

@@ -5,8 +5,8 @@
       "kind": "camera",
       "name": "CNC Spindle Camera",
       "version": "0.4",
-      "description": "Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B). Full HD live view and snapshots over WiFi, up to 4 viewers at the same time, and new firmware over WiFi. New in 0.4: the camera rests when nobody watches, and WiFi saves power then, so it draws much less power while idle.",
-      "device": "Waveshare ESP32-P4-Module-DEV-KIT",
+      "description": "For the Waveshare ESP32-P4-Module-DEV-KIT with the Raspberry Pi Camera (B) (Full HD live view), or the Waveshare ESP32-S3-CAM-OV5640 (800x600 live view). Snapshots over WiFi, up to 4 viewers at the same time, and new firmware over WiFi. The page picks the right one for the board you connect. New in 0.4: the camera rests when nobody watches, and WiFi saves power then, so it draws much less power while idle.",
+      "device": "Waveshare ESP32-P4-Module-DEV-KIT or Waveshare ESP32-S3-CAM-OV5640",
       "builds": {
         "ESP32-P4": {
           "settingsAddress": 4259840,
@@ -55,6 +55,35 @@
                 },
                 {
                   "path": "firmware/cnccam-0.4/ESP32-P4-rev1/otadata.bin",
+                  "address": 4263936
+                }
+              ]
+            }
+          ]
+        },
+        "ESP32-S3": {
+          "settingsAddress": 4259840,
+          "variants": [
+            {
+              "id": "s3",
+              "label": "Waveshare ESP32-S3-CAM-OV5640",
+              "minRevision": 0,
+              "maxRevision": 199,
+              "parts": [
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-S3/bootloader.bin",
+                  "address": 0
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-S3/partitions.bin",
+                  "address": 32768
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-S3/app.bin",
+                  "address": 65536
+                },
+                {
+                  "path": "firmware/cnccam-0.4/ESP32-S3/otadata.bin",
                   "address": 4263936
                 }
               ]

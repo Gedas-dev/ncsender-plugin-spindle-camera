@@ -1043,6 +1043,11 @@ test('numbers the README gives are the numbers in the code', () => {
   assert.strictEqual(list.firmwares[0].id, /var FW_ID = '([^']+)';/.exec(page)[1], 'the newest firmware in the flasher list is the one the window looks for');
   assert.strictEqual(list.firmwares[0].version, /#define CAM_FW_VERSION "([\d.]+)"/.exec(upd)[1], 'and it is the version of the firmware source');
   for (const v of list.firmwares[0].builds['ESP32-P4'].variants) assert.ok(v.parts.some((p) => /(^|\/)app\.bin$/.test(p.path)) && ['rev3', 'rev1'].indexOf(v.id) >= 0, 'each chip revision has its app.bin');
+  // The ESP32-S3 camera board: its build is under the chip name the window looks it up by.
+  const s3 = list.firmwares[0].builds['ESP32-S3'];
+  assert.ok(s3 && s3.variants.length === 1 && s3.variants[0].id === 's3' && s3.variants[0].parts.some((p) => /ESP32-S3\/app\.bin$/.test(p.path)), 'the ESP32-S3 build has its app.bin');
+  assert.ok(/var FW_BUILDS = \{ rev3: 'ESP32-P4', rev1: 'ESP32-P4', s3: 'ESP32-S3' \};/.test(page) && page.includes("found.builds[fwBuildChip(build)]"), 'the window picks the build list by the chip of the camera');
+  assert.ok(readText('firmware/main/cam_update.c').includes('#if CONFIG_IDF_TARGET_ESP32S3\n#define BUILD_NAME "s3"'), 'and the S3 firmware calls its build s3');
   // The window's limits for the firmware file are the firmware's own.
   const chk = readText('firmware/main/cam_update_check.h');
   assert.ok(page.includes('bytes.length < ' + /#define CAM_UPDATE_HEAD_BYTES\s+(\d+)/.exec(chk)[1] + ' '), 'the smallest file the camera looks at');

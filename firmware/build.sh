@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds both firmware variants and copies them into ../docs/flasher/firmware,
+# Builds the firmware variants (two for the ESP32-P4, one for the ESP32-S3) and copies them into ../docs/flasher/firmware,
 # where the web flasher and the script flasher both read them.
 # Needs ESP-IDF v5.5.x set up in this shell first:   . $IDF_PATH/export.sh
 #
@@ -30,4 +30,13 @@ for v in rev3 rev1; do
   cp build_$v/cnc_cam.bin                         "$out/app.bin"
   cp build_$v/ota_data_initial.bin                "$out/otadata.bin"
 done
+# s3: Waveshare ESP32-S3-CAM-OV5640 (needs the esp32s3 toolchain: $IDF_PATH/install.sh esp32s3)
+idf.py -B build_s3 -D SDKCONFIG=build_s3/sdkconfig -D IDF_TARGET=esp32s3 build
+out=../docs/flasher/firmware/cnccam-$VERSION/ESP32-S3
+mkdir -p "$out"
+cp build_s3/bootloader/bootloader.bin           "$out/bootloader.bin"
+cp build_s3/partition_table/partition-table.bin "$out/partitions.bin"
+cp build_s3/cnc_cam.bin                         "$out/app.bin"
+cp build_s3/ota_data_initial.bin                "$out/otadata.bin"
+
 echo "Done. Firmware copied to ../docs/flasher/firmware/cnccam-$VERSION"

@@ -5,6 +5,7 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 - **Board:** Waveshare ESP32-P4-Module-DEV-KIT-A (ESP32-P4 + ESP32-C6)
 - **Camera:** Raspberry Pi Camera (B), OV5647, manual focus
 - **Picture:** 1920x1080, live MJPEG stream and JPEG snapshots over Wi-Fi
+- **Second board (firmware 0.4):** Waveshare ESP32-S3-CAM-OV5640 (ESP32-S3R8, OV5640 on the 24-pin DVP connector). Picture 800x600 at about 10 frames a second, which is the only DVP mode of the OV5640 driver. No image processor on this chip: `/api/picture` answers, but white balance, brightness and exposure are reported as not applied. Autofocus modules are not driven. Pins and the I/O expander setup are from Waveshare's own example for this board. The build compiles but has not run on the board yet.
 - **Cables at the spindle:** power only (USB-C, 5 V)
 
 > **Status:** firmware 0.1 runs on a real camera. Firmware 0.2 (several viewers,
@@ -17,7 +18,7 @@ The Wi-Fi camera for the [Spindle Camera plugin](../README.md): firmware, web fl
 in Chrome or Edge on a computer.
 
 1. Type your Wi-Fi name and password. A fixed address for the camera is optional.
-2. Connect the board's USB-C port marked **UART** with a USB data cable.
+2. Connect the board with a USB data cable: on the ESP32-P4 board the USB-C port marked **UART**, on the ESP32-S3-CAM its only USB-C port.
 3. Click **Connect**, pick the board's port, then click **Flash firmware**.
 
 The settings are written to the board with the firmware. They stay in your
@@ -44,7 +45,7 @@ Then open `http://localhost:8000/flasher/` in Chrome or Edge.
 ## Flash from a terminal
 
 The script does the same job as the page, with the same firmware files.
-You need a Mac or Linux computer with Python 3.
+You need a Mac or Linux computer with Python 3. The script is for the ESP32-P4 board only; flash the ESP32-S3-CAM from the browser.
 
 ```
 cd flasher
