@@ -18,10 +18,13 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.7.7';
+var SC_VERSION = '0.7.8';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
+// Camera power: a controller output (M64 P0 to P7) that feeds the camera its 5 V and is kept on.
+var SC_POWER_MAX = 7;
+var SC_POWER_GAP_MS = 5000;        // never sent more often than this
 var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
 var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
@@ -79,6 +82,7 @@ var SC = {
   panelApplied: false,         // the floating window was shown or hidden after this start
   panelError: '',              // what ncSender said when showing or hiding it failed
   panelSince: 0,               // when it was last switched on, resized or applied after a start
+  power: { sent: false, at: 0, out: null, command: '', count: 0 },   // the camera power output: see scPowerStep
   panelOwnBox: false,          // ncSender shows the floating page in a box of another size than 640 x 360
   panelSeenAt: 0,              // when its page last asked for the status from a visible panel
   panelTryAt: 0,               // when it was last shown
@@ -212,6 +216,7 @@ function buildInitialConfig(raw) {
     points: points,                                           // saved crosshair positions (machine X/Y)
     lens: scLens(raw.lens),                                   // null until the picture is calibrated (Vision > Scale)
     vision: scVision(raw.vision),
+    powerOut: scPowerOut(raw.powerOut),                       // controller output kept on for the camera's power; null = off
     float: raw.float === true,                                // the floating camera window; off until switched on
     floatSize: Math.round(scNum(raw.floatSize, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W))   // its width in pixels
   };
@@ -222,6 +227,51 @@ function buildInitialConfig(raw) {
   SC.panelStored = !!kept;
   SC.cfg = cfg;
   return cfg;
+}
+
+// The number of the controller output that powers the camera: 0 to SC_POWER_MAX, or null for "not used".
+function scPowerOut(v) {
+  if (typeof v === 'string' && /^[0-9]$/.test(v)) v = parseInt(v, 10);
+  return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= SC_POWER_MAX ? v : null;
+}
+
+// Keep the camera's power output on. "M64 Pn" is sent only with the machine connected, idle and no job
+// active: once after the machine connects (or this script starts), and again after an alarm, a door or
+// sleep state, a lost connection or a job, because any of those may have switched the output off.
+// It only ever switches the output on. Nothing is sent in Check mode or while a job runs or is paused.
+function scPowerLine(out) { return 'M64 P' + out; }
+function scPowerSend(out, why, now) {
+  var line = scPowerLine(out);
+  var shown = line + ' (Spindle Camera: camera power on, ' + why + ')';
+  pluginContext.sendCommand(line, shown);
+  SC.power = { sent: true, at: now, out: out, command: shown, count: (SC.power ? SC.power.count : 0) + 1 };
+}
+function scPowerIdle(m) {
+  return m.connected && m.status.indexOf('Idle') === 0 && SC_JOB_OVER.indexOf(m.job) >= 0;
+}
+function scPowerStep(now) {
+  if (!SC.cfg || SC.cfg.powerOut === null) return;
+  var m = scMachine();
+  var st = m.status;
+  if (!m.connected || m.job === 'running' || m.job === 'paused' || st === '' ||
+      st.indexOf('Alarm') === 0 || st.indexOf('Door') === 0 || st.indexOf('Sleep') === 0) {
+    SC.power.sent = false;           // the output may be off after this: switch it on again when idle
+    return;
+  }
+  if (SC.power.sent && SC.power.out === SC.cfg.powerOut) return;
+  if (!scPowerIdle(m)) return;
+  if (SC.power.at && now - SC.power.at < SC_POWER_GAP_MS && now >= SC.power.at) return;
+  scPowerSend(SC.cfg.powerOut, 'kept on', now);
+}
+// The window's "Switch on now" button.
+function scPowerNow(now) {
+  if (!SC.cfg || SC.cfg.powerOut === null) return { ok: false, error: 'No output is chosen for the camera power. Nothing was sent.' };
+  var m = scMachine();
+  if (!m.connected) return { ok: false, error: 'The machine is not connected. Nothing was sent.' };
+  if (!scPowerIdle(m)) return { ok: false, error: 'The machine must be idle with no job active. Nothing was sent.' };
+  if (SC.power.at && now - SC.power.at < 1000 && now >= SC.power.at) return { ok: false, error: 'It was sent a moment ago.' };
+  scPowerSend(SC.cfg.powerOut, 'switched on from the window', now);
+  return { ok: true, command: SC.power.command };
 }
 
 // What the machine is doing now, from ncSender's last status report.
@@ -586,6 +636,7 @@ function scTick() {
   // A held jog that the window has stopped asking for is cancelled: the window may be gone.
   try { if (SC.held && (now - SC.held.keptAt > SC_JOG_KEEP_MS || now < SC.held.keptAt)) scJogCancel('the window stopped saying the button is held', now); } catch (e2) { SC.held = null; }
   try { scPanelStep(now); } catch (e) { SC.panelError = String(e && e.message ? e.message : e); }
+  try { scPowerStep(now); } catch (e3) {}
 }
 
 // Switch the floating window on or off, or change its size, without a restart.
@@ -634,6 +685,10 @@ function onRequest(payload) {
     try { return action === 'joghold' ? scJogHold(payload, now) : action === 'jogkeep' ? scJogKeep(payload, now) : scJogStop(payload, now); }
     catch (e5) { SC.held = null; return { ok: false, error: 'Could not jog: ' + String(e5 && e5.message ? e5.message : e5) }; }
   }
+  if (action === 'power') {
+    try { return scPowerNow(now); }
+    catch (e4) { return { ok: false, error: 'The command could not be sent. Nothing was changed.' }; }
+  }
   if (action === 'float') {
     try { return scFloat(payload, now); }
     catch (e3) { return { ok: false, error: 'Could not change the floating window: ' + String(e3 && e3.message ? e3.message : e3) }; }
@@ -663,6 +718,7 @@ function scStatus(now) {
     lastJog: SC.lastJog,
     held: SC.held ? { id: SC.held.id, dir: SC.held.dir } : null,
     lastHeldStop: SC.lastHeldStop,
+    power: SC.cfg && SC.cfg.powerOut !== null ? { out: SC.cfg.powerOut, sent: SC.power.sent === true && SC.power.out === SC.cfg.powerOut, command: SC.power.command || '' } : null,
     cfg: SC.cfg
   };
 }

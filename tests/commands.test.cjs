@@ -105,7 +105,7 @@ test('the plugin has no command hook, so it cannot block a job', () => {
   assert.deepStrictEqual(MANIFEST.events, ['background']);
 });
 
-test('the only timer shows or hides the floating window; it never sends to the machine', () => {
+test('the only timer shows or hides the floating window; with no camera power output chosen it never sends to the machine', () => {
   const code = RAW_SOURCE.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.strictEqual((code.match(/setInterval/g) || []).length, 2, 'one guarded setInterval call');   // "if (x.setInterval) x.setInterval(...)"
   assert.ok(!/setTimeout/.test(code));
@@ -116,6 +116,69 @@ test('the only timer shows or hides the floating window; it never sends to the m
     assert.deepStrictEqual(h.sent, [], name + ': the timer sent a command');
     assert.deepStrictEqual(h.notices, [], name);
   }
+});
+
+// ---- camera power: a controller output kept on (0.7.8) ---------------------------
+test('camera power: off by default, and only a whole number 0 to 7 is taken as an output', () => {
+  assert.strictEqual(boot().cfg.powerOut, null);
+  for (const [raw, want] of [[0, 0], [1, 1], [7, 7], ['2', 2], [8, null], [-1, null], [1.5, null], ['1.5', null], ['12', null], ['P1', null], ['', null], [null, null], [true, null], [{}, null], [[1], null], ['1; M3 S1000', null]]) {
+    assert.strictEqual(boot({ powerOut: raw }).cfg.powerOut, want, JSON.stringify(raw));
+  }
+});
+
+test('camera power: M64 Pn goes out once when the machine is connected and idle, and never anything else', () => {
+  const h = boot(Object.assign({ powerOut: 1 }, CALIBRATED));
+  assert.deepStrictEqual(h.sent, [], 'nothing before the first tick');
+  for (let i = 0; i < 200; i++) { h.now += 500; h.tick(); }
+  assert.deepStrictEqual(h.sent.map((c) => c.line), ['M64 P1'], 'once, however long the machine stays idle');
+  assert.ok(/camera power on/.test(h.sent[0].shown));
+  assert.deepStrictEqual(h.ask({ action: 'status' }).power, { out: 1, sent: true, command: h.sent[0].shown });
+  for (let out = 0; out <= 7; out++) { const o = boot({ powerOut: out }); o.now += 500; o.tick(); assert.deepStrictEqual(o.sent.map((c) => c.line), ['M64 P' + out]); }
+});
+
+test('camera power: nothing is sent while the machine is not idle, in a job, in Check mode or not connected', () => {
+  for (const [name, state] of BLOCKED_STATES.map((b) => [b[0], b[1]]).concat([['check mode', Object.assign({}, IDLE, { machineStatus: 'Check' })]])) {
+    const h = boot({ powerOut: 2 }, state);
+    for (let i = 0; i < 50; i++) { h.now += 500; h.tick(); }
+    assert.deepStrictEqual(h.sent, [], name);
+    assert.strictEqual(h.ask({ action: 'power' }).ok, false, name + ': the button sends nothing either');
+    assert.deepStrictEqual(h.sent, [], name);
+  }
+});
+
+test('camera power: sent again after an alarm, a door, sleep, a lost connection or a job, and not after a jog or a typed command', () => {
+  const run = (states) => { const h = boot({ powerOut: 3 }); const step = (st) => { h.state = st; for (let i = 0; i < 30; i++) { h.now += 500; h.tick(); } }; step(IDLE); for (const st of states) step(st); step(IDLE); return h.sent.map((c) => c.line); };
+  for (const [name, st] of [['alarm', { machineStatus: 'Alarm' }], ['door', { machineStatus: 'Door:1' }], ['sleep', { machineStatus: 'Sleep' }], ['status unknown', { machineStatus: '' }], ['job', { machineStatus: 'Run', jobStatus: 'running' }], ['paused job', { machineStatus: 'Hold:0', jobStatus: 'paused' }]]) {
+    assert.deepStrictEqual(run([Object.assign({}, IDLE, st)]), ['M64 P3', 'M64 P3'], name);
+  }
+  assert.deepStrictEqual(run([{ connected: false }]), ['M64 P3', 'M64 P3'], 'lost connection');
+  assert.deepStrictEqual(run([null]), ['M64 P3', 'M64 P3'], 'no state from the host');
+  for (const [name, st] of [['jog', { machineStatus: 'Jog' }], ['typed command', { machineStatus: 'Run' }], ['homing', { machineStatus: 'Home' }], ['tool change', { machineStatus: 'Tool' }], ['feed hold', { machineStatus: 'Hold:1' }]]) {
+    assert.deepStrictEqual(run([Object.assign({}, IDLE, st)]), ['M64 P3'], name + ': not sent again');
+  }
+  // An alarm that comes and goes quickly many times: never more often than every 5 seconds.
+  const h = boot({ powerOut: 3 });
+  for (let i = 0; i < 40; i++) { h.state = Object.assign({}, IDLE, i % 2 ? { machineStatus: 'Alarm' } : {}); h.now += 500; h.tick(); }
+  assert.ok(h.sent.length <= 5 && h.sent.every((c) => c.line === 'M64 P3'), 'flapping state: ' + h.sent.length + ' in 20 s');
+});
+
+test('camera power: the Switch on now button, a host fault, and off', () => {
+  const h = boot({ powerOut: 1 });
+  h.now += 500; h.tick(); h.now += 3000;
+  const r = h.ask({ action: 'power' });
+  assert.ok(r.ok && /^M64 P1 /.test(r.command));
+  assert.deepStrictEqual(h.sent.map((c) => c.line), ['M64 P1', 'M64 P1']);
+  assert.strictEqual(h.ask({ action: 'power' }).ok, false, 'a second press right away sends nothing');
+  assert.strictEqual(h.sent.length, 2);
+  const off = boot();
+  for (let i = 0; i < 20; i++) { off.now += 500; off.tick(); }
+  assert.ok(!off.ask({ action: 'power' }).ok && off.sent.length === 0 && off.ask({ action: 'status' }).power === null, 'off: nothing, ever');
+  const bad = boot({ powerOut: 1 }); bad.sendThrows = true;
+  for (let i = 0; i < 20; i++) { bad.now += 500; bad.tick(); }
+  assert.ok(!bad.ask({ action: 'power' }).ok, 'a host fault is an error answer, not a crash');
+  bad.sendThrows = false; bad.now += 6000; bad.tick();
+  assert.deepStrictEqual(bad.sent.map((c) => c.line), ['M64 P1'], 'and it is sent once the host works again');
+  assert.ok(!/M65|M62|M63/.test(RAW_SOURCE.replace(/\/\/.*$/gm, '')), 'the plugin never switches an output off');
 });
 
 test('floating window: off by default and hidden; switched on it is shaped and shown, once', () => {
@@ -201,7 +264,7 @@ test('floating window: it gives way while the camera window is open, and comes b
 // What 0.7.0 adds to the settings, at their defaults: no picture calibration, the Vision page's defaults.
 const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: true, minArea: 2,
   cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } };
-const NEW_07 = { lens: null, vision: VISION_DEFAULT };
+const NEW_07 = { lens: null, vision: VISION_DEFAULT, powerOut: null };
 
 test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window off', () => {
   const old = { camera: '192.168.1.60', rotate: 90, flipH: true, flipV: false, crosshair: 'cross', color: 'red', circle: 35, zoom: 2.5,
@@ -209,7 +272,7 @@ test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window of
   const h = boot(old);
   for (const k of Object.keys(old)) assert.deepStrictEqual(h.cfg[k], old[k], k);
   assert.deepStrictEqual([h.cfg.float, h.cfg.floatSize], [false, 400]);
-  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize', 'lens', 'vision']).sort());
+  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize', 'lens', 'vision', 'powerOut']).sort());
   assert.deepStrictEqual([h.cfg.lens, h.cfg.vision], [null, VISION_DEFAULT]);
 });
 
@@ -238,13 +301,13 @@ test('the script reports the same version as the manifest', () => {
 
 test('first start with no settings: defaults, not calibrated', () => {
   const h = boot();
-  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], float: false, floatSize: 400, lens: null, vision: VISION_DEFAULT });
+  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], powerOut: null, float: false, floatSize: 400, lens: null, vision: VISION_DEFAULT });
   assert.strictEqual(h.ask({ action: 'status' }).calibrated, false);
 });
 
 test('settings saved by this version load unchanged', () => {
   const saved = { camera: '192.168.1.60', rotate: 270, flipH: true, flipV: false, crosshair: 'circle', color: 'cyan', circle: 35, zoom: 2.5,
-    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], float: true, floatSize: 520,
+    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], powerOut: 1, float: true, floatSize: 520,
     lens: { w: 1920, h: 1080, n: 1920, cx: 965.2, cy: 534.1, k1: -0.081, k2: 0.019, g: [57.5, 1.5, 1.4, -57.6, 0.004, -0.003], z0: -10, d0: 62.5, tag: 19.87, rms: 0.004, max: 0.011, at: 1760000000000 },
     vision: { tagSize: 30, surface: 6.35, dark: false, minArea: 5,
       cut: { side: 'inside', tool: 6, depth: 12.5, step: 2.5, feed: 1500, plunge: 300, safe: 10, rpm: 20000, leave: 0.1, tabs: 4, tabW: 5, tabH: 2, climb: false } } };

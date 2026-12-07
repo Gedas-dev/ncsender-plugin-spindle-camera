@@ -13,6 +13,7 @@ const runs = [
   ['second computer', 'node', ['tests/remote.test.mjs']], // ncSender on port 8112
   ['focus', 'node', ['tests/focus.test.mjs']],     // ncSender on port 8114
   ['floating box', 'node', ['tests/float-box.test.mjs']],
+  ['camera power', 'node', ['tests/power.test.mjs']],   // ncSender on port 8116
   ['vision maths', 'node', ['tests/vision-unit.test.mjs']],
   ['vision', 'node', ['tests/vision.test.mjs']],   // ncSender on port 8102
   ['vision fit', 'node', ['tests/vision-fit.test.mjs']] // ncSender on port 8104

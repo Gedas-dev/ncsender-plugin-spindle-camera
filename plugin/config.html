@@ -25,6 +25,12 @@
   #sc-root .sc-find { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px; border: 1px solid var(--sc-line); border-radius: 8px; }
   #sc-root .sc-findline { display: flex; align-items: center; gap: 8px; font-size: calc(0.86 * var(--sc-f)); }
   #sc-root .sc-findline input { flex: 1; min-width: 0; max-width: 9em; }
+  #sc-root .sc-powerline select { flex: 1; min-width: 0; }
+  #sc-root .sc-powerline label { white-space: nowrap; }
+  #sc-root .sc-fold > summary { cursor: pointer; font-size: calc(0.72 * var(--sc-f)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
+  #sc-root .sc-fold { margin-top: 10px; }
+  #sc-root .sc-fold[open] > summary { margin-bottom: 8px; }
+  #sc-root .sc-fold > .sc-note { margin-top: 8px; }
   #sc-root .sc-found { display: flex; flex-direction: column; gap: 6px; }
   #sc-root .sc-fd { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--color-surface-muted, #1c252e); font-size: calc(0.84 * var(--sc-f)); }
   #sc-root .sc-fd span { flex: 1; min-width: 0; line-height: 1.35; }
@@ -654,6 +660,12 @@
         </div>
         <div class="sc-note">For example 192.168.1.60 or cnc-cam.local, or the full MJPEG stream address of another camera. Every computer, laptop or tablet that opens this window gets the picture straight from the camera with this address, and not all of them find a .local name: the number address (Find, then Use) works on all of them.</div>
 
+        <details class="sc-fold" id="sc-power">
+        <summary id="sc-power-sum">Camera power: off</summary>
+        <div class="sc-findline sc-powerline"><label for="sc-power-out">Keep output on</label><select id="sc-power-out"><option value="">Off</option><option value="0">P0 (M64 P0)</option><option value="1">P1 (M64 P1)</option><option value="2">P2 (M64 P2)</option><option value="3">P3 (M64 P3)</option><option value="4">P4 (M64 P4)</option><option value="5">P5 (M64 P5)</option><option value="6">P6 (M64 P6)</option><option value="7">P7 (M64 P7)</option></select><button class="sc-btn" id="sc-power-now" type="button">Switch on now</button></div>
+        <div class="sc-note" id="sc-power-note"></div>
+        </details>
+
         <h4>Camera firmware</h4>
         <div class="sc-note sc-first" id="sc-fw-now"></div>
         <div class="sc-actions">
@@ -897,7 +909,7 @@
   var POLL_MS = 400;
   var MAX_POINTS = 12;
   var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de8ff', white: '#ffffff' };
-  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null,
+  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null, powerOut: null,
     vision: { tagSize: 20, surface: 0, dark: true, minArea: 2, cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } } };
 
   var root = document.getElementById('sc-root');
@@ -1019,6 +1031,9 @@
     if (c.toolMark !== null && !cleanPoint(c.toolMark)) return null;
     if (!Array.isArray(c.points) || !c.points.every(function (p) { return !!cleanPoint(p); })) return null;
     if (typeof c.float !== 'boolean' || !finite(c.floatSize)) return null;
+    // 0.7.8: the controller output that powers the camera (0 to 7, or null). An older plugin script has none.
+    if (c.powerOut === undefined) c.powerOut = null;
+    if (c.powerOut !== null && !(finite(c.powerOut) && Math.floor(c.powerOut) === c.powerOut && c.powerOut >= 0 && c.powerOut <= 7)) return null;
     // 0.7.0: the picture calibration (or null) and the Vision page's settings. An older plugin script has neither.
     if (c.lens === undefined) c.lens = null;
     if (c.lens !== null && (typeof c.lens !== 'object' || !Array.isArray(c.lens.g) || c.lens.g.length !== 6 || !finite(c.lens.w) || !finite(c.lens.h) || !finite(c.lens.n) || !finite(c.lens.cx) || !finite(c.lens.cy) || !finite(c.lens.k1) || !finite(c.lens.k2) || !c.lens.g.every(finite))) return null;
@@ -1044,6 +1059,7 @@
         mpos: cleanPoint(m.mpos, true),
         wco: cleanPoint(m.wco, true)
       },
+      power: r.power && typeof r.power === 'object' && r.power.sent === true,
       cfg: c
     };
   }
@@ -1286,7 +1302,37 @@
   }
 
   // ---- calibration -----------------------------------------------------------
+  // ---- Camera power: a controller output that feeds the camera, kept on by the plugin script ----
+  function renderPower() {
+    var out = cfg.powerOut, sel = $('sc-power-out');
+    if (document.activeElement !== sel) sel.value = out === null || out === undefined ? '' : String(out);
+    $('sc-power-now').disabled = out === null || out === undefined || !st || !!st.blocked && !/position is not known/.test(st.blocked);
+    $('sc-power-sum').textContent = out === null || out === undefined ? 'Camera power from the controller: off' : 'Camera power: output P' + out + ' kept on';
+    $('sc-power-note').textContent = out === null || out === undefined
+      ? 'For a camera powered through a controller output. Choose only the output the camera is wired to.'
+      : 'Sends M64 P' + out + ' when the machine connects and after an alarm or a job, only while idle. Never switches it off. ' +
+        (st && st.power ? 'Sent: the output should be on.' : 'Not sent yet: the machine must be connected and idle.');
+  }
+  $('sc-power-out').addEventListener('change', function () {
+    var sel = $('sc-power-out'), v = sel.value === '' ? null : parseInt(sel.value, 10);
+    var before = cfg.powerOut === undefined ? null : cfg.powerOut;
+    if (v === before) return;
+    if (v === null) { cfg.powerOut = null; saveSoon(); renderPower(); say('Camera power: the plugin no longer sends anything. The output stays as it is now.', 'good'); return; }
+    sel.value = before === null ? '' : String(before);          // not changed until confirmed
+    confirmBox('Keep output P' + v + ' on for the camera? The plugin will send M64 P' + v + ' to the machine now and whenever it connects. Make sure only the camera is wired to this output: if it switches something else (a tool changer, a relay), that will switch on.', 'Keep P' + v + ' on', function () {
+      cfg.powerOut = v; saveSoon(); renderPower();
+      say('Camera power: output P' + v + ' is kept on.', 'good');
+    });
+  });
+  $('sc-power-now').addEventListener('click', function () {
+    ask({ action: 'power', from: 'window' }).then(function (res) {
+      if (res && res.ok === true) say('Sent: ' + (typeof res.command === 'string' ? res.command : 'M64 P' + cfg.powerOut), 'good');
+      else say(res && typeof res.error === 'string' ? res.error : 'No answer from ncSender. Nothing was sent.', 'err');
+    }, function () { say('No answer from ncSender. Nothing was sent.', 'err'); });
+  });
+
   function renderSetup() {
+    renderPower();
     var s = steady();
     var hasMark = !!cfg.toolMark, hasOffset = !!cfg.offset;
     $('sc-step1').className = hasMark || hasOffset ? 'sc-done' : '';

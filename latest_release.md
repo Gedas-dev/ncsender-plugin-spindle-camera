@@ -1,8 +1,4 @@
 ## What's Changed
 
-### Improvements
-- **Camera power saving**: camera firmware 0.6 for the ESP32-S3-CAM lets the chip sleep between WiFi signals while nobody watches, and lets the autofocus lens go so its motor takes no current. The next view wakes it as before. The saving is there when the camera runs from a charger or power supply, not while it is plugged into a computer. Update the camera on the Devices page. It compiles, but has not run on a camera yet, and the current has not been measured.
-- **Devices page**: shows whether the camera's chip sleeps while the camera rests.
-
-### Bug Fixes
-- **Autofocus at power-up**: the camera now focuses when it is switched on. Before, the first focus came only after the camera had rested once, or with Focus now.
+### New Features
+- **Camera power from the controller**: for a camera that gets its 5 V through a switched output of the machine controller. On the Camera tab, open Camera power from the controller, choose the output (P0 to P7) and the plugin keeps it on: it sends M64 with that number when the machine connects, and again after an alarm, a reset, a lost connection or a job. Only while the machine is idle, never in a job, and it never switches the output off. Off until you choose an output and confirm it. This has only been tested in simulation so far.
