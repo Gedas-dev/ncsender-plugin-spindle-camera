@@ -18,13 +18,16 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.7.8';
+var SC_VERSION = '0.7.9';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
 // Camera power: a controller output (M64 P0 to P7) that feeds the camera its 5 V and is kept on.
 var SC_POWER_MAX = 7;
 var SC_POWER_GAP_MS = 5000;        // never sent more often than this
+// Or an output of the ncWirelessIO board (OUT1 to OUT4), reached through ncSender's Wireless USB.
+var SC_XIO_NAME = 'xio';
+var SC_XIO_OUTPUTS = 4;
 var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
 var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
@@ -83,6 +86,8 @@ var SC = {
   panelError: '',              // what ncSender said when showing or hiding it failed
   panelSince: 0,               // when it was last switched on, resized or applied after a start
   power: { sent: false, at: 0, out: null, command: '', count: 0 },   // the camera power output: see scPowerStep
+  xio: { problem: '', on: false },                                   // the camera's Wireless I/O output, as last read
+  xioSeen: { outs: {}, drawbars: 0 },                                // the board's last status
   panelOwnBox: false,          // ncSender shows the floating page in a box of another size than 640 x 360
   panelSeenAt: 0,              // when its page last asked for the status from a visible panel
   panelTryAt: 0,               // when it was last shown
@@ -217,9 +222,13 @@ function buildInitialConfig(raw) {
     lens: scLens(raw.lens),                                   // null until the picture is calibrated (Vision > Scale)
     vision: scVision(raw.vision),
     powerOut: scPowerOut(raw.powerOut),                       // controller output kept on for the camera's power; null = off
+    powerXio: null,                                           // or a Wireless I/O output, 0 to 3 (OUT1 to OUT4); null = off
     float: raw.float === true,                                // the floating camera window; off until switched on
     floatSize: Math.round(scNum(raw.floatSize, SC_FLOAT_DEFAULT, SC_FLOAT_MIN, SC_FLOAT_W))   // its width in pixels
   };
+  // One or the other: a Wireless I/O output, when chosen, is the camera's power, and nothing goes to the controller.
+  cfg.powerXio = scPowerXio(raw.powerXio);
+  if (cfg.powerXio !== null) cfg.powerOut = null;
   // On/off and size of the floating window are kept in the plugin's own storage
   // when ncSender has it; what is kept there is newer than these settings.
   var kept = scFloatStored();
@@ -233,6 +242,74 @@ function buildInitialConfig(raw) {
 function scPowerOut(v) {
   if (typeof v === 'string' && /^[0-9]$/.test(v)) v = parseInt(v, 10);
   return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 0 && v <= SC_POWER_MAX ? v : null;
+}
+
+function scPowerXio(v) {
+  if (typeof v === 'string' && /^[0-9]$/.test(v)) v = parseInt(v, 10);
+  return typeof v === 'number' && isFinite(v) && Math.floor(v) === v && v >= 0 && v < SC_XIO_OUTPUTS ? v : null;
+}
+
+/* ---------- camera power on the Wireless I/O board (ncWirelessIO) ----------
+ * The board has four low-voltage outputs, reached through ncSender's Wireless USB (pluginContext.dongle).
+ * "out <n> 1" switches one on; the board reports every output about every 2 s in a status line
+ * ("... out0=1 out1=0 ... dr=1"), which ncSender keeps as the device's last message. So here the real
+ * state is read: whenever the camera's output is reported off, it is switched on again. Nothing goes to
+ * the machine controller. "dr=" lists the outputs the Pneumatic ATC uses as a drawbar (the tool clamp):
+ * those are never switched from here. The plugin never sends "out <n> 0".
+ */
+function scXioApi() {
+  var g = null;
+  try { g = pluginContext.dongle; } catch (e) { g = null; }
+  return g && typeof g.send === 'function' && typeof g.getDevices === 'function' ? g : null;
+}
+// { linked, outs: { 0: true, ... }, drawbars: mask }, or null when ncSender has no Wireless USB for plugins.
+function scXioBoard() {
+  var api = scXioApi();
+  if (!api) return null;
+  var list = null;
+  try { list = api.getDevices(); } catch (e) { list = null; }
+  var board = { linked: false, outs: {}, drawbars: SC.xioSeen.drawbars };
+  if (!list || typeof list.length !== 'number') return board;
+  for (var i = 0; i < list.length && i < 64; i++) {
+    var dev = list[i];
+    if (!dev || String(dev.name || '').toLowerCase() !== SC_XIO_NAME) continue;
+    board.linked = dev.connected === true;
+    var text = typeof dev.lastMessage === 'string' ? dev.lastMessage.slice(0, 400) : '';
+    var re = /(^|\s)out(\d)=([01])(?=\s|$)/g, m, outs = {}, any = false;
+    while ((m = re.exec(text)) !== null) {
+      var n = parseInt(m[2], 10);
+      if (n < SC_XIO_OUTPUTS) { outs[n] = m[3] === '1'; any = true; }
+    }
+    // ncSender keeps only the board's last line, and not every line has the outputs: the last ones seen are kept.
+    if (any) SC.xioSeen.outs = outs;
+    var dr = /(^|\s)dr=([0-9a-fA-F]{1,2})(?=\s|$)/.exec(text);
+    if (dr) SC.xioSeen.drawbars = parseInt(dr[2], 16) & 15;
+    board.outs = board.linked ? SC.xioSeen.outs : {};
+    board.drawbars = SC.xioSeen.drawbars;
+    break;
+  }
+  return board;
+}
+// Why this output cannot be switched from here, or ''.
+function scXioProblem(board, n) {
+  if (!board) return "This ncSender can't switch the Wireless I/O board from a plugin. Update ncSender.";
+  if (board.drawbars & (1 << n)) return 'OUT' + (n + 1) + " is the Pneumatic ATC's tool clamp. It is never switched from here: pick another output.";
+  if (!board.linked) return "The Wireless I/O board isn't linked to ncSender. Check that it has power and is paired with the Wireless USB.";
+  return '';
+}
+function scXioSend(n, now) {
+  scXioApi().send(SC_XIO_NAME, 'out ' + n + ' 1');
+  SC.power = { sent: true, at: now, out: n, command: 'Wireless I/O OUT' + (n + 1) + ' on', count: (SC.power ? SC.power.count : 0) + 1 };
+}
+function scXioStep(now) {
+  var n = SC.cfg.powerXio;
+  var board = scXioBoard();
+  var problem = scXioProblem(board, n);
+  SC.xio = { problem: problem, on: !problem && board.outs[n] === true };
+  if (problem || SC.xio.on) return;
+  // Reported off, or not reported yet: switch it on, at most every SC_POWER_GAP_MS.
+  if (SC.power.at && now - SC.power.at < SC_POWER_GAP_MS && now >= SC.power.at) return;
+  scXioSend(n, now);
 }
 
 // Keep the camera's power output on. "M64 Pn" is sent only with the machine connected, idle and no job
@@ -250,6 +327,7 @@ function scPowerIdle(m) {
   return m.connected && m.status.indexOf('Idle') === 0 && SC_JOB_OVER.indexOf(m.job) >= 0;
 }
 function scPowerStep(now) {
+  if (SC.cfg && SC.cfg.powerXio !== null) { scXioStep(now); return; }
   if (!SC.cfg || SC.cfg.powerOut === null) return;
   var m = scMachine();
   var st = m.status;
@@ -265,6 +343,13 @@ function scPowerStep(now) {
 }
 // The window's "Switch on now" button.
 function scPowerNow(now) {
+  if (SC.cfg && SC.cfg.powerXio !== null) {
+    var problem = scXioProblem(scXioBoard(), SC.cfg.powerXio);
+    if (problem) return { ok: false, error: problem + ' Nothing was sent.' };
+    if (SC.power.at && now - SC.power.at < 1000 && now >= SC.power.at) return { ok: false, error: 'It was sent a moment ago.' };
+    scXioSend(SC.cfg.powerXio, now);
+    return { ok: true, command: SC.power.command };
+  }
   if (!SC.cfg || SC.cfg.powerOut === null) return { ok: false, error: 'No output is chosen for the camera power. Nothing was sent.' };
   var m = scMachine();
   if (!m.connected) return { ok: false, error: 'The machine is not connected. Nothing was sent.' };
@@ -718,7 +803,8 @@ function scStatus(now) {
     lastJog: SC.lastJog,
     held: SC.held ? { id: SC.held.id, dir: SC.held.dir } : null,
     lastHeldStop: SC.lastHeldStop,
-    power: SC.cfg && SC.cfg.powerOut !== null ? { out: SC.cfg.powerOut, sent: SC.power.sent === true && SC.power.out === SC.cfg.powerOut, command: SC.power.command || '' } : null,
+    power: SC.cfg && SC.cfg.powerXio !== null ? { xio: SC.cfg.powerXio, sent: SC.xio.on === true, problem: SC.xio.problem || '', command: SC.power.command || '' }
+      : SC.cfg && SC.cfg.powerOut !== null ? { out: SC.cfg.powerOut, sent: SC.power.sent === true && SC.power.out === SC.cfg.powerOut, command: SC.power.command || '' } : null,
     cfg: SC.cfg
   };
 }

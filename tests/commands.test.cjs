@@ -36,6 +36,19 @@ function boot(saved, state, opts) {
     get: () => { if (opts.storage.broken) throw new Error('storage fault'); return opts.storage.value === undefined ? null : JSON.parse(JSON.stringify(opts.storage.value)); },
     set: (v) => { if (opts.storage.broken) throw new Error('storage fault'); if (opts.storage.readOnly) return false; opts.storage.value = JSON.parse(JSON.stringify(v)); return true; }
   };
+  // The Wireless I/O board, through ncSender's Wireless USB (pluginContext.dongle), as in the Shelly plugin's tests:
+  // it reports its outputs in a status line; a switch shows in the next report (here: at once, unless it is "deaf").
+  h.xio = { present: true, linked: true, outs: [0, 0, 0, 0], dr: 0, deaf: false, sends: [], message: null, throws: false };
+  if (opts.xio) pluginContext.dongle = {
+    send: (name, payload) => {
+      if (h.xio.throws) throw new Error('dongle fault');
+      h.xio.sends.push(name + ' ' + payload);
+      const m = /^out (\d) ([01])$/.exec(payload);
+      if (name === 'xio' && m && h.xio.linked && !h.xio.deaf) h.xio.outs[+m[1]] = +m[2];
+    },
+    getDevices: () => { if (h.xio.throws) throw new Error('dongle fault'); return !h.xio.present ? [] : [{ name: 'xio', connected: h.xio.linked, lastSeenMs: h.xio.linked ? 300 : 60000,
+      lastMessage: h.xio.message !== null ? h.xio.message : 'status in0=0 in1=0 ' + h.xio.outs.map((v, n) => 'out' + n + '=' + v).join(' ') + (h.xio.dr ? ' dr=' + h.xio.dr.toString(16) : '') }]; }
+  };
   if (!opts.noOverlay) pluginContext.overlay = { show: () => h.panel.push('show'), hide: () => h.panel.push('hide'), set: (o) => h.panel.push('set ' + (o && o.shape)) };
   if (opts.noTimer) delete pluginContext.setInterval;
   const sandbox = { pluginContext, Date: { now: () => h.now }, JSON, Math, parseInt, parseFloat, isFinite, String, Object, Array, RegExp };
@@ -181,6 +194,78 @@ test('camera power: the Switch on now button, a host fault, and off', () => {
   assert.ok(!/M65|M62|M63/.test(RAW_SOURCE.replace(/\/\/.*$/gm, '')), 'the plugin never switches an output off');
 });
 
+// ---- camera power on the Wireless I/O board (0.7.9) -------------------------------
+const run = (h, n) => { for (let i = 0; i < n; i++) { h.now += 500; h.tick(); } };
+
+test('camera power, Wireless I/O: only OUT1 to OUT4 are taken, and it replaces a controller output', () => {
+  for (const [raw, want] of [[0, 0], [3, 3], ['1', 1], [4, null], [-1, null], [1.5, null], ['x1', null], [null, null], [true, null], [{}, null]]) assert.strictEqual(boot({ powerXio: raw }).cfg.powerXio, want, JSON.stringify(raw));
+  const both = boot({ powerXio: 1, powerOut: 2 }, IDLE, { xio: true });
+  assert.deepStrictEqual([both.cfg.powerXio, both.cfg.powerOut], [1, null]);
+  run(both, 40);
+  assert.deepStrictEqual(both.sent, [], 'nothing goes to the machine controller');
+  assert.deepStrictEqual(both.xio.sends, ['xio out 1 1']);
+});
+
+test('camera power, Wireless I/O: an output that is off is switched on, one that is on is left alone, whatever the machine does', () => {
+  for (const [name, state] of [['idle', IDLE]].concat(BLOCKED_STATES.map((b) => [b[0], b[1]]))) {
+    const h = boot({ powerXio: 1 }, state, { xio: true });
+    run(h, 60);
+    assert.deepStrictEqual(h.xio.sends, ['xio out 1 1'], name + ': switched on once');
+    assert.deepStrictEqual(h.sent, [], name + ': nothing to the controller');
+    assert.deepStrictEqual(h.ask({ action: 'status' }).power, { xio: 1, sent: true, problem: '', command: 'Wireless I/O OUT2 on' }, name);
+  }
+  const on = boot({ powerXio: 2 }, IDLE, { xio: true }); on.xio.outs = [0, 0, 1, 0];
+  run(on, 60);
+  assert.deepStrictEqual(on.xio.sends, [], 'already on: nothing is sent');
+  assert.strictEqual(on.ask({ action: 'status' }).power.sent, true);
+});
+
+test('camera power, Wireless I/O: switched off by someone, it comes back on; a deaf board is asked every 5 seconds, not faster', () => {
+  const h = boot({ powerXio: 1 }, IDLE, { xio: true });
+  run(h, 20);
+  h.xio.outs[1] = 0;                       // the main-screen switch, or a power dip
+  run(h, 20);
+  assert.deepStrictEqual(h.xio.sends, ['xio out 1 1', 'xio out 1 1']);
+  assert.deepStrictEqual(h.xio.outs, [0, 1, 0, 0], 'no other output was touched');
+  const deaf = boot({ powerXio: 0 }, IDLE, { xio: true }); deaf.xio.deaf = true;
+  run(deaf, 120);                           // 60 s
+  assert.ok(deaf.xio.sends.length >= 11 && deaf.xio.sends.length <= 13 && deaf.xio.sends.every((x) => x === 'xio out 0 1'), deaf.xio.sends.length + ' in 60 s');
+  assert.strictEqual(deaf.ask({ action: 'status' }).power.sent, false, 'and it is not shown as on');
+});
+
+test('camera power, Wireless I/O: the tool clamp is never switched; no board, no link and an old ncSender send nothing and say why', () => {
+  const dr = boot({ powerXio: 1 }, IDLE, { xio: true }); dr.xio.dr = 2;
+  run(dr, 60);
+  assert.deepStrictEqual(dr.xio.sends, []);
+  assert.ok(/tool clamp/.test(dr.ask({ action: 'status' }).power.problem) && !dr.ask({ action: 'power' }).ok && dr.xio.sends.length === 0, 'not by the button either');
+  // The clamp list is remembered when a line without it comes by.
+  dr.xio.message = 'in 2 1'; run(dr, 20); assert.deepStrictEqual(dr.xio.sends, []);
+  const gone = boot({ powerXio: 1 }, IDLE, { xio: true }); gone.xio.linked = false;
+  run(gone, 60);
+  assert.ok(gone.xio.sends.length === 0 && /isn't linked/.test(gone.ask({ action: 'status' }).power.problem) && !gone.ask({ action: 'power' }).ok);
+  gone.xio.linked = true; run(gone, 12);
+  assert.deepStrictEqual(gone.xio.sends, ['xio out 1 1'], 'linked again: switched on');
+  const none = boot({ powerXio: 1 }, IDLE, { xio: true }); none.xio.present = false;
+  run(none, 60); assert.ok(none.xio.sends.length === 0 && /isn't linked/.test(none.ask({ action: 'status' }).power.problem));
+  const old = boot({ powerXio: 1 });
+  run(old, 60); assert.ok(/Update ncSender/.test(old.ask({ action: 'status' }).power.problem) && !old.ask({ action: 'power' }).ok && old.sent.length === 0);
+});
+
+test('camera power, Wireless I/O: nonsense from the board, a host fault and the button', () => {
+  for (const message of ['', 'out1=2', 'out9=1 out1=x', 'x'.repeat(5000), 'OUT1=1', 'dr=zz out1=0', 'out1=0 dr=ff']) {
+    const h = boot({ powerXio: 1 }, IDLE, { xio: true }); h.xio.message = message;
+    run(h, 30);
+    assert.ok(h.xio.sends.every((x) => x === 'xio out 1 1') && h.sent.length === 0, JSON.stringify(message.slice(0, 20)));
+    if (message === 'out1=0 dr=ff') assert.deepStrictEqual(h.xio.sends, [], 'every output a clamp: nothing');
+  }
+  const bad = boot({ powerXio: 1 }, IDLE, { xio: true }); bad.xio.throws = true;
+  run(bad, 30); assert.ok(!bad.ask({ action: 'power' }).ok && bad.ask({ action: 'status' }).ok, 'a fault is an answer, not a crash');
+  bad.xio.throws = false; run(bad, 12); assert.deepStrictEqual(bad.xio.sends, ['xio out 1 1']);
+  const h = boot({ powerXio: 3 }, IDLE, { xio: true }); run(h, 10); h.now += 3000;
+  assert.deepStrictEqual([h.ask({ action: 'power' }).ok, h.ask({ action: 'power' }).ok, h.xio.sends], [true, false, ['xio out 3 1', 'xio out 3 1']]);
+  assert.ok(!/out ' \+ \w+ \+ ' 0|' 0'\)/.test(RAW_SOURCE), 'the plugin never switches a Wireless I/O output off');
+});
+
 test('floating window: off by default and hidden; switched on it is shaped and shown, once', () => {
   const off = boot(CALIBRATED);
   assert.strictEqual(off.cfg.float, false);
@@ -264,7 +349,7 @@ test('floating window: it gives way while the camera window is open, and comes b
 // What 0.7.0 adds to the settings, at their defaults: no picture calibration, the Vision page's defaults.
 const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: true, minArea: 2,
   cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } };
-const NEW_07 = { lens: null, vision: VISION_DEFAULT, powerOut: null };
+const NEW_07 = { lens: null, vision: VISION_DEFAULT, powerOut: null, powerXio: null };
 
 test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window off', () => {
   const old = { camera: '192.168.1.60', rotate: 90, flipH: true, flipV: false, crosshair: 'cross', color: 'red', circle: 35, zoom: 2.5,
@@ -272,7 +357,7 @@ test('settings saved by 0.1.0-beta.1 load unchanged, with the floating window of
   const h = boot(old);
   for (const k of Object.keys(old)) assert.deepStrictEqual(h.cfg[k], old[k], k);
   assert.deepStrictEqual([h.cfg.float, h.cfg.floatSize], [false, 400]);
-  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize', 'lens', 'vision', 'powerOut']).sort());
+  assert.deepStrictEqual(Object.keys(h.cfg).sort(), Object.keys(old).concat(['float', 'floatSize', 'lens', 'vision', 'powerOut', 'powerXio']).sort());
   assert.deepStrictEqual([h.cfg.lens, h.cfg.vision], [null, VISION_DEFAULT]);
 });
 
@@ -301,13 +386,13 @@ test('the script reports the same version as the manifest', () => {
 
 test('first start with no settings: defaults, not calibrated', () => {
   const h = boot();
-  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], powerOut: null, float: false, floatSize: 400, lens: null, vision: VISION_DEFAULT });
+  assert.deepStrictEqual(h.cfg, { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], powerOut: null, powerXio: null, float: false, floatSize: 400, lens: null, vision: VISION_DEFAULT });
   assert.strictEqual(h.ask({ action: 'status' }).calibrated, false);
 });
 
 test('settings saved by this version load unchanged', () => {
   const saved = { camera: '192.168.1.60', rotate: 270, flipH: true, flipV: false, crosshair: 'circle', color: 'cyan', circle: 35, zoom: 2.5,
-    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], powerOut: 1, float: true, floatSize: 520,
+    offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], powerOut: 1, powerXio: null, float: true, floatSize: 520,
     lens: { w: 1920, h: 1080, n: 1920, cx: 965.2, cy: 534.1, k1: -0.081, k2: 0.019, g: [57.5, 1.5, 1.4, -57.6, 0.004, -0.003], z0: -10, d0: 62.5, tag: 19.87, rms: 0.004, max: 0.011, at: 1760000000000 },
     vision: { tagSize: 30, surface: 6.35, dark: false, minArea: 5,
       cut: { side: 'inside', tool: 6, depth: 12.5, step: 2.5, feed: 1500, plunge: 300, safe: 10, rpm: 20000, leave: 0.1, tabs: 4, tabW: 5, tabH: 2, climb: false } } };

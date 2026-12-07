@@ -45,6 +45,7 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     firmware: { has: true, version: '0.3', build: 'rev3', chipRevision: 301, possible: true, max: 4194304, running: 'ota_0', rebootMs: 2500, after: 'new', down: false, busy: false, uploads: [], asked: 0, hook: null },
     // The project's page on the internet with the list of firmware: manifest = an object, a string (sent as it is) or null (404); files by path.
     site: { manifest: null, files: {}, asked: [] },
+    xio: { has: true, linked: true, outs: [0, 0, 0, 0], dr: 0, sends: [] },
     focus: { has: false, supported: true, state: 'focused', runs: 1, runMs: 1200, result: 'focused', calls: [], timer: null },
     hasStorage: true,                               // pluginContext.storage (one JSON value kept over restarts); false = an ncSender without it
     stored: null,
@@ -82,6 +83,11 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
       log: () => { throw new Error('pluginContext.log crashes the packaged app'); },
       showNotice: () => {},
       getServerState: () => JSON.parse(JSON.stringify(sim.state)),
+      // The Wireless I/O board through ncSender's Wireless USB (sim.xio.has = false: an ncSender without it).
+      dongle: sim.xio.has ? {
+        send: (name, payload) => { sim.xio.sends.push(name + ' ' + payload); const m = /^out (\d) ([01])$/.exec(payload); if (name === 'xio' && m && sim.xio.linked) sim.xio.outs[+m[1]] = +m[2]; },
+        getDevices: () => [{ name: 'xio', connected: sim.xio.linked, lastSeenMs: 300, lastMessage: 'status in0=0 ' + sim.xio.outs.map((v, n) => 'out' + n + '=' + v).join(' ') + (sim.xio.dr ? ' dr=' + sim.xio.dr.toString(16) : '') }]
+      } : undefined,
       sendCommand: (line, shown) => {
         sim.sent.push({ line, shown });
         // G10 L20 P0 X[..] Y[..]: the present position gets these work coordinates (the controller is in mm here).

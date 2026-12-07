@@ -662,7 +662,7 @@
 
         <details class="sc-fold" id="sc-power">
         <summary id="sc-power-sum">Camera power: off</summary>
-        <div class="sc-findline sc-powerline"><label for="sc-power-out">Keep output on</label><select id="sc-power-out"><option value="">Off</option><option value="0">P0 (M64 P0)</option><option value="1">P1 (M64 P1)</option><option value="2">P2 (M64 P2)</option><option value="3">P3 (M64 P3)</option><option value="4">P4 (M64 P4)</option><option value="5">P5 (M64 P5)</option><option value="6">P6 (M64 P6)</option><option value="7">P7 (M64 P7)</option></select><button class="sc-btn" id="sc-power-now" type="button">Switch on now</button></div>
+        <div class="sc-findline sc-powerline"><label for="sc-power-out">Keep output on</label><select id="sc-power-out"><option value="">Off</option><optgroup label="Wireless I/O board"><option value="x0">Wireless I/O OUT1</option><option value="x1">Wireless I/O OUT2</option><option value="x2">Wireless I/O OUT3</option><option value="x3">Wireless I/O OUT4</option></optgroup><optgroup label="Machine controller"><option value="0">P0 (M64 P0)</option><option value="1">P1 (M64 P1)</option><option value="2">P2 (M64 P2)</option><option value="3">P3 (M64 P3)</option><option value="4">P4 (M64 P4)</option><option value="5">P5 (M64 P5)</option><option value="6">P6 (M64 P6)</option><option value="7">P7 (M64 P7)</option></optgroup></select><button class="sc-btn" id="sc-power-now" type="button">Switch on now</button></div>
         <div class="sc-note" id="sc-power-note"></div>
         </details>
 
@@ -909,7 +909,7 @@
   var POLL_MS = 400;
   var MAX_POINTS = 12;
   var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de8ff', white: '#ffffff' };
-  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null, powerOut: null,
+  var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null, powerOut: null, powerXio: null,
     vision: { tagSize: 20, surface: 0, dark: true, minArea: 2, cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } } };
 
   var root = document.getElementById('sc-root');
@@ -1034,6 +1034,9 @@
     // 0.7.8: the controller output that powers the camera (0 to 7, or null). An older plugin script has none.
     if (c.powerOut === undefined) c.powerOut = null;
     if (c.powerOut !== null && !(finite(c.powerOut) && Math.floor(c.powerOut) === c.powerOut && c.powerOut >= 0 && c.powerOut <= 7)) return null;
+    // 0.7.9: or an output of the Wireless I/O board (0 to 3 = OUT1 to OUT4, or null).
+    if (c.powerXio === undefined) c.powerXio = null;
+    if (c.powerXio !== null && !(finite(c.powerXio) && Math.floor(c.powerXio) === c.powerXio && c.powerXio >= 0 && c.powerXio <= 3)) return null;
     // 0.7.0: the picture calibration (or null) and the Vision page's settings. An older plugin script has neither.
     if (c.lens === undefined) c.lens = null;
     if (c.lens !== null && (typeof c.lens !== 'object' || !Array.isArray(c.lens.g) || c.lens.g.length !== 6 || !finite(c.lens.w) || !finite(c.lens.h) || !finite(c.lens.n) || !finite(c.lens.cx) || !finite(c.lens.cy) || !finite(c.lens.k1) || !finite(c.lens.k2) || !c.lens.g.every(finite))) return null;
@@ -1060,6 +1063,7 @@
         wco: cleanPoint(m.wco, true)
       },
       power: r.power && typeof r.power === 'object' && r.power.sent === true,
+      powerProblem: r.power && typeof r.power === 'object' && typeof r.power.problem === 'string' ? r.power.problem : '',
       cfg: c
     };
   }
@@ -1303,30 +1307,47 @@
 
   // ---- calibration -----------------------------------------------------------
   // ---- Camera power: a controller output that feeds the camera, kept on by the plugin script ----
+  // What is chosen, as the value of the list: '' (off), 'x0'..'x3' (Wireless I/O OUT1..OUT4) or '0'..'7' (controller output).
+  function powerChoice() {
+    if (cfg.powerXio !== null && cfg.powerXio !== undefined) return 'x' + cfg.powerXio;
+    return cfg.powerOut === null || cfg.powerOut === undefined ? '' : String(cfg.powerOut);
+  }
+  function powerName(v) { return v.charAt(0) === 'x' ? 'Wireless I/O OUT' + (parseInt(v.slice(1), 10) + 1) : 'controller output P' + v; }
   function renderPower() {
-    var out = cfg.powerOut, sel = $('sc-power-out');
-    if (document.activeElement !== sel) sel.value = out === null || out === undefined ? '' : String(out);
-    $('sc-power-now').disabled = out === null || out === undefined || !st || !!st.blocked && !/position is not known/.test(st.blocked);
-    $('sc-power-sum').textContent = out === null || out === undefined ? 'Camera power from the controller: off' : 'Camera power: output P' + out + ' kept on';
-    $('sc-power-note').textContent = out === null || out === undefined
-      ? 'For a camera powered through a controller output. Choose only the output the camera is wired to.'
-      : 'Sends M64 P' + out + ' when the machine connects and after an alarm or a job, only while idle. Never switches it off. ' +
-        (st && st.power ? 'Sent: the output should be on.' : 'Not sent yet: the machine must be connected and idle.');
+    var v = powerChoice(), sel = $('sc-power-out'), xio = v.charAt(0) === 'x';
+    if (document.activeElement !== sel) sel.value = v;
+    $('sc-power-now').disabled = v === '' || !st || (xio ? !!st.powerProblem : !!st.blocked && !/position is not known/.test(st.blocked));
+    $('sc-power-sum').textContent = v === '' ? 'Camera power from an output: off' : 'Camera power: ' + powerName(v) + ' kept on';
+    $('sc-power-note').textContent = v === ''
+      ? 'For a camera powered through an output of the Wireless I/O board or of the machine controller. Choose only the output the camera is wired to.'
+      : xio
+        ? 'Whenever the board reports ' + powerName(v).replace('Wireless I/O ', '') + ' off, the plugin switches it on again. Nothing goes to the machine. Never switches it off. ' +
+          (st && st.powerProblem ? st.powerProblem : st && st.power ? 'The board reports it on.' : 'Waiting for the board to report it on.')
+        : 'Sends M64 P' + v + ' when the machine connects and after an alarm or a job, only while idle. Never switches it off. ' +
+          (st && st.power ? 'Sent: the output should be on.' : 'Not sent yet: the machine must be connected and idle.');
+  }
+  function powerSet(v) {
+    cfg.powerXio = v.charAt(0) === 'x' ? parseInt(v.slice(1), 10) : null;
+    cfg.powerOut = v === '' || v.charAt(0) === 'x' ? null : parseInt(v, 10);
+    saveSoon(); renderPower();
   }
   $('sc-power-out').addEventListener('change', function () {
-    var sel = $('sc-power-out'), v = sel.value === '' ? null : parseInt(sel.value, 10);
-    var before = cfg.powerOut === undefined ? null : cfg.powerOut;
+    var sel = $('sc-power-out'), v = sel.value, before = powerChoice();
     if (v === before) return;
-    if (v === null) { cfg.powerOut = null; saveSoon(); renderPower(); say('Camera power: the plugin no longer sends anything. The output stays as it is now.', 'good'); return; }
-    sel.value = before === null ? '' : String(before);          // not changed until confirmed
-    confirmBox('Keep output P' + v + ' on for the camera? The plugin will send M64 P' + v + ' to the machine now and whenever it connects. Make sure only the camera is wired to this output: if it switches something else (a tool changer, a relay), that will switch on.', 'Keep P' + v + ' on', function () {
-      cfg.powerOut = v; saveSoon(); renderPower();
-      say('Camera power: output P' + v + ' is kept on.', 'good');
+    if (v === '') { powerSet(''); say('Camera power: the plugin no longer switches anything. The output stays as it is now.', 'good'); return; }
+    sel.value = before;                                          // not changed until confirmed
+    var xio = v.charAt(0) === 'x';
+    confirmBox(xio
+      ? 'Keep ' + powerName(v) + ' on for the camera? The plugin will switch it on now and whenever the board reports it off. Make sure only the camera is wired to this output: anything else on it will be switched on too.'
+      : 'Keep output P' + v + ' on for the camera? The plugin will send M64 P' + v + ' to the machine now and whenever it connects. Make sure only the camera is wired to this output: if it switches something else (a tool changer, a relay), that will switch on.',
+      xio ? 'Keep ' + powerName(v).replace('Wireless I/O ', '') + ' on' : 'Keep P' + v + ' on', function () {
+      powerSet(v);
+      say('Camera power: ' + powerName(v) + ' is kept on.', 'good');
     });
   });
   $('sc-power-now').addEventListener('click', function () {
     ask({ action: 'power', from: 'window' }).then(function (res) {
-      if (res && res.ok === true) say('Sent: ' + (typeof res.command === 'string' ? res.command : 'M64 P' + cfg.powerOut), 'good');
+      if (res && res.ok === true) say('Sent: ' + (typeof res.command === 'string' ? res.command : 'switch on'), 'good');
       else say(res && typeof res.error === 'string' ? res.error : 'No answer from ncSender. Nothing was sent.', 'err');
     }, function () { say('No answer from ncSender. Nothing was sent.', 'err'); });
   });
