@@ -194,6 +194,16 @@ test('camera power: the Switch on now button, a host fault, and off', () => {
   assert.ok(!/M65|M62|M63/.test(RAW_SOURCE.replace(/\/\/.*$/gm, '')), 'the plugin never switches an output off');
 });
 
+test('buttons: one size in the whole window, the same as in Shelly Dust & Vacuum, and Close has no size of its own', () => {
+  const page = readText('plugin/config.html');
+  const style = page.slice(page.indexOf('<style>'), page.indexOf('</style>'));
+  assert.ok(!/sc-close[^{}]*\{[^}]*(min-height|padding|font-size|height|width)\s*:/.test(style), 'Close has the standard button size');
+  // 0.92 of the text size with 0.68em / 1.09em around it is the Shelly button (0.92rem, 10px 16px) at the usual 16 px text, and grows with the screen.
+  assert.ok(/#sc-root \.sc-btn \{ padding: 0\.68em 1\.09em;[^}]*font-size: calc\(0\.92 \* var\(--sc-f\)\);/.test(style), 'the standard button');
+  assert.ok(/<button class="sc-btn sc-primary sc-close" id="sc-close" type="button">Close<\/button>/.test(page) && (page.match(/id="sc-close"/g) || []).length === 1);
+  assert.ok(/@media \(pointer: coarse\) \{\s+#sc-root \.sc-btn,[^{]*\{ min-height: 44px; \}/.test(style), 'on a touch screen every button is at least 44 px high');
+});
+
 // ---- camera power on the Wireless I/O board (0.7.9) -------------------------------
 const run = (h, n) => { for (let i = 0; i < n; i++) { h.now += 500; h.tick(); } };
 

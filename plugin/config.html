@@ -27,6 +27,8 @@
   #sc-root .sc-findline input { flex: 1; min-width: 0; max-width: 9em; }
   #sc-root .sc-powerline select { flex: 1; min-width: 0; }
   #sc-root .sc-powerline label { white-space: nowrap; }
+  /* A low screen with no picture yet: the steps above already say what to do, so the address hint makes room. */
+  @media (max-height: 760px) { #sc-root #sc-guide:not([hidden]) ~ .sc-addr-note { display: none; } }
   #sc-root .sc-fold > summary { cursor: pointer; font-size: calc(0.72 * var(--sc-f)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-secondary, #9aa7b3); }
   #sc-root .sc-fold { margin-top: 10px; }
   #sc-root .sc-fold[open] > summary { margin-bottom: 8px; }
@@ -42,7 +44,6 @@
   #sc-root .sc-nopic .sc-btn[hidden] { display: none; }
   /* The top bar, the same in every plugin: the name on the left, the page switch and a big Close on the right. */
   #sc-root .sc-head { background: var(--color-surface-muted, #1c252e); }
-  #sc-root .sc-btn.sc-close { min-height: 44px; padding: 0 1.4em; font-size: calc(0.95 * var(--sc-f)); }
   @media (max-width: 700px) {
     #sc-root .sc-head .sc-title { flex: 1; order: 0; }
     #sc-root .sc-head .sc-sub { display: none; }
@@ -130,7 +131,7 @@
   #sc-root input[type="text"], #sc-root select:not(nc-step-control *):not(nc-jog-control *) { width: 100%; padding: 0.45em 0.6em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: var(--color-surface-muted, #1c252e); color: inherit; font: inherit; font-size: calc(0.9 * var(--sc-f)); }
   #sc-root input[type="range"] { width: 100%; }
   #sc-root .sc-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: calc(0.9 * var(--sc-f)); }
-  #sc-root .sc-btn { padding: 0.55em 0.85em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: transparent; color: inherit; font: inherit; font-size: calc(0.88 * var(--sc-f)); font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease; }
+  #sc-root .sc-btn { padding: 0.68em 1.09em; border-radius: var(--radius-small, 6px); border: 1px solid var(--sc-line); background: transparent; color: inherit; font: inherit; font-size: calc(0.92 * var(--sc-f)); font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; transition: border-color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease; }
   #sc-root .sc-btn:active:not(:disabled) { transform: scale(0.97); }
   #sc-root .sc-btn:hover:not(:disabled) { border-color: var(--color-accent, #1abc9c); }
   #sc-root .sc-btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -658,7 +659,7 @@
           <button class="sc-btn sc-primary" id="sc-camera-save" type="button">Save address</button>
           <a class="sc-btn" id="sc-camera-open" target="_blank" rel="noopener">Open the camera page</a>
         </div>
-        <div class="sc-note">For example 192.168.1.60 or cnc-cam.local, or the full MJPEG stream address of another camera. Every computer, laptop or tablet that opens this window gets the picture straight from the camera with this address, and not all of them find a .local name: the number address (Find, then Use) works on all of them.</div>
+        <div class="sc-note sc-addr-note">For example 192.168.1.60 or cnc-cam.local, or the full MJPEG stream address of another camera. The number address (Find, then Use) works on every computer and tablet that opens this window; a .local name does not on all of them.</div>
 
         <details class="sc-fold" id="sc-power">
         <summary id="sc-power-sum">Camera power: off</summary>
