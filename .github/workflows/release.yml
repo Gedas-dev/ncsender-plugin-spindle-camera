@@ -9,6 +9,7 @@ on:
     paths:
       - 'plugin/**'
       - 'latest_release.md'
+      - 'docs/*.pdf'
       - 'discord.md'
       - '.github/workflows/release.yml'
   workflow_dispatch:
@@ -61,6 +62,7 @@ jobs:
           mkdir -p dist "tmp/$ID"
           cp -r plugin/. "tmp/$ID/"
           (cd tmp && zip -r "../dist/${ID}_${TAG}.zip" "$ID")
+          cp docs/Spindle-Camera-Guide.pdf dist/
           ls -lh dist/
 
       - name: Create or update release

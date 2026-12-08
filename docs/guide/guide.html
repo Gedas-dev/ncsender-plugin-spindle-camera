@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Spindle Camera for ncSender __VERSION__: setup and use</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.45 "Inter", "DejaVu Sans", Arial, sans-serif; color: #1c2430; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 4pt; }
+  h2 { font-size: 15pt; margin: 0 0 6pt; padding-bottom: 3pt; border-bottom: 2px solid #1fb89a; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 12pt 0 4pt; break-after: avoid; }
+  h2 + p, h3 + p, h3 + ol, h3 + ul, h2 + ol { break-before: avoid; }
+  li, .toc div { break-inside: avoid; }
+  tr { break-inside: avoid; }
+  p { margin: 0 0 6pt; }
+  ol, ul { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin-bottom: 3pt; }
+  section { margin-top: 14pt; }
+  section.first { margin-top: 0; }
+  .sub { color: #56637a; font-size: 11pt; margin-bottom: 12pt; }
+  .box { border: 1px solid #c9d2de; border-left: 4px solid #1fb89a; border-radius: 4px; padding: 7pt 9pt; margin: 8pt 0; background: #f5f8fb; break-inside: avoid; }
+  .warn { border-left-color: #d98a00; background: #fff8ea; }
+  .stop { border-left-color: #d23f3f; background: #fdf0f0; }
+  figure { margin: 8pt 0 10pt; break-inside: avoid; }
+  figure img { width: 74%; margin: 0 auto; border: 1px solid #c9d2de; border-radius: 4px; display: block; }
+  figure.small img { width: 58%; }
+  figcaption { font-size: 8.5pt; color: #56637a; margin-top: 3pt; text-align: center; }
+  table { border-collapse: collapse; width: 100%; margin: 6pt 0 10pt; font-size: 9.5pt; }
+  th, td { border: 1px solid #c9d2de; padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; }
+  code { font: 9pt "DejaVu Sans Mono", monospace; background: #eef2f7; padding: 0 3pt; border-radius: 3px; }
+  b.k { white-space: nowrap; }
+  .toc { columns: 2; font-size: 10pt; margin-top: 10pt; }
+  .toc div { margin-bottom: 3pt; }
+  .foot { font-size: 8.5pt; color: #56637a; margin-top: 14pt; }
+</style></head><body>
+
+<section class="first">
+<h1>Spindle Camera for ncSender</h1>
+<div class="sub">Setup and use · plugin version __VERSION__ · camera firmware __FIRMWARE__</div>
+
+<p>A WiFi camera on the spindle mount, shown inside ncSender. You see the work under the spindle, put X/Y zero exactly where the crosshair points, measure, trace a part and align a program to it.</p>
+
+<div class="box warn"><b>Before you trust it:</b> do the first check in chapter 6 on your own machine.</div>
+
+<div class="toc">
+<div>1 What you need</div><div>2 Program the camera</div><div>3 Install the plugin</div><div>4 Connect the camera</div><div>5 Calibrate</div><div>6 First check</div><div>7 Set X/Y zero</div><div>8 Move, jog and measure</div><div>9 View and the floating window</div><div>10 Colour and focus</div><div>11 Vision</div><div>12 Devices and updates</div><div>13 Camera power and power saving</div><div>14 Other computers and tablets</div><div>15 Safety</div><div>16 If something is wrong</div>
+</div>
+
+<h3>1 What you need</h3>
+<ul>
+<li><b>ncSender</b> __NCS__ or newer (Pro __NCSPRO__ or newer), on a grblHAL controller with expressions. The floating window needs Pro 2.0.317 or newer.</li>
+<li><b>A camera</b>, mounted on the spindle mount and pointing straight down:</li>
+</ul>
+<table>
+<tr><th>Camera</th><th>Picture</th><th>Good to know</th></tr>
+<tr><td>Waveshare ESP32-P4-Module-DEV-KIT-A with the Raspberry Pi Camera (B)</td><td>Full HD</td><td>Colour settings work. Manual focus.</td></tr>
+<tr><td>Waveshare ESP32-S3-CAM-OV5640</td><td>800 x 600, about 10 pictures a second</td><td>Colour settings do not work on this board. Autofocus with the OV5640 AF module. The chip sleeps while the camera rests.</td></tr>
+<tr><td>Any other MJPEG camera</td><td>its own</td><td>Type its full stream address. No Find, no firmware update, no colour settings.</td></tr>
+</table>
+<ul>
+<li><b>5 V power</b> for the camera: a USB charger or supply, or a switched output (chapter 13). A camera board can draw a few hundred mA while it sends pictures.</li>
+<li><b>A computer with Chrome or Edge</b> and a USB data cable, once, to program the camera.</li>
+</ul>
+</section>
+
+<section>
+<h2>2 Program the camera</h2>
+<ol>
+<li>Open the camera flasher in Chrome or Edge: <code>https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/</code></li>
+<li>Connect the board with a USB <b>data</b> cable. ESP32-P4 board: the USB-C port marked <b>UART</b>. ESP32-S3-CAM: its only USB-C port.</li>
+<li>Type your WiFi name and password. The camera only works on 2.4 GHz WiFi.</li>
+<li>Press <b class="k">Connect</b>, choose the board's port, then <b class="k">Flash firmware</b>. The page sees which board it is and picks its firmware.</li>
+<li>Wait about 20 seconds after it finishes. The camera joins your WiFi.</li>
+</ol>
+<div class="box"><b>It does not connect?</b> ESP32-P4 board: hold <b>BOOT</b>, tap <b>RESET</b>, release BOOT, press Connect again. ESP32-S3-CAM (no RESET button): unplug it, hold <b>BOOT</b> while you plug it back in, release, press Connect again.</div>
+<p>Later firmware goes over WiFi from the plugin (chapter 12). You only need the USB cable again if that fails.</p>
+
+<h2 style="margin-top:14pt">3 Install the plugin</h2>
+<ol>
+<li>Download <code>community.spindle-camera_v__VERSION__.zip</code> from the latest release. Do not unzip it.</li>
+<li>In ncSender open <b class="k">Plugins → Install from a ZIP file</b> and choose the file.</li>
+<li>Open the window with <b class="k">Tools → Spindle Camera</b>.</li>
+</ol>
+<p>The window has three pages at the top: <b>Camera</b> (everyday use), <b>Vision</b> (measuring from the picture) and <b>Devices</b> (the camera and its firmware). The Camera page has tabs on the right: View, Colour, Jog, Zero, Measure, Calibrate and Camera.</p>
+<p>One line next to the name at the top always says if the camera is ready or what needs attention first. Click it to go there.</p>
+
+<h2 style="margin-top:14pt">4 Connect the camera</h2>
+<ol>
+<li>Go to the <b>Camera</b> tab. While there is no picture it shows the steps.</li>
+<li>Press <b class="k">Find</b>. The plugin asks every address of your network, a few seconds in all, and lists the cameras it finds.</li>
+<li>Press <b class="k">Use</b> next to your camera. Its number address is saved and the picture comes up.</li>
+</ol>
+<figure><img src="img/find.jpg"><figcaption>Find lists the camera; Use saves its address.</figcaption></figure>
+<p>You can also type the address yourself (for example <code>192.168.1.60</code> or <code>cnc-cam.local</code>) and press <b class="k">Save address</b>. The number address works on every computer and tablet; a .local name does not on all of them.</p>
+</section>
+
+<section>
+<h2>5 Calibrate</h2>
+<p>The camera sits beside the tool, not on it. Calibrating tells the plugin how far apart they are. Do it once, and again after you move the camera or change its height.</p>
+<ol>
+<li>Go to the <b>Calibrate</b> tab. The camera must point straight down.</li>
+<li>Make a small mark with the tool (touch with a V-bit, or a shallow hole) and <b>leave the tool on it</b>. Press <b class="k">The tool is on the mark</b>.</li>
+<li>Raise Z. Jog in X and Y until the crosshair is exactly on the mark. Press <b class="k">The crosshair is on the mark</b>.</li>
+</ol>
+<figure><img src="img/calibrated.jpg"><figcaption>Calibrated: the camera offset is shown, here X +40 mm, Y −20 mm.</figcaption></figure>
+<p>The offset is shown under the picture as "Camera offset". <b class="k">Clear the calibration</b> starts again.</p>
+<div class="box"><b>Same height.</b> Calibrate, set zero and measure with the camera at the same height above the work. At another height the crosshair points at a slightly different place unless the camera is exactly straight.</div>
+
+<h2 style="margin-top:14pt">6 First check</h2>
+<p>With the machine idle and no job loaded:</p>
+<ol>
+<li>Jog the crosshair onto a mark and press <b class="k">Set X/Y zero at the crosshair</b>. "Crosshair, work" under the picture should read 0, 0. If the console shows an error, the controller has no expressions and nothing was changed.</li>
+<li>Raise Z well clear. On the <b>Zero</b> tab press <b class="k">Move the tool over the crosshair point</b>. The tool should stop exactly over the mark.</li>
+</ol>
+<p>If the tool stops beside the mark, calibrate again.</p>
+</section>
+
+<section>
+<h2>7 Set X/Y zero</h2>
+<ol>
+<li>Jog until the crosshair is on the point that should be X0 Y0: a corner, a mark, the centre of a hole.</li>
+<li>Press <b class="k">Set X/Y zero at the crosshair</b> at the bottom right.</li>
+<li>The window asks first. Press <b class="k">Set zero</b>.</li>
+</ol>
+<figure><img src="img/zero.jpg"><figcaption>The plugin asks before it sets zero. The machine does not move and Z is not changed.</figcaption></figure>
+<p>Zero goes where the crosshair points, not where the tool is: the plugin takes the camera offset into account. It is refused while a job is running or paused, or when the machine is not idle.</p>
+
+<h2 style="margin-top:14pt">8 Move, jog and measure</h2>
+<h3>Move (Zero tab)</h3>
+<ul>
+<li><b class="k">Move the tool over the crosshair point</b>: the tool goes to what you were looking at.</li>
+<li><b class="k">Move the camera over the tool point</b>: the camera goes to where the tool was.</li>
+</ul>
+<div class="box stop"><b>Raise Z first.</b> These move X and Y by the camera offset (at most __MAXMOVE__ mm). They do not raise Z for you, so the tool must already be clear of the work and the clamps.</div>
+<h3>Jog (Jog tab)</h3>
+<p>The tab has ncSender's own jog buttons, so it works as in ncSender's jog panel: a tap moves one step, press and hold keeps moving, and the middle button stops. With an ncSender that does not offer its buttons to plugins, the tab shows the window's own X and Y pad: steps __STEPS__ mm, feed __FEEDS__ mm/min, and the arrow keys while the tab is open. That pad has no Z.</p>
+<h3>Measure (Measure tab)</h3>
+<ol>
+<li>Jog the crosshair onto a point and press <b class="k">Save this point</b> at the bottom.</li>
+<li>Do the same for the next point. The tab shows the distance and the angle between the last two.</li>
+<li>With three points on the edge of a hole or a round part, it shows the diameter and the centre, and <b class="k">Set X/Y zero at the centre</b> puts zero there.</li>
+</ol>
+<figure><img src="img/measure.jpg"><figcaption>Three saved points: the distance between the last two, and the circle through all three.</figcaption></figure>
+</section>
+
+<section>
+<h2>9 View and the floating window</h2>
+<ul>
+<li><b>Crosshair:</b> shape, colour and circle size.</li>
+<li><b>Picture:</b> zoom, turn the picture in steps of 90°, and mirror it. Set these so that jogging X+ moves the picture the way you expect.</li>
+<li><b>Floating window:</b> a small camera picture on top of ncSender's main screen, in four sizes. Drag it by the picture; × closes it. Needs ncSender Pro 2.0.317 or newer.</li>
+</ul>
+<figure><img src="img/float.jpg"><figcaption>The floating window on ncSender's main screen.</figcaption></figure>
+<div class="box"><b>The floating window keeps the camera awake.</b> While it is shown, the camera is being watched and never rests. Close it when you do not need it.</div>
+
+<h2 style="margin-top:14pt">10 Colour and focus</h2>
+<h3>Yellow or blue picture (Colour tab)</h3>
+<ol>
+<li>Put white paper under the crosshair.</li>
+<li>Press <b class="k">Set white balance from white paper</b>.</li>
+<li>Fine-tune with Red, Blue, Exposure and Brightness if you want. <b class="k">Back to the camera's own picture</b> undoes it.</li>
+</ol>
+<p>Needs camera firmware 0.2 or newer. These settings do not work on the ESP32-S3-CAM: its sensor sets its own colour and light.</p>
+<h3>Focus</h3>
+<ul>
+<li><b>ESP32-P4 camera:</b> turn the lens by hand until the picture is sharp at your working height.</li>
+<li><b>ESP32-S3-CAM with the OV5640 autofocus module</b> (camera firmware 0.5 or newer): the camera focuses by itself each time it starts. Press <b class="k">Focus now</b> on the Colour tab to focus again, for example after you change the camera height. The lens then holds its place, so the picture does not hunt while you work.</li>
+</ul>
+</section>
+
+<section>
+<h2>11 Vision</h2>
+<p><b>Vision</b> (top of the window) measures from the picture itself: you click a feature instead of jogging the crosshair onto it. It has five tabs: Find, Tags, Trace, Align and Scale.</p>
+<div class="box warn"><b>Check first.</b> Check every loaded program in ncSender's preview before you run it, and cut air first.</div>
+<h3>Scale: do this first</h3>
+<ol>
+<li>On the <b>Tags</b> tab press <b class="k">Print tags</b> and print at 100 %.</li>
+<li>Lay one tag flat under the camera.</li>
+<li>On the <b>Scale</b> tab press <b class="k">Calibrate the picture</b>. The machine takes 28 pictures of the tag, moving X and Y only, and works out millimetres per pixel, the picture's turn and the lens bend.</li>
+</ol>
+<p>Calibrate at the Z you work at. For thicker material, raise Z 10 mm, press <b class="k">Measure the camera height</b>, and enter how far the work surface is above the sheet the tag lay on.</p>
+<h3>Find</h3>
+<p>Pick what to look for and click the picture:</p>
+<table>
+<tr><th>Pick</th><th>You get</th></tr>
+<tr><td>Point</td><td>The place you clicked.</td></tr>
+<tr><td>Hole</td><td>The circle round the click: centre and diameter.</td></tr>
+<tr><td>Corner</td><td>Where two straight edges meet, and how the part is turned.</td></tr>
+<tr><td>Edge</td><td>The straight edge nearest the click.</td></tr>
+<tr><td>Measure</td><td>The distance between two clicks.</td></tr>
+</table>
+<p>Then: <b class="k">Set X/Y zero here</b>, <b class="k">Crosshair here</b>, <b class="k">Tool here</b>, <b class="k">Save point</b> or <b class="k">Use for Align</b>. A click where there is no clear edge says so instead of guessing.</p>
+<figure class="small"><img src="img/vision-tags.jpg"><figcaption>Find: click inside a hole or a round part to get its centre and diameter.</figcaption></figure>
+<h3>Tags</h3>
+<p><b class="k">Look for tags</b> lists every AprilTag (tag36h11, printed 10 to 40 mm) in view with its position. Any tag can be the X/Y zero, a crosshair target or an Align point. <b class="k">Keep looking</b> follows them live.</p>
+</section>
+
+<section>
+<h3>Trace</h3>
+<ol>
+<li><b>Pictures:</b> use this view, or a bigger area between two corners you jog to. The machine takes the pictures and comes back.</li>
+<li><b>Outline:</b> say if the part is darker or lighter than its background and set the split level. Click an outline to keep it or leave it out.</li>
+<li><b>Save or cut:</b> <b class="k">Save DXF</b> or <b class="k">Save SVG</b> (millimetres, work coordinates), or set up a profile cut (outside, inside or on the line; tool, depth, passes, feeds, spindle, tabs) and press <b class="k">Load into ncSender</b>.</li>
+</ol>
+<figure class="small"><img src="img/vision-cut.jpg"><figcaption>Trace: the outlines found, the cut path drawn round them, and Load into ncSender.</figcaption></figure>
+<ul>
+<li>Even light and a background that differs from the part help most.</li>
+<li>Sharp inside corners come out slightly rounded. <b>Leave on</b> keeps a little material for a finishing pass.</li>
+<li>A part with sloped or chamfered sides traces at its widest visible edge.</li>
+<li>A traced cut program starts the spindle when you run it. Loading replaces the program in ncSender, after you confirm, and never starts it.</li>
+</ul>
+<h3>Align</h3>
+<ol>
+<li>Load your program in ncSender, then press <b class="k">Get the loaded program</b>.</li>
+<li>Enter two points of the program (or one point and an angle).</li>
+<li>Find the same points on the part with Find or Tags and press <b class="k">Use for Align</b>.</li>
+<li>Press <b class="k">Load the aligned program</b>. A turned and moved copy is loaded, named "(aligned)".</li>
+</ol>
+<p>Programs that change offsets (G10, G52, G92, G68), use variables or subprograms, home through a point, or have arcs off the X/Y plane are refused, not guessed.</p>
+
+<h2 style="margin-top:14pt">12 Devices and updates</h2>
+<h3>The camera's firmware</h3>
+<p>The <b>Devices</b> page shows the camera with a green dot when it answers, its connection, the firmware it runs and the newest one, its chip and its power saving.</p>
+<ol>
+<li>When a newer firmware is out, press <b class="k">Update to v…</b> and confirm.</li>
+<li>The page shows the download, the sending and the restart. Leave the window open until the camera is back.</li>
+</ol>
+<figure class="small"><img src="img/devices.jpg"><figcaption>The Devices page with an update on offer.</figcaption></figure>
+<p>Needs camera firmware 0.3 or newer. The camera checks the file first and goes back to the firmware it had if the new one does not start. Updates wait while a job runs. Without internet on the ncSender computer, send the file from the camera's own page, <code>http://cnc-cam.local/update</code>.</p>
+<h3>The plugin</h3>
+<p>When a newer plugin version is out, a bar under the top of the window says so. <b class="k">What's new</b> shows the notes, <b class="k">Update now</b> installs it and keeps your settings. Then close the window and open it again. ncSender asks GitHub about every 15 minutes, so a new version can take that long to show.</p>
+</section>
+
+<section>
+<h2>13 Camera power and power saving</h2>
+<h3>Keep the camera's power output on</h3>
+<p>If the camera gets its 5 V through a switched output, the plugin can keep that output on. On the <b>Camera</b> tab open <b class="k">Camera power</b>, choose the output and confirm.</p>
+<figure class="small"><img src="img/power.jpg"><figcaption>Camera power: Wireless I/O OUT2 is kept on, and the board reports it on.</figcaption></figure>
+<table>
+<tr><th>Choice</th><th>What the plugin does</th></tr>
+<tr><td><b>Wireless I/O OUT1 to OUT4</b> (ncWirelessIO board)</td><td>Whenever the board reports the output off, switches it on again, at most every 5 seconds. Nothing is sent to the machine, so it works whatever the machine is doing. An output the Pneumatic ATC uses as the tool clamp is never switched.</td></tr>
+<tr><td><b>Controller P0 to P7</b></td><td>Sends <code>M64 P&lt;number&gt;</code> when the machine connects, and again after an alarm, a reset, a lost connection or a job. Only while the machine is idle with no job active, never in Check mode. On grblHAL the output must be free for M62 to M65.</td></tr>
+<tr><td><b>Off</b></td><td>Nothing is switched. This is how it starts.</td></tr>
+</table>
+<div class="box stop"><b>Choose only the output the camera is wired to.</b> Anything else on that output is switched on too. Controller output P2 is <b>not</b> Wireless I/O OUT2: they are different outputs. The plugin never switches an output off.</div>
+<p>If you also have a main-screen switch for the same Wireless I/O output, the plugin switches it back on within a few seconds. To power the camera down, set Camera power to Off first. <b class="k">Switch on now</b> switches the output on once more by hand.</p>
+<h3>Power saving</h3>
+<ul>
+<li><b>Camera firmware 0.4 or newer:</b> about __REST__ seconds after the last view closes (this window, the floating window, the camera's own page), the camera stops and WiFi saves power. The next view starts it again in about a second.</li>
+<li><b>Camera firmware 0.6 on the ESP32-S3-CAM:</b> the chip itself sleeps between WiFi signals while the camera rests, and an autofocus lens is let go. It focuses again at the next view. While a computer is on the camera's USB port the chip stays awake.</li>
+</ul>
+<p>The Devices page says what your camera does.</p>
+
+<h2 style="margin-top:14pt">14 Other computers and tablets</h2>
+<p>The camera window works on every computer, laptop or tablet that opens ncSender. Each one gets the picture straight from the camera, so on each one:</p>
+<ul>
+<li><b>Use the camera's number address</b> (Find, then Use). Many phones and tablets cannot find a name such as cnc-cam.local.</li>
+<li><b>Be on the camera's network</b>, not a guest WiFi and not through the internet.</li>
+<li><b>Up to 4 viewers at once</b> with camera firmware 0.2 or newer. Every open camera window, the floating window and the camera's own page counts.</li>
+</ul>
+<p>When a device gets no picture, the window says which of these it is.</p>
+</section>
+
+<section>
+<h2>15 Safety</h2>
+<ul>
+<li>A line goes to the machine only when you press a button, with the machine connected, idle, and no job running or paused. Set zero and the moves ask you to confirm first. A jog button does not, like ncSender's own.</li>
+<li>The plugin sends only these lines:
+  <ul>
+  <li><code>G10 L20 P0 X.. Y..</code> to set X/Y zero;</li>
+  <li>one jog in X and Y by the camera offset, or to a point in the picture (at most __MAXMOVE__ mm);</li>
+  <li>one jog step in X or Y (at most __MAXSTEP__ mm);</li>
+  <li><code>M64 P&lt;number&gt;</code>, only if you chose a controller output for the camera power.</li>
+  </ul></li>
+<li>It never moves Z and never starts the spindle.</li>
+<li>Trace and Align load a program into ncSender after you confirm, but never start it. A traced cut program starts the spindle when you run it: check it in the preview and cut air first.</li>
+<li>The moves do not raise Z for you. Raise Z first.</li>
+</ul>
+
+<h2 style="margin-top:14pt">16 If something is wrong</h2>
+<table>
+<tr><th>What you see</th><th>What to do</th></tr>
+<tr><td>No picture</td><td>Check the camera has power and has had 20 seconds to join WiFi. Camera tab: Find, then Use. Be on the same network as the camera.</td></tr>
+<tr><td>Find lists nothing</td><td>The camera is not on this network. It only joins 2.4 GHz WiFi. Program it again with the right WiFi name and password.</td></tr>
+<tr><td>Picture on one computer but not on a tablet</td><td>Save the number address with Find and Use; the tablet cannot find the .local name.</td></tr>
+<tr><td>"No answer" on a fifth device</td><td>Four viewers at once is the limit. Close a camera window or the floating window somewhere.</td></tr>
+<tr><td>Set zero gives an error in the console</td><td>The controller has no expressions (needs grblHAL with expressions). Nothing was changed.</td></tr>
+<tr><td>The tool stops beside the mark</td><td>Calibrate again, with the camera straight down and at your working height.</td></tr>
+<tr><td>The picture is soft</td><td>P4 camera: turn the lens. S3 camera with autofocus: Colour tab, Focus now. If it says the focus does not answer, the camera module has no autofocus motor.</td></tr>
+<tr><td>Yellow picture</td><td>Colour tab: white paper under the crosshair, Set white balance from white paper (not on the ESP32-S3-CAM).</td></tr>
+<tr><td>The floating window is cut off or the crosshair is off-centre</td><td>Update the plugin to 0.7.6 or newer, then close and reopen the floating window.</td></tr>
+<tr><td>The camera keeps switching back on</td><td>Camera power is set to its output. Set it to Off on the Camera tab.</td></tr>
+<tr><td>A firmware update did not finish</td><td>The camera keeps the firmware it had. Try again from Devices, or program it by USB with the camera flasher.</td></tr>
+<tr><td>New plugin version does not show</td><td>ncSender asks GitHub about every 15 minutes. Wait, then close and open the window.</td></tr>
+</table>
+<p class="foot">Spindle Camera for ncSender · GPL-3.0 · github.com/Gedas-dev/ncsender-plugin-spindle-camera</p>
+</section>
+</body></html>

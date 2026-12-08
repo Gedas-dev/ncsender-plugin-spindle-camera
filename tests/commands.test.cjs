@@ -1036,14 +1036,16 @@ test('jog held: let go before the press reached the plugin (the two requests ove
   assert.deepStrictEqual(h.sent.map((x) => x.line), ['\x85', '$J=G91 G21 X400.000 F2000', '\x85']);
 });
 
-test('power saving: the window and the README give the camera firmware\'s own rest time', () => {
+test('power saving: the window and the guide give the camera firmware\'s own rest time', () => {
   const fs2 = require('fs'), path2 = require('path');
   const h = fs2.readFileSync(path2.join(__dirname, '..', 'firmware', 'main', 'cam_power.h'), 'utf8');
   const fwRest = Number(/#define CAM_REST_AFTER_S\s+(\d+)/.exec(h)[1]);
   const page = fs2.readFileSync(path2.join(__dirname, '..', 'plugin', 'config.html'), 'utf8');
   assert.strictEqual(Number(/var CAM_REST_S = (\d+);/.exec(page)[1]), fwRest, 'the Devices page');
-  const readme = fs2.readFileSync(path2.join(__dirname, '..', 'README.md'), 'utf8');
-  assert.ok(readme.includes('about ' + fwRest + ' seconds'), 'the README');
+  // The guide takes the number from the window when it is built (docs/guide/build.mjs).
+  const guide = fs2.readFileSync(path2.join(__dirname, '..', 'docs', 'guide', 'guide.html'), 'utf8');
+  const build = fs2.readFileSync(path2.join(__dirname, '..', 'docs', 'guide', 'build.mjs'), 'utf8');
+  assert.ok(guide.includes('about __REST__ seconds') && build.includes("REST: num('CAM_REST_S', page)"), 'the guide');
   const fwReadme = fs2.readFileSync(path2.join(__dirname, '..', 'firmware', 'README.md'), 'utf8');
   assert.ok(fwReadme.includes(fwRest + ' seconds'), 'the firmware README');
 });
@@ -1191,17 +1193,25 @@ test('the release notes are in ncSender\'s own format', () => {
   for (const other of all.match(/\d+\.\d+\.\d+(-beta\.\d+)?/g) || []) assert.ok(other === MANIFEST.version || /^2\.0\.\d+$/.test(other) || /^\d+\.\d+$/.test(other), 'names version ' + other);
 });
 
-test('numbers the README gives are the numbers in the code', () => {
+test('the guide (PDF) is there, is for this version, and takes its numbers from the code', () => {
   const readme = readText('README.md'), page = readText('plugin/config.html');
+  // The README is short: what the plugin does. Setup and use are in the guide, which the README links.
+  const guide = readText('docs/guide/guide.html'), build = readText('docs/guide/build.mjs');
+  assert.ok(readme.includes('(docs/Spindle-Camera-Guide.pdf)') && readme.split(/\s+/).length < 450, 'the README links the guide and stays short');
+  const pdf = fs.readFileSync(path.join(__dirname, '..', 'docs', 'Spindle-Camera-Guide.pdf')).toString('latin1');
+  assert.ok(pdf.slice(0, 5) === '%PDF-' && pdf.includes('/Title (Spindle Camera for ncSender ' + MANIFEST.version + ': setup and use)'), 'the PDF was built for version ' + MANIFEST.version + ' (node docs/guide/build.mjs)');
+  for (const img of guide.match(/src="img\/[^"]+"/g)) assert.ok(fs.existsSync(path.join(__dirname, '..', 'docs', 'guide', img.slice(5, -1))), img);
+  for (const k of guide.match(/__[A-Z]+__/g)) assert.ok(build.includes(k.slice(2, -2) + ':'), 'the build fills in ' + k);
+  assert.ok(build.includes("MAXMOVE: num('SC_MAX_MOVE_MM')") && build.includes("NCS: manifest.platforms.v2") && build.includes("NCSPRO: manifest.platforms['pro-v2']") && build.includes('VERSION: manifest.version'), 'from the code');
   const num = (name) => Number(new RegExp('var ' + name + ' = (\\d+)').exec(RAW_SOURCE)[1]);
-  assert.ok(readme.includes('(at most ' + num('SC_MAX_MOVE_MM') + ' mm)'), 'the longest move');
-  assert.ok(readme.includes('ncSender ' + MANIFEST.platforms.v2 + ' or newer (Pro ' + MANIFEST.platforms['pro-v2'] + ' or newer)'), 'the ncSender versions');
+  assert.ok(guide.includes('(at most __MAXMOVE__ mm)') && num('SC_MAX_MOVE_MM') > 0, 'the longest move');
+  assert.ok(readme.includes('ncSender ' + MANIFEST.platforms.v2 + ' or newer (Pro ' + MANIFEST.platforms['pro-v2'] + ' or newer)') && guide.includes('__NCS__ or newer (Pro __NCSPRO__ or newer)'), 'the ncSender versions');
   assert.strictEqual(Number(/var MAX_POINTS = (\d+)/.exec(page)[1]), num('SC_MAX_POINTS'), 'the window and the script allow the same number of points');
   assert.ok(num('SC_MAX_POINTS') === 12 && page.includes('Twelve points at most.'), 'the window says how many points');
   const arr = (name) => JSON.parse(new RegExp('var ' + name + ' = (\\[[^\\]]*\\])').exec(RAW_SOURCE)[1]);
   const steps = arr('SC_JOG_STEPS'), feeds = arr('SC_JOG_FEEDS');
-  assert.ok(readme.includes('steps ' + steps.slice(0, -1).join(', ') + ' or ' + steps[steps.length - 1] + ' mm, feed ' + feeds.slice(0, -1).join(', ') + ' or ' + feeds[feeds.length - 1] + ' mm/min'), 'the jog steps and feeds');
-  assert.ok(readme.includes('(at most ' + Math.max.apply(null, steps) + ' mm)'), 'the largest jog step');
+  assert.ok(guide.includes('steps __STEPS__ mm, feed __FEEDS__ mm/min') && guide.includes('(at most __MAXSTEP__ mm)'), 'the jog steps and feeds');
+  assert.deepStrictEqual([JSON.parse(/JOG_STEPS = (\[[^\]]*\])/.exec(page)[1]), JSON.parse(/JOG_FEEDS = (\[[^\]]*\])/.exec(page)[1])], [steps, feeds], 'the window (which the guide reads) and the script have the same steps and feeds');
   const notes = readText('latest_release.md');
   if (/Jog/.test(notes)) assert.ok(notes.includes(steps.slice(0, -1).join(', ') + ' or ' + steps[steps.length - 1] + ' mm'), 'the release notes give the same steps');
   // The colour sliders have the ends the camera firmware has.
@@ -1217,7 +1227,7 @@ test('numbers the README gives are the numbers in the code', () => {
   assert.ok(page.includes('Flash camera firmware ' + /#define CAM_UPDATE_SINCE "([\d.]+)"/.exec(upd)[1] + ' or newer once by USB'), 'the first firmware that updates over Wi-Fi');
   const site = /var FW_SITE = '([^']+)';/.exec(page)[1];
   assert.ok(/^https:\/\/gedas-dev\.github\.io\/ncsender-plugin-spindle-camera\/flasher\/$/.test(site), site);
-  assert.ok(readme.includes(site), 'the README gives the same flasher address');
+  assert.ok(readme.includes(site) && guide.includes(site), 'the README and the guide give the same flasher address');
   const list = JSON.parse(readText('docs/flasher/manifest.json'));
   assert.strictEqual(list.firmwares[0].id, /var FW_ID = '([^']+)';/.exec(page)[1], 'the newest firmware in the flasher list is the one the window looks for');
   assert.strictEqual(list.firmwares[0].version, /#define CAM_FW_VERSION "([\d.]+)"/.exec(upd)[1], 'and it is the version of the firmware source');
@@ -1235,7 +1245,7 @@ test('numbers the README gives are the numbers in the code', () => {
   const example = readText('firmware/main/simple_video_server_example.c');
   assert.ok(/cam_power_awake\(true\);\s+ESP_GOTO_ON_ERROR\(ioctl\(wc->video\[i\]\.fd, VIDIOC_STREAMON/.test(example) && /wc->video\[i\]\.streaming = true;\s+cam_focus_camera_on\(\);/.test(example), 'awake and focused from power-up');
   assert.strictEqual(/var FOC_SINCE = '([\d.]+)';/.exec(page)[1], /#define CAM_FOCUS_SINCE "([\d.]+)"/.exec(readText('firmware/main/cam_focus.h'))[1], 'and the window asks cameras from that firmware on');
-  assert.ok(readme.includes('camera firmware 0.5, the camera focuses by itself each time it starts'), 'the README names the firmware that focuses');
+  assert.ok(readText('docs/guide/guide.html').includes('(camera firmware 0.5 or newer): the camera focuses by itself each time it starts'), 'the guide names the firmware that focuses');
   assert.strictEqual(new Set(list.firmwares.map((f) => f.id)).size, list.firmwares.length, 'every firmware in the flasher list has its own id (0.3 used to flash the newest)');
   // The ESP32-S3 camera board: its build is under the chip name the window looks it up by.
   const s3 = list.firmwares[0].builds['ESP32-S3'];
