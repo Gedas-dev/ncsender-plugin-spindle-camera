@@ -15,8 +15,6 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 - **Vision:** click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
 - **Looks after the camera:** finds it on the network, updates its firmware over WiFi, autofocus, power saving, and keeps its power output on.
 
-![The Vision page: tags found on the bed, a plate traced from the picture, the cut path drawn round it and loaded into ncSender](docs/vision.gif)
-
 ## What you need
 
 - ncSender 2.0.225 or newer (Pro 2.0.316 or newer) on a grblHAL controller with expressions.
