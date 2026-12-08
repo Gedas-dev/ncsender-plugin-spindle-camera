@@ -224,7 +224,7 @@
   @keyframes sc-s-arrow { 0%, 22% { opacity: 0; } 26%, 36% { opacity: 1; } 40%, 100% { opacity: 0; } }
   #sc-root .sc-scene .sc-s-zero { animation: sc-s-zero 14s linear infinite; }
   @keyframes sc-s-zero { 0%, 57.9% { opacity: 0; } 58%, 96% { opacity: 1; } 100% { opacity: 0; } }
-  #sc-root .sc-scene .sc-s-ring { fill: none; stroke: #1abc9c; stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-s-ring 14s linear infinite; }
+  #sc-root .sc-scene .sc-s-ring { fill: none; stroke: var(--color-accent, #1abc9c); stroke-width: 3; opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-s-ring 14s linear infinite; }
   #sc-root .sc-scene .sc-s-ring.sc-s-r2 { animation-delay: 0.25s; }
   @keyframes sc-s-ring { 0%, 58% { transform: scale(0.2); opacity: 0; } 58.1% { transform: scale(0.2); opacity: 0.95; } 66%, 100% { transform: scale(2.8); opacity: 0; } }
   #sc-root .sc-scene .sc-s-t { font: 700 13px system-ui, -apple-system, 'Segoe UI', sans-serif; fill: #ffffff; text-anchor: middle; opacity: 0; }
@@ -865,7 +865,7 @@
               <circle cx="46" cy="23" r="6" fill="none" stroke="#39ff6a" stroke-width="1.6"/>
               <path d="M30 23h13M49 23h13M46 7v13M46 26v13" stroke="#39ff6a" stroke-width="1.6"/>
             </g>
-            <g class="sc-s-zero"><rect x="266" y="50" width="62" height="22" rx="11" fill="#1abc9c"/><text x="297" y="65.5" text-anchor="middle" style="font:800 12px system-ui,sans-serif" fill="#06231d">X0 Y0</text></g>
+            <g class="sc-s-zero"><rect x="266" y="50" width="62" height="22" rx="11" style="fill:var(--color-accent, #1abc9c)"/><text x="297" y="65.5" text-anchor="middle" style="font:800 12px system-ui,sans-serif" fill="#06231d">X0 Y0</text></g>
             <rect x="8" y="8" width="200" height="26" rx="13" fill="#0d1217" fill-opacity="0.86"/>
             <text class="sc-s-t sc-s-t1" x="108" y="25.5">1 · The tool touches a mark</text>
             <text class="sc-s-t sc-s-t2" x="108" y="25.5">2 · Crosshair onto the mark</text>

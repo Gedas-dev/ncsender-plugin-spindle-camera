@@ -15,7 +15,8 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 
 let fails = 0, count = 0;
-function check(name, got, want) {
+let LASTCHECK='';
+function check(name, got, want) { LASTCHECK = name;
   count++;
   const ok = want instanceof RegExp ? want.test(String(got)) : JSON.stringify(got) === JSON.stringify(want);
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n     got:  ' + JSON.stringify(got) + '\n     want: ' + String(want instanceof RegExp ? want : JSON.stringify(want))));
@@ -60,7 +61,7 @@ for (const name of ['click', 'select', 'type', 'focus']) {
   page[name] = async (sel, ...rest) => { if (await openTabOf(sel)) await sleep(80); return real(sel, ...rest); };
 }
 const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
+page.on('pageerror', (e) => { errors.push(String(e)); console.log('PAGEERR after', LASTCHECK, '|', e && e.stack); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 const text = (id) => page.$eval('#' + id, (e) => e.textContent.replace(/\s+/g, ' ').trim());
