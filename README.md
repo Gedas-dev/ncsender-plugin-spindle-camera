@@ -1,6 +1,6 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.13** · **[Setup and use guide (PDF)](docs/Spindle-Camera-Guide.pdf)** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.7.14** · **[Setup and use guide (PDF)](docs/Spindle-Camera-Guide.pdf)** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender).
 
@@ -23,7 +23,7 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 ## Install
 
 1. Program the camera with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/).
-2. In ncSender: **Plugins -> Install from a ZIP file**, choose `community.spindle-camera_v0.7.13.zip`.
+2. In ncSender: **Plugins -> Install from a ZIP file**, choose `community.spindle-camera_v0.7.14.zip`.
 3. Open **Tools -> Spindle Camera** and follow the **[guide (PDF)](docs/Spindle-Camera-Guide.pdf)**: connect, calibrate, first check.
 
 ## Safety

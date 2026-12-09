@@ -13,6 +13,20 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
 
 // ---- tags -------------------------------------------------------------------------------------
 {
+  // The page of tags to print has one aiming target in its middle cell; the tags round it are numbered from 0
+  // without a gap and drawn as always. The target is not read as a tag.
+  const sheets = [10, 20, 30, 40, 60, 100].map((size) => ({ size, s: SCV.tagSheet(size) }));
+  check(sheets.every(({ s }) => s.figures.length === s.cols * s.rows && s.figures.filter((f) => f.indexOf('class="target"') > 0).length === (s.figures.length > 1 ? 1 : 0) && s.tags === s.figures.length - (s.figures.length > 1 ? 1 : 0)
+    && s.figures.filter((f) => f.indexOf('class="target"') < 0).every((f, i) => f.indexOf('tag36h11 #' + i + ' ') > 0)), 'tag page: one aiming target, and the tags numbered from 0 without a gap, at every tag size', sheets.map(({ size, s }) => [size, s.cols, s.rows, s.tags, s.target]));
+  const s20 = SCV.tagSheet(20), mid = s20.figures[s20.target];
+  check(s20.target === Math.floor(s20.rows / 2) * s20.cols + Math.floor(s20.cols / 2) && /<circle[^>]*r="0.3"/.test(mid) && (mid.match(/<circle/g) || []).length === 1 + SCV.TARGET_RINGS_MM.length && mid.indexOf('<rect') < 0 && s20.figures[0].indexOf('<circle') < 0,
+    'tag page: the target sits in the middle cell and has rings, a cross and a centre dot; the tags carry no extra marks', [s20.target, s20.cols, s20.rows]);
+  const tgt = (c) => { const W = Math.ceil(25 * c + 40), o = W / 2; return img(W, W, (px, py) => { const x = (px + 0.5 - o) / c, y = (py + 0.5 - o) / c, r = Math.hypot(x, y), hw = 0.1;
+    if (Math.abs(x) > 12.5 || Math.abs(y) > 12.5) return 235;
+    if (r <= 0.3 || SCV.TARGET_RINGS_MM.some((R) => Math.abs(r - R) <= hw) || (Math.abs(x) <= hw && Math.abs(y) >= 0.8) || (Math.abs(y) <= hw && Math.abs(x) >= 0.8)) return 25; return 235; }); };
+  const tr = [3, 8, 20].map((c) => safe(() => SCV.findTags(tgt(c))));
+  check(tr.every((x) => !x.err && x.v.length === 0), 'tag page: the aiming target is never read as a tag', tr.map((x) => x.err || x.v.length));
+
   const scene = bedScene(), g = render(scene, truthLens(), { x: 108, y: 95, z: -30 }, { ss: 1 });
   const r = safe(() => SCV.findTags(g));
   const ids = r.v ? r.v.map((t) => t.id).sort((a, b) => a - b) : [];

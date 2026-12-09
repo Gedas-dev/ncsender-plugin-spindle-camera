@@ -2988,6 +2988,28 @@
     function pop32(v) { v = v - ((v >>> 1) & 0x55555555); v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; }
   
     // The printed tag as a 10 x 10 grid of cells (white border included): 1 is white, 0 black.
+    // The page of tags to print. In the middle cell there is no tag but an aiming target: a cross, rings and a
+    // centre dot. Put the tool tip on the dot to check the camera offset, or the crosshair on it to see that
+    // the camera aims where it should. The tags themselves are drawn as always, each in its own cell.
+    var TARGET_RINGS_MM = [2, 5, 10];
+    function tagSheet(size) {
+      var cell = size / 8, side = cell * 10, pitch = size * 1.25 + 8, cols = Math.max(1, Math.floor(180 / pitch)), rows = Math.max(1, Math.floor(240 / pitch));
+      var cells = cols * rows, mid = cells > 1 ? Math.floor(rows / 2) * cols + Math.floor(cols / 2) : -1, figs = [], id = 0, i, x, y;
+      for (i = 0; i < cells; i++) {
+        if (i === mid) {
+          var h = side / 2, rings = '', k;
+          for (k = 0; k < TARGET_RINGS_MM.length; k++) if (TARGET_RINGS_MM[k] <= h - 0.5) rings += '<circle cx="0" cy="0" r="' + TARGET_RINGS_MM[k] + '"/>';
+          figs.push('<figure class="target"><svg width="' + side + 'mm" height="' + side + 'mm" viewBox="' + (-h) + ' ' + (-h) + ' ' + side + ' ' + side + '"><g fill="none" stroke="#000" stroke-width="0.2">' + rings +
+            '<path d="M' + (-h) + ' 0H-0.8M0.8 0H' + h + 'M0 ' + (-h) + 'V-0.8M0 0.8V' + h + '"/></g><circle cx="0" cy="0" r="0.3" fill="#000"/></svg><figcaption>Aiming target</figcaption></figure>');
+          continue;
+        }
+        var g = tagGrid(id), rects = '';
+        for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) if (!g[y][x]) rects += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02"/>';
+        figs.push('<figure><svg width="' + side + 'mm" height="' + side + 'mm" viewBox="0 0 10 10" shape-rendering="crispEdges"><g fill="#000">' + rects + '</g></svg><figcaption>tag36h11 #' + id + ' · ' + size + ' mm</figcaption></figure>');
+        id++;
+      }
+      return { cols: cols, rows: rows, pitch: pitch, side: side, target: mid, tags: id, figures: figs };
+    }
     function tagGrid(id) {
       var g = [], x, y;
       for (y = 0; y < 10; y++) { g.push([]); for (x = 0; x < 10; x++) g[y].push(x === 0 || y === 0 || x === 9 || y === 9 ? 1 : 0); }
@@ -4200,7 +4222,7 @@
       }
       return { cuts: cuts, rapids: rapids, bounds: b.get(), truncated: count >= max };
     }
-    return {solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
+    return {tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
   })();
   /* ---- vision end ---- */
 
@@ -4561,17 +4583,11 @@
   }
   // A page with tags to print: the black square of each is exactly the size chosen, if printed at 100 %.
   $('sv-tag-print').addEventListener('click', function () {
-    var size = cfg.vision.tagSize, cell = size / 8, pitch = size * 1.25 + 8, cols = Math.max(1, Math.floor(180 / pitch)), rows = Math.max(1, Math.floor(240 / pitch));
-    var svgs = [], n = cols * rows, i, x, y;
-    for (i = 0; i < n; i++) {
-      var g = SCV.tagGrid(i), rects = '';
-      for (y = 0; y < 10; y++) for (x = 0; x < 10; x++) if (!g[y][x]) rects += '<rect x="' + x + '" y="' + y + '" width="1.02" height="1.02"/>';
-      svgs.push('<figure><svg width="' + (cell * 10) + 'mm" height="' + (cell * 10) + 'mm" viewBox="0 0 10 10" shape-rendering="crispEdges"><g fill="#000">' + rects + '</g></svg><figcaption>tag36h11 #' + i + ' · ' + size + ' mm</figcaption></figure>');
-    }
+    var size = cfg.vision.tagSize, sheet = SCV.tagSheet(size), cols = sheet.cols, pitch = sheet.pitch, svgs = sheet.figures;
     var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Spindle Camera tags ' + size + ' mm</title><style>@page{size:A4;margin:12mm}body{font-family:sans-serif;margin:0}' +
       'h1{font-size:12pt;margin:0 0 2mm}p{font-size:9pt;margin:0 0 4mm}.grid{display:grid;grid-template-columns:repeat(' + cols + ',' + pitch + 'mm);gap:0}figure{margin:0 0 3mm;text-align:center}figcaption{font-size:7pt;color:#444}' +
       '.ruler{width:100mm;height:3mm;border:0.3mm solid #000;border-top:0;margin:2mm 0 5mm}</style></head><body><h1>Spindle Camera tags, ' + size + ' mm</h1>' +
-      '<p>Print at 100 % (no "fit to page"). The bar below should measure 100 mm. Keep the white border round each tag; lay tags flat. For the picture calibration any one tag will do.</p><div class="ruler"></div>' +
+      '<p>Print at 100 % (no "fit to page"). The bar below should measure 100 mm. Keep the white border round each tag; lay tags flat. For the picture calibration any one tag will do. The target in the middle is for aiming: put the crosshair on its centre dot, or the tool tip on it to check the camera offset.</p><div class="ruler"></div>' +
       '<div class="grid">' + svgs.join('') + '</div><script>setTimeout(function(){window.print()},400)<\/script></body></html>';
     var url = URL.createObjectURL(new Blob([html], { type: 'text/html' })), w = null;
     try { w = window.open(url, '_blank'); } catch (e) { w = null; }

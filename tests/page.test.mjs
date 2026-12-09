@@ -77,7 +77,8 @@ const shot = async (name) => {
   await page.screenshot({ path: path.join(SHOTS, name + '.png'), captureBeyondViewport: true,
     clip: { x, y, width: Math.min(vp.width - x, b.w + 24), height: b.h + 24 } });
 };
-const waitText = (id, re, ms = 6000) => page.waitForFunction((id, src) => new RegExp(src).test(document.getElementById(id).textContent), { timeout: ms }, id, re.source);
+// (The element may not be there yet right after the window is opened again: wait for it too, do not trip over it.)
+const waitText = (id, re, ms = 6000) => page.waitForFunction((id, src) => { const e = document.getElementById(id); return !!e && new RegExp(src).test(e.textContent); }, { timeout: ms }, id, re.source);
 const moveTo = async (x, y, z) => { sim.state.mpos = { x, y, z: z === undefined ? sim.state.mpos.z : z }; await sleep(900); };
 const cls = (id) => page.$eval('#' + id, (e) => e.className);
 const anim = (sel, pseudo) => page.$eval(sel, (e, pseudo) => getComputedStyle(e, pseudo || null).animationName, pseudo);
@@ -757,7 +758,7 @@ const reopenSetup = async () => {
   await page.evaluate(() => window.closePlugin()); await sleep(300);
   await page.evaluate(() => window.openPlugin()); await waitText('sc-cam-text', /Camera live/); await tab('setup');
 };
-const look = async () => { await page.click('#sc-fw-check'); await page.waitForFunction(() => !/Looking for/.test(document.getElementById('sc-fw-note').textContent) && !document.getElementById('sc-fw-check').disabled, { timeout: 8000 }); };
+const look = async () => { await page.click('#sc-fw-check'); await page.waitForFunction(() => document.getElementById('sc-fw-note') && !/Looking for/.test(document.getElementById('sc-fw-note').textContent) && !document.getElementById('sc-fw-check').disabled, { timeout: 8000 }); };
 const update = async (answer) => { await page.click('#sc-fw-go'); await page.click(answer === 'cancel' ? '#sc-confirm-no' : '#sc-confirm-yes'); };
 const RUNS3 = 'The camera runs firmware 0.3 (for chip revision v3.0 or newer).';
 check('the real address of the firmware page is in the window once (the simulator points it at its own copy)', fs.readFileSync(path.join(HERE, '..', 'plugin', 'config.html'), 'utf8').split(FIRMWARE_SITE).length - 1, 1);
