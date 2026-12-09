@@ -63,6 +63,8 @@ for (const name of ['click', 'select', 'type', 'focus']) {
 const errors = [];
 page.on('pageerror', (e) => { errors.push(String(e)); console.log('PAGEERR after', LASTCHECK, '|', e && e.stack); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+// Every snapshot the window asks the camera for: the real camera accepts exactly ?source=0 and drops anything else.
+const snapAsked = []; page.on('request', (q) => { if (q.url().includes('/api/capture_image')) snapAsked.push(new URL(q.url()).search); });
 
 const text = (id) => page.$eval('#' + id, (e) => e.textContent.replace(/\s+/g, ' ').trim());
 const disabled = (id) => page.$eval('#' + id, (e) => e.disabled);
@@ -1217,6 +1219,7 @@ await page.$eval('#sc-float', (e) => e.scrollIntoView());
 await shot('18-view-float-settings');
 
 // Expected in the browser's console: the refused test addresses, and the first camera firmware's "not found" for /api/picture.
+check('snapshots (white balance) are asked for at exactly /api/capture_image?source=0, which is all the real camera accepts', [snapAsked.length > 0, snapAsked.filter((q) => q !== '?source=0')], [true, []]);
 check('no page errors', errors.filter((e) => !/ERR_CONNECTION_REFUSED|ERR_EMPTY_RESPONSE|ERR_CONNECTION_RESET|Failed to load resource/.test(e) && !/api\/(picture|firmware).*blocked by CORS policy/.test(e)), []);
 
 await browser.close();

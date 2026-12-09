@@ -278,6 +278,8 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
     const url = new URL(req.url, 'http://x');
     const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
     if (url.pathname === '/api/capture_image') {
+      // As the real firmware: the query has to be exactly source=0, anything else and it drops the connection.
+      if (url.search !== '?source=0') { req.socket.destroy(); return; }
       const jpeg = sim.capture ? await sim.capture(sim.picture) : frame;
       if (!jpeg) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, Object.assign({ 'Content-Type': 'image/jpeg;name=image0.jpg' }, sim.picture.firmware ? cors : {})); res.end(jpeg); return;

@@ -180,6 +180,21 @@ await hold(1.2);
 for (const v of [3, 2, 1.5]) await zoom(v);
 await sleep(1300);
 
+// 2b. Drag the divider between the picture and the settings.
+await caption('Drag the divider to resize the picture');
+await pointAt('#sc-split');
+{
+  const b = await (await page.$('#sc-split')).boundingBox(); const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down();
+  const to = async (dx) => { await page.mouse.move(x + dx, y, { steps: 2 }); await page.evaluate(([px, py]) => { const c = document.getElementById('demo-pointer'); if (c) { c.style.left = px + 'px'; c.style.top = py + 'px'; } }, [x + dx, y]); await sleep(130); await snap(0.14); };
+  for (let dx = 0; dx >= -260; dx -= 65) await to(dx);
+  await hold(1.0);
+  for (let dx = -260; dx <= 0; dx += 65) await to(dx);
+  await page.mouse.up();
+  await page.$eval('#sc-split', (e) => e.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await hold(0.8);
+}
+
 // 3. Set X/Y zero there.
 await caption('Set X/Y zero at the crosshair');
 await click('#sc-tab-zero');
@@ -246,7 +261,7 @@ await jog(150, 86, 5);
 await jog(140, 80, 5);
 await hold(2.0);
 
-gif('demo.gif', 720, 7);
+gif('demo.gif', 700, 7);
 
 await browser.close();
 await studio.close();

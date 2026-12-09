@@ -96,7 +96,16 @@
   #sc-root .sc-foot .sc-msg:not(:empty) + .sc-why { display: none; }
   #sc-root .sc-foot.sc-asking .sc-act { display: none; }
   #sc-root * { box-sizing: border-box; }
-  #sc-root .sc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(320px, 27vw, calc(31 * var(--sc-f))); }
+  #sc-root .sc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--sc-side-w, clamp(320px, 27vw, calc(31 * var(--sc-f)))); }
+  /* The divider between the picture and the settings: drag it to give either more room. */
+  #sc-root .sc-left { position: relative; }
+  #sc-root .sc-split { position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; z-index: 3; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center; outline: none; }
+  #sc-root .sc-split::before { content: ''; width: 4px; height: 48px; border-radius: 2px; background: var(--sc-line); transition: background .12s; }
+  #sc-root .sc-split:hover::before, #sc-root .sc-split:focus-visible::before, #sc-root .sc-split.sc-drag::before { background: var(--color-accent, #1abc9c); }
+  #sc-root.sc-vsplit .sc-split { top: auto; left: 0; right: 0; bottom: -6px; width: auto; height: 12px; cursor: row-resize; }
+  #sc-root.sc-vsplit .sc-split::before { width: 48px; height: 4px; }
+  #sc-root.sc-vsplit.sc-hset .sc-stage { aspect-ratio: auto; height: var(--sc-stage-h); max-height: none; }
+  @media (pointer: coarse) { #sc-root .sc-split { width: 24px; right: -12px; } #sc-root.sc-vsplit .sc-split { width: auto; right: 0; height: 24px; bottom: -12px; } }
   /* A monitor turned upright: picture on top, the tabs in a strip under it, still without scrolling. */
   
   /* A small screen (a tablet or a phone, either way up): one column that scrolls. */
@@ -253,7 +262,7 @@
        room for everything, so the four sections are shown together in two columns
        instead of behind tabs, with the motion window under the left column. */
     #sc-root .sc-grid { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-    #sc-root .sc-stage { flex: none; aspect-ratio: var(--sc-ar, 16 / 9); max-height: 60vh; }
+    #sc-root .sc-stage { flex: none; aspect-ratio: var(--sc-ar, 16 / 9); max-height: 45vh; }
     #sc-root .sc-side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px 32px; align-content: start; padding: 16px; overflow-y: auto; border-left: 0; border-top: 1px solid var(--sc-line); }
     #sc-root .sc-panes { display: contents; }
     #sc-root .sc-tabs { display: none; }
@@ -474,6 +483,7 @@
           <button class="sc-btn sc-primary" id="sc-nopic-find" type="button" hidden>Find my camera</button></div>
       </div>
       <div class="sc-ro" id="sc-ro" aria-label="Position"></div>
+      <div class="sc-split" id="sc-split" role="separator" tabindex="0" aria-label="Drag to resize the picture. Double-click for the standard size." title="Drag to resize the picture. Double-click for the standard size."></div>
     </div>
 
     <div class="sc-side">
@@ -1200,7 +1210,10 @@
     var fit = quarter && stage.clientWidth && stage.clientHeight ? Math.min(stage.clientHeight / stage.clientWidth, stage.clientWidth / stage.clientHeight) : 1;
     var s = fit * cfg.zoom;
     img.style.transform = 'rotate(' + cfg.rotate + 'deg) scale(' + (cfg.flipH ? -s : s) + ',' + (cfg.flipV ? -s : s) + ')';
-    if (img.naturalWidth > 0 && img.naturalHeight > 0) stage.style.setProperty('--sc-ar', String(quarter ? img.naturalHeight / img.naturalWidth : img.naturalWidth / img.naturalHeight));
+    if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+      var arNew = String(quarter ? img.naturalHeight / img.naturalWidth : img.naturalWidth / img.naturalHeight);
+      if (stage.style.getPropertyValue('--sc-ar') !== arNew) { stage.style.setProperty('--sc-ar', arNew); if (typeof splitApply === 'function' && split && split.drag == null) { splitApply(); fit = quarter && stage.clientWidth && stage.clientHeight ? Math.min(stage.clientHeight / stage.clientWidth, stage.clientWidth / stage.clientHeight) : 1; s = fit * cfg.zoom; img.style.transform = 'rotate(' + cfg.rotate + 'deg) scale(' + (cfg.flipH ? -s : s) + ',' + (cfg.flipV ? -s : s) + ')'; } }
+    }
     drawCrosshair();
   }
 
@@ -1949,7 +1962,7 @@
   function picMiddle() {
     var u = cameraUrls(cfg.camera);
     if (!u || !u.snapshot) return Promise.reject(new Error('no snapshot address'));
-    return picFetch(u.snapshot + '&t=' + Date.now()).then(function (res) {
+    return picFetch(u.snapshot).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return res.blob();
     }).then(function (blob) {
@@ -2712,6 +2725,80 @@
   renderAll();
   window.addEventListener('resize', applyView);
   window.addEventListener('resize', fitSide);
+
+  // ---- the divider between the picture and the settings ----
+  // Beside each other (wide screen) it sets the width of the settings; above each other (upright
+  // screen) it sets the height of the picture. Each is kept on this device. Without a kept width,
+  // an upright picture gives the room it cannot use to the settings.
+  var SPLIT_SIDE_MIN = 300, SPLIT_LEFT_MIN = 320, SPLIT_H_MIN = 140, SPLIT_SIDE_KEEP = 260, SPLIT_AUTO_MAX = 0.5;
+  var split = { w: null, h: null, drag: null };
+  function splitLoad(key) { try { var v = parseFloat(window.localStorage.getItem(key)); return v > 0 ? v : null; } catch (e) { return null; } }
+  function splitKeep(key, v) { try { if (v == null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, String(Math.round(v))); } catch (e) {} }
+  split.w = splitLoad('sc-split-w'); split.h = splitLoad('sc-split-h');
+  function splitUpright() { var g = root.querySelector('.sc-grid'); return getComputedStyle(g).gridTemplateColumns.trim().split(/\s+/).length < 2; }
+  function splitApply() {
+    if (!document.body.contains(root)) return;
+    var grid = root.querySelector('.sc-grid'), stage = $('sc-stage'), up = splitUpright();
+    root.classList.toggle('sc-vsplit', up);
+    if (up) {
+      root.style.removeProperty('--sc-side-w');
+      // The settings under the picture always keep a useful strip.
+      var maxH = Math.max(SPLIT_H_MIN, Math.min(window.innerHeight * 0.75, grid.clientHeight - SPLIT_SIDE_KEEP));
+      root.classList.toggle('sc-hset', split.h != null);
+      if (split.h != null) { split.h = Math.round(Math.max(SPLIT_H_MIN, Math.min(maxH, split.h))); root.style.setProperty('--sc-stage-h', split.h + 'px'); }
+      else root.style.removeProperty('--sc-stage-h');
+    } else {
+      root.classList.remove('sc-hset'); root.style.removeProperty('--sc-stage-h');
+      var W = grid.clientWidth, maxSide = Math.max(SPLIT_SIDE_MIN, W - SPLIT_LEFT_MIN), w = split.w;
+      if (w == null) {
+        // No width kept: a picture higher than wide leaves black bars beside it, so that room goes to the settings.
+        var ar = parseFloat(stage.style.getPropertyValue('--sc-ar')), H = stage.clientHeight;
+        if (ar > 0 && ar < 1 && H > 0 && W > 0) {
+          root.style.removeProperty('--sc-side-w');
+          var base = root.querySelector('.sc-side').getBoundingClientRect().width, free = W - (H * ar + 30);
+          if (free > base + 1) w = Math.min(free, W * SPLIT_AUTO_MAX);
+        }
+      }
+      if (w != null) { w = Math.round(Math.max(SPLIT_SIDE_MIN, Math.min(maxSide, w))); if (split.w != null) split.w = w; root.style.setProperty('--sc-side-w', w + 'px'); }
+      else root.style.removeProperty('--sc-side-w');
+    }
+  }
+  function splitChanged() { splitApply(); applyView(); fitSide(); }
+  (function () {
+    var bar = $('sc-split');
+    bar.addEventListener('pointerdown', function (ev) {
+      if (ev.button) return;
+      var up = splitUpright(), stage = $('sc-stage'), side = root.querySelector('.sc-side');
+      split.drag = { up: up, x: ev.clientX, y: ev.clientY, from: up ? stage.getBoundingClientRect().height : side.getBoundingClientRect().width };
+      bar.classList.add('sc-drag');
+      try { bar.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault();
+    });
+    bar.addEventListener('pointermove', function (ev) {
+      var d = split.drag; if (!d) return;
+      if (d.up) split.h = d.from + (ev.clientY - d.y); else split.w = d.from - (ev.clientX - d.x);
+      splitChanged();
+    });
+    function done() {
+      var d = split.drag; if (!d) return;
+      split.drag = null; bar.classList.remove('sc-drag');
+      if (d.up) splitKeep('sc-split-h', split.h); else splitKeep('sc-split-w', split.w);
+    }
+    bar.addEventListener('pointerup', done); bar.addEventListener('pointercancel', done); bar.addEventListener('lostpointercapture', done);
+    bar.addEventListener('dblclick', function () {
+      if (splitUpright()) { split.h = null; splitKeep('sc-split-h', null); } else { split.w = null; splitKeep('sc-split-w', null); }
+      splitChanged();
+    });
+    bar.addEventListener('keydown', function (ev) {
+      var up = splitUpright(), step = ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -24 : ev.key === 'ArrowRight' || ev.key === 'ArrowDown' ? 24 : 0;
+      if (!step) return;
+      if (up) { split.h = $('sc-stage').getBoundingClientRect().height + step; splitKeep('sc-split-h', split.h); }
+      else { split.w = root.querySelector('.sc-side').getBoundingClientRect().width - step; splitKeep('sc-split-w', split.w); }
+      ev.preventDefault(); splitChanged();
+    });
+  })();
+  window.addEventListener('resize', splitApply);
+  splitApply();
   timer = setInterval(tick, POLL_MS);
   tick();
   /* ---- vision begin ---- */
@@ -4200,7 +4287,8 @@
     return freshStatus().then(function (s) {
       if (!still(s)) throw new Error(s.blocked || 'The machine position is not known.');
       m1 = copy(s.machine.mpos);
-      return picFetch(u.snapshot + '&t=' + Date.now());
+      // The address exactly as it is: the camera refuses a snapshot with anything added to it.
+      return picFetch(u.snapshot);
     }).then(function (res) {
       if (!res.ok) throw new Error('The camera answered ' + res.status + '.');
       return res.blob();
