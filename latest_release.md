@@ -1,4 +1,4 @@
 ## What's Changed
 
 ### New Features
-- **Aiming target on the tag page**: the page from Print tags now has a target in its middle, a cross with rings and a centre dot. Put the crosshair on the dot to see that the camera aims right, or the tool tip on it to check the camera offset. Tags you have already printed still work.
+- **Two-sided work**: the Align tab on the Vision page has a new Two-sided choice. Both sides are lined up on the same corner of the material: pick the corner, enter the material size and where X0 Y0 is in the job, turn the part over, and the window says which corner to measure. The program for that side is then loaded turned and moved to fit. It fits jobs from VCarve and Aspire.

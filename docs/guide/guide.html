@@ -217,6 +217,14 @@
 <li>Find the same points on the part with Find or Tags and press <b class="k">Use for Align</b>.</li>
 <li>Press <b class="k">Load the aligned program</b>. A turned and moved copy is loaded, named "(aligned)".</li>
 </ol>
+<h3>Two-sided work</h3>
+<p>For a part that is cut from both sides, line both sides up on the <b>same corner</b> of the material. Then a small difference between the real material and the size in the job does not shift side 2 against side 1. It fits jobs from VCarve and Aspire, where X0 Y0 (the XY Datum) is the same place for both sides.</p>
+<ol>
+<li>On the Align tab choose <b class="k">Two-sided</b>. Pick the corner side 1 is lined up on, enter the material size as it is in the job, and where X0 Y0 is in the job.</li>
+<li><b>Side 1:</b> choose <b class="k">Side 1</b>, load the side 1 program, press <b class="k">Get the loaded program</b>, find the corner with Find, Corner and <b class="k">Use for Align</b>, then <b class="k">Load the aligned program</b> and cut.</li>
+<li><b>Side 2:</b> turn the part over and choose how you turned it, left to right or front to back. The window says where the same corner is now. Load the side 2 program, get it, measure that corner the same way and load the aligned program.</li>
+</ol>
+<p class="note">The corner gives the position and the angle of the material, so the part does not have to lie square to the machine. The material itself has to have a square, clean corner.</p>
 <p>Programs that change offsets (G10, G52, G92, G68), use variables or subprograms, home through a point, or have arcs off the X/Y plane are refused, not guessed.</p>
 
 <h2 style="margin-top:14pt">12 Devices and updates</h2>

@@ -145,6 +145,41 @@ if (loaded) {
   check('Align: program X0 Y0 lands on tag 0 (tool frame) within 0.02 mm', !!first && near(+first[1], 100 - 40 - w.x, 0.02) && near(+first[2], 100 + 20 - w.y, 0.02), first && first.slice(1));
 }
 
+// ---- Align, two-sided: the plate's corner is the corner side 1 was lined up on, now at the front right ----
+{
+  await page.click('#sc-tab-find'); await sleep(300);
+  await moveTo(corner[0] - 8, corner[1] - 6);
+  await page.click('#sv-tools button[data-tool="corner"]');
+  await clickAt([corner[0] - 0.8, corner[1] - 0.8]); await sleep(2500);
+  await page.click('#sv-use'); await sleep(300);
+  await page.click('#sc-tab-align'); await sleep(300);
+  await page.click('#sv-align-mode [data-mode="flip"]'); await sleep(300);
+  const flipNeeds = await page.$eval('#sv-align-note', (e) => e.textContent);
+  const setv = (id, v) => page.$eval('#' + id, (e, v) => { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+  await setv('sv-flip-w', '50'); await setv('sv-flip-h', '30'); await sleep(300);
+  check('Two-sided: it first asks for the material size, then says which corner to measure (the front right one, turned left to right)',
+    /size of the material/.test(flipNeeds) && /now at the front right/.test(await page.$eval('#sv-flip-do', (e) => e.textContent)) && /50\.000, 0\.000/.test(await page.$eval('#sv-refs', (e) => e.textContent)), [flipNeeds, await page.$eval('#sv-refs', (e) => e.textContent)]);
+  // Changing the side forgets the measured corner: it is another corner now.
+  await page.click('#sv-flip-side [data-side="fb"]'); await sleep(300);
+  const afterSide = [await page.$eval('#sv-flip-do', (e) => e.textContent), await page.$eval('#sv-align-load', (e) => e.disabled)];
+  check('Two-sided: turned front to back it asks for the back left corner, and the corner measured before is not used for it', /now at the back left/.test(afterSide[0]) && afterSide[1] === true, afterSide);
+  await page.click('#sv-flip-side [data-side="lr"]'); await sleep(200);
+  await page.click('#sc-tab-find'); await sleep(300);
+  await clickAt([corner[0] - 0.8, corner[1] - 0.8]); await sleep(2500);
+  await page.click('#sv-use'); await sleep(300);
+  await page.click('#sc-tab-align'); await sleep(400);
+  const kv2 = await page.$eval('#sv-align-kv', (e) => e.textContent), rot2 = parseFloat((/Turn(-?[\d.]+)°/.exec(kv2) || [])[1]);
+  check('Two-sided: the program is turned like the plate, 7° within 0.1°', near(rot2, 7, 0.1), kv2);
+  const nLoads = sim.loads.length;
+  await page.click('#sv-align-load'); await yes(); await waitMsg(/Loaded/, 5000);
+  const l2 = sim.loads[sim.loads.length - 1], w = sim.state.wco, g0 = l2 && /G0 X(-?[\d.]+) Y(-?[\d.]+)/.exec(l2.text);
+  // The program's (50, 0) is the measured corner; its X0 Y0 lies 50 mm back along the plate's front edge.
+  const c7 = Math.cos(7 * Math.PI / 180), s7 = Math.sin(7 * Math.PI / 180), ex = corner[0] - 40 - w.x - 50 * c7, ey = corner[1] + 20 - w.y - 50 * s7;
+  check('Two-sided: the program\'s X50 Y0 lands on the measured corner, so its X0 Y0 is 50 mm back along the turned edge (0.1 mm)', sim.loads.length === nLoads + 1 && !!g0 && near(+g0[1], ex, 0.1) && near(+g0[2], ey, 0.1), g0 && [+g0[1] - ex, +g0[2] - ey]);
+  await page.click('#sv-align-mode [data-mode="two"]'); await sleep(300);
+  check('Two-sided: back on Two points the extra fields are gone', await page.$eval('#sv-flip', (e) => e.hidden) === true);
+}
+
 // ---- Trace the plate over several pictures, then cut it ----
 await page.click('#sc-tab-trace'); await sleep(300);
 await page.click('#sv-area-mode button[data-area="area"]'); await sleep(200);

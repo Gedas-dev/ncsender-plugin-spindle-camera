@@ -130,6 +130,29 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   }
   check(worst < 1e-6, 'align: two points give back any turn and shift exactly (200 random cases)', worst);
   check(SCV.alignTwo([[0, 0], [0.5, 0]], [[0, 0], [0.5, 0]]).error, 'align: two points closer than 1 mm are refused');
+  // Two-sided work from one corner. The same physical corner is measured on both sides.
+  {
+    const F = (side, ref, datum, w = 300, h = 200) => SCV.flipCorner({ side, ref, datum, w, h });
+    check([F('one', 'bl', 'bl'), F('lr', 'bl', 'bl'), F('fb', 'bl', 'bl'), F('lr', 'tr', 'bl'), F('fb', 'tr', 'bl')].map((r) => [r.now, r.x, r.y]).join(' | ') === 'bl,0,0 | br,300,0 | tl,0,200 | tl,0,200 | br,300,0',
+      'two-sided: turned left to right the front left corner is now front right, at X = the material width; front to back it is back left, at Y = its depth', [F('lr', 'bl', 'bl'), F('fb', 'bl', 'bl')]);
+    check([F('lr', 'bl', 'c'), F('fb', 'bl', 'c'), F('lr', 'bl', 'br'), F('fb', 'br', 'tl')].map((r) => [r.now, r.x, r.y]).join(' | ') === 'br,150,-100 | tl,-150,100 | br,0,0 | tr,300,0',
+      'two-sided: the corner in the program follows where X0 Y0 is in the job (middle, or another corner)', [F('lr', 'bl', 'c'), F('fb', 'br', 'tl')]);
+    check(!!F('lr', 'bl', 'bl', 0, 200).error && !!F('lr', 'bl', 'bl', 300, -1).error && !!F('xx', 'bl', 'bl').error && !!F('lr', 'zz', 'bl').error && !!F('lr', 'bl', 'q').error && !!SCV.flipCorner({}).error, 'two-sided: no size, a nonsense corner, datum or side is refused');
+    // The whole thing: material really 301.2 wide instead of 300, lying turned by 1.5 degrees, somewhere on the bed.
+    // Side 1 is lined up on its front left corner; a hole is drilled at job (40, 60). The part is turned over left
+    // to right and lies at another place and angle. Side 2's program has that hole at (300 - 40, 60). Lined up on
+    // the same corner (now front right) the hole is met exactly; lined up on the other corner it is 1.2 mm off.
+    const rad = (d) => d * Math.PI / 180, place = (o, ang, x, y) => [o[0] + Math.cos(rad(ang)) * x - Math.sin(rad(ang)) * y, o[1] + Math.sin(rad(ang)) * x + Math.cos(rad(ang)) * y];
+    const real = 301.2, o1 = [120, 80], t1 = 1.5;
+    const side1 = SCV.alignOne([0, 0], 0, o1, t1), holeBed1 = SCV.turnPoint(side1, 40, 60);
+    const holeOnPart = [40, 60];                                  // from the reference corner along the front edge, and in
+    // Turned over left to right: the reference corner is the front right one; the part lies at o2 (its new front left), turned by t2.
+    const o2 = [400, 210], t2 = -2.2, cornerNow = place(o2, t2, real, 0), holeBed2 = place(o2, t2, real - holeOnPart[0], holeOnPart[1]);
+    const fc = F('lr', 'bl', 'bl'), side2 = SCV.alignOne([fc.x, fc.y], 0, cornerNow, t2), got = SCV.turnPoint(side2, 300 - 40, 60);
+    const wrong = SCV.alignOne([0, 0], 0, o2, t2), gotWrong = SCV.turnPoint(wrong, 300 - 40, 60);
+    check(Math.hypot(holeBed1[0] - place(o1, t1, 40, 60)[0], holeBed1[1] - place(o1, t1, 40, 60)[1]) < 1e-9 && Math.hypot(got[0] - holeBed2[0], got[1] - holeBed2[1]) < 1e-9 && Math.abs(Math.hypot(gotWrong[0] - holeBed2[0], gotWrong[1] - holeBed2[1]) - 1.2) < 1e-9,
+      'two-sided: lined up on the same corner, side 2 meets side 1 exactly although the material is 1.2 mm wider than in the job (the other corner would be 1.2 mm off)', [got, holeBed2, gotWrong]);
+  }
   const one = SCV.alignOne([10, 0], 0, [20, 5], 90), p = SCV.turnPoint(one, 10, 0), p2 = SCV.turnPoint(one, 11, 0);
   check(Math.hypot(p[0] - 20, p[1] - 5) < 1e-9 && Math.abs(p2[0] - 20) < 1e-9 && Math.abs(p2[1] - 6) < 1e-9, 'align: one point and its angle lands the point and turns the direction');
 }

@@ -96,6 +96,13 @@
   #sc-root .sc-foot .sc-msg:not(:empty) + .sc-why { display: none; }
   #sc-root .sc-foot.sc-asking .sc-act { display: none; }
   #sc-root * { box-sizing: border-box; }
+  #sc-root .sv-flip { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+  #sc-root .sv-flip[hidden] { display: none; }
+  #sc-root .sv-flip .sv-seg { flex-wrap: wrap; }
+  #sc-root .sv-flip-do { padding: 8px 10px; border-left: 3px solid var(--color-accent, #1abc9c); background: var(--sc-soft, rgba(127,127,127,.12)); border-radius: 6px; font-weight: 600; }
+  #sc-root .sv-flip-do:empty { display: none; }
+  #sc-root .sv-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  #sc-root .sv-pair .sv-num { flex: 1; min-width: 0; width: auto; }
   #sc-root .sc-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--sc-side-w, clamp(320px, 27vw, calc(31 * var(--sc-f)))); }
   /* The divider between the picture and the settings: drag it to give either more room. */
   #sc-root .sc-left { position: relative; }
@@ -832,6 +839,21 @@
         <div class="sv-seg" id="sv-align-mode" role="group" aria-label="How to align">
           <button type="button" data-mode="two" aria-pressed="true">Two points</button>
           <button type="button" data-mode="one" aria-pressed="false">One point and its angle</button>
+          <button type="button" data-mode="flip" aria-pressed="false">Two-sided</button>
+        </div>
+        <div class="sv-flip" id="sv-flip" hidden>
+          <div class="sv-seg" id="sv-flip-side" role="group" aria-label="Which side">
+            <button type="button" data-side="one" aria-pressed="false">Side 1</button>
+            <button type="button" data-side="lr" aria-pressed="true">Side 2: left to right</button>
+            <button type="button" data-side="fb" aria-pressed="false">Side 2: front to back</button>
+          </div>
+          <div class="sc-row"><label for="sv-flip-ref">Corner side 1 is lined up on</label>
+            <select id="sv-flip-ref"><option value="bl">Front left</option><option value="br">Front right</option><option value="tl">Back left</option><option value="tr">Back right</option></select></div>
+          <div class="sc-row"><label for="sv-flip-w">Material size in the job (X, Y)</label>
+            <span class="sv-pair"><input class="sv-num" id="sv-flip-w" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Material size in X"> <input class="sv-num" id="sv-flip-h" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Material size in Y"> mm</span></div>
+          <div class="sc-row"><label for="sv-flip-datum">X0 Y0 in the job (XY Datum)</label>
+            <select id="sv-flip-datum"><option value="bl">Front left</option><option value="br">Front right</option><option value="tl">Back left</option><option value="tr">Back right</option><option value="c">Middle</option></select></div>
+          <div class="sv-flip-do" id="sv-flip-do"></div>
         </div>
         <table class="sc-table sv-refs" id="sv-refs" aria-label="Reference points"></table>
         <div class="sc-note" id="sv-align-note"></div>
@@ -4047,6 +4069,26 @@
       var dmx = (design[0][0] + design[1][0]) / 2, dmy = (design[0][1] + design[1][1]) / 2, amx = (actual[0][0] + actual[1][0]) / 2, amy = (actual[0][1] + actual[1][1]) / 2;
       return { rot: normDeg(rot * 180 / Math.PI), tx: amx - (c * dmx - s * dmy), ty: amy - (s * dmx + c * dmy), misfit: al - dl };
     }
+    // Two-sided work from one corner of the material. Side 1 is lined up on a corner; the part is turned over
+    // and the SAME corner is measured again, so a difference between the real material and the size in the
+    // job does not shift side 2 against side 1. The job's X/Y datum is the same place in the machine's view
+    // for both sides (VCarve and Aspire work like that), so where a corner is in the program only depends on
+    // which corner it is as it lies now, the material's size in the job and the datum.
+    //   f.side: 'one' (not turned), 'lr' (turned left to right) or 'fb' (turned front to back)
+    //   f.ref:  the corner side 1 was lined up on, as it lay then: 'bl', 'br', 'tl' or 'tr'
+    //   f.datum: where X0 Y0 is in the job: a corner or 'c' for the middle
+    // Gives { now: the corner to measure as it lies now, x, y: where it is in this side's program } or { error }.
+    function flipCorner(f) {
+      var w = Number(f.w), h = Number(f.h), ref = String(f.ref || ''), datum = String(f.datum || '');
+      if (!(w > 0) || !(h > 0)) return { error: 'Enter the size of the material as it is in the job.' };
+      if (!/^[bt][lr]$/.test(ref) || !/^([bt][lr]|c)$/.test(datum)) return { error: 'Choose the corner and where X0 Y0 is.' };
+      var v = ref.charAt(0), u = ref.charAt(1);
+      if (f.side === 'lr') u = u === 'l' ? 'r' : 'l';
+      else if (f.side === 'fb') v = v === 'b' ? 't' : 'b';
+      else if (f.side !== 'one') return { error: 'Choose the side.' };
+      var dx = datum === 'c' ? w / 2 : datum.charAt(1) === 'l' ? 0 : w, dy = datum === 'c' ? h / 2 : datum.charAt(0) === 'b' ? 0 : h;
+      return { now: v + u, x: (u === 'l' ? 0 : w) - dx, y: (v === 'b' ? 0 : h) - dy, box: [-dx, -dy, w - dx, h - dy] };
+    }
     // One point and an angle: the program's point (with its direction) goes onto the measured point and direction.
     function alignOne(design, designAngle, actual, actualAngle) {
       var rot = (actualAngle - designAngle) * Math.PI / 180, c = Math.cos(rot), s = Math.sin(rot);
@@ -4222,7 +4264,7 @@
       }
       return { cuts: cuts, rapids: rapids, bounds: b.get(), truncated: count >= max };
     }
-    return {tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
+    return {flipCorner: flipCorner, tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
   })();
   /* ---- vision end ---- */
 
@@ -4232,7 +4274,8 @@
   var vis = {
     on: false, pane: 'find', tool: 'point', res: null, meas: [], tags: [], tagSel: -1, tagKeep: false, tagBusy: false, tagAt: 0,
     trace: { step: 1, mode: 'one', c1: null, c2: null, map: null, paths: [], level: null, busy: false, stop: false, loops: null, show: false, mapAt: null },
-    align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], show: false, lines: null },
+    align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], show: false, lines: null,
+      flip: { side: 'lr', ref: 'bl', datum: 'bl', w: 0, h: 0 } },
     cal: { busy: false, stop: false },
     busy: '', drawKey: ''
   };
@@ -4995,12 +5038,13 @@
   function useForAlign(P, angle, words) {
     var a = vis.align;
     if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
-    var slot = a.mode === 'one' ? 0 : (!a.a[0] ? 0 : !a.a[1] ? 1 : 1);
+    var single = a.mode === 'one' || a.mode === 'flip';
+    var slot = single ? 0 : (!a.a[0] ? 0 : !a.a[1] ? 1 : 1);
     a.a[slot] = P.slice(); a.src[slot] = words;
-    if (a.mode === 'one' && angle !== null && angle !== undefined) a.aAng = angle;
-    if (a.mode === 'one' && (angle === null || angle === undefined)) a.aAng = null;
+    if (single && angle !== null && angle !== undefined) a.aAng = angle;
+    if (single && (angle === null || angle === undefined)) a.aAng = null;
     a.show = false;
-    say((a.mode === 'one' ? 'Reference' : 'Reference ' + (slot + 1)) + ' set from the ' + words + '. See the Align tab.', 'good');
+    say((single ? 'Reference' : 'Reference ' + (slot + 1)) + ' set from the ' + words + '. See the Align tab.', 'good');
     renderVision();
   }
   $('sv-prog-get').addEventListener('click', function () {
@@ -5020,6 +5064,15 @@
       renderVision();
     }).catch(function (e) { say(e && e.message ? e.message : 'Could not get the program.', 'err'); });
   });
+  var CORNER_NAME = { bl: 'front left', br: 'front right', tl: 'back left', tr: 'back right' };
+  segClick('sv-flip-side', 'data-side', function (v) { vis.align.flip.side = v; vis.align.a[0] = null; vis.align.src[0] = ''; vis.align.aAng = null; vis.align.show = false; renderVision(); });
+  ['ref', 'datum', 'w', 'h'].forEach(function (k) {
+    $('sv-flip-' + k).addEventListener('change', function () {
+      var f = vis.align.flip, v = this.value;
+      if (k === 'w' || k === 'h') { v = parseFloat(v); f[k] = isFinite(v) && v > 0 ? v : 0; } else f[k] = v;
+      vis.align.show = false; renderVision();
+    });
+  });
   // The turn and move, from the references (all in work coordinates).
   function alignNow() {
     var a = vis.align;
@@ -5027,6 +5080,13 @@
     if (a.mode === 'two') {
       if (!a.a[0] || !a.a[1]) return { error: 'Set both measured points: find them under Find or Tags and press Use for Align.' };
       return SCV.alignTwo(a.d, [workOf(a.a[0]), workOf(a.a[1])]);
+    }
+    if (a.mode === 'flip') {
+      var fc = SCV.flipCorner(a.flip);
+      if (fc.error) return { error: fc.error };
+      if (!a.a[0]) return { error: 'Measure the ' + CORNER_NAME[fc.now] + ' corner: Find, Corner, click it in the picture, then Use for Align.' };
+      if (a.aAng === null) return { error: 'The measured point has no angle. Use Corner under Find.' };
+      return SCV.alignOne([fc.x, fc.y], 0, workOf(a.a[0]), a.aAng);
     }
     if (!a.a[0]) return { error: 'Set the measured point: a tag, or a corner or edge under Find, then Use for Align.' };
     if (a.aAng === null) return { error: 'The measured point has no angle. Use a tag, a corner or an edge.' };
@@ -5044,7 +5104,7 @@
     var b = ev.target && ev.target.closest ? ev.target.closest('button[data-clear]') : null;
     if (!b) return;
     var i = parseInt(b.getAttribute('data-clear'), 10);
-    vis.align.a[i] = null; vis.align.src[i] = ''; if (vis.align.mode === 'one') vis.align.aAng = null; vis.align.show = false;
+    vis.align.a[i] = null; vis.align.src[i] = ''; if (vis.align.mode !== 'two') vis.align.aAng = null; vis.align.show = false;
     renderVision();
   });
   $('sv-align-show').addEventListener('click', function () { vis.align.show = !vis.align.show; renderVision(); });
@@ -5062,13 +5122,26 @@
     var a = vis.align, html = '', i;
     segPick('sv-align-mode', 'data-mode', a.mode);
     $('sv-prog-name').textContent = a.text ? a.name + (a.lines && a.lines.bounds ? ': X ' + fmt(a.lines.bounds.x0) + '..' + fmt(a.lines.bounds.x1) + ', Y ' + fmt(a.lines.bounds.y0) + '..' + fmt(a.lines.bounds.y1) : '') : 'No program yet.';
-    var n = a.mode === 'two' ? 2 : 1;
+    var n = a.mode === 'two' ? 2 : 1, flip = a.mode === 'flip', fc = flip ? SCV.flipCorner(a.flip) : null;
+    $('sv-flip').hidden = !flip;
+    if (flip) {
+      var f = a.flip, act = document.activeElement;
+      segPick('sv-flip-side', 'data-side', f.side);
+      if (act !== $('sv-flip-ref')) $('sv-flip-ref').value = f.ref;
+      if (act !== $('sv-flip-datum')) $('sv-flip-datum').value = f.datum;
+      if (act !== $('sv-flip-w')) $('sv-flip-w').value = f.w > 0 ? f.w : '';
+      if (act !== $('sv-flip-h')) $('sv-flip-h').value = f.h > 0 ? f.h : '';
+      $('sv-flip-do').textContent = fc.error ? '' : f.side === 'one' ? 'Measure the ' + CORNER_NAME[fc.now] + ' corner of the material.'
+        : 'Turn the part over ' + (f.side === 'lr' ? 'left to right' : 'front to back') + ', then measure the corner that is now at the ' + CORNER_NAME[fc.now] + '. It is the same corner as on side 1.';
+    }
     html += '<tr><th></th><th>In the program X, Y</th><th>Measured (work)</th></tr>';
     for (i = 0; i < n; i++) {
       var w = a.a[i] ? workOf(a.a[i]) : null;
-      html += '<tr><td>' + (n === 2 ? i + 1 : 'Point') + '</td><td><input class="sv-num" type="number" step="0.01" data-k="x' + i + '" value="' + a.d[i][0] + '"> <input class="sv-num" type="number" step="0.01" data-k="y' + i + '" value="' + a.d[i][1] + '"></td><td>' +
-        (w ? svEsc(fmt(w[0]) + ', ' + fmt(w[1])) + '<br><small>' + svEsc(a.src[i]) + '</small> <button class="sc-btn" type="button" data-clear="' + i + '">Clear</button>' : '<small>Use for Align under Find or Tags</small>') + '</td></tr>';
+      html += '<tr><td>' + (n === 2 ? i + 1 : flip ? 'Corner' : 'Point') + '</td><td>' + (flip ? (fc.error ? '<small>' + svEsc(fc.error) + '</small>' : svEsc(fmt(fc.x) + ', ' + fmt(fc.y)))
+        : '<input class="sv-num" type="number" step="0.01" data-k="x' + i + '" value="' + a.d[i][0] + '"> <input class="sv-num" type="number" step="0.01" data-k="y' + i + '" value="' + a.d[i][1] + '">') + '</td><td>' +
+        (w ? svEsc(fmt(w[0]) + ', ' + fmt(w[1])) + '<br><small>' + svEsc(a.src[i]) + '</small> <button class="sc-btn" type="button" data-clear="' + i + '">Clear</button>' : '<small>' + (flip ? 'Find, Corner, then Use for Align' : 'Use for Align under Find or Tags') + '</small>') + '</td></tr>';
     }
+    if (flip) html += '<tr><td>Angle</td><td>0°</td><td>' + (a.aAng !== null ? deg(a.aAng) : '<small>from the corner</small>') + '</td></tr>';
     if (a.mode === 'one') html += '<tr><td>Angle</td><td><input class="sv-num" type="number" step="0.1" data-k="ang" value="' + a.dAng + '">°</td><td>' + (a.aAng !== null ? deg(a.aAng) : '<small>from a tag, corner or edge</small>') + '</td></tr>';
     if (!$('sv-refs').contains(document.activeElement)) setHtml($('sv-refs'), html);
     var r = alignNow(), rows = [];
@@ -5079,6 +5152,9 @@
     }
     setHtml($('sv-align-kv'), rows.map(function (x) { return '<span>' + svEsc(x[0]) + '</span><b>' + svEsc(x[1]) + '</b>'; }).join(''));
     $('sv-align-note').textContent = r.error ? r.error : a.mode === 'two' && Math.abs(r.misfit) > 0.2 ? 'The measured points are ' + fmt(Math.abs(r.misfit)) + ' mm ' + (r.misfit > 0 ? 'further apart' : 'closer') + ' than in the program: check that they are the right ones.'
+      : flip && fc && !fc.error && a.lines && a.lines.bounds && (a.lines.bounds.x0 < fc.box[0] - 0.5 || a.lines.bounds.y0 < fc.box[1] - 0.5 || a.lines.bounds.x1 > fc.box[2] + 0.5 || a.lines.bounds.y1 > fc.box[3] + 0.5)
+        ? 'The program reaches outside the material (X ' + fmt(fc.box[0]) + '..' + fmt(fc.box[2]) + ', Y ' + fmt(fc.box[1]) + '..' + fmt(fc.box[3]) + ' in the job). Check the size and where X0 Y0 is.'
+      : flip ? 'Both sides are lined up on the same corner, so a small difference in the material\'s real size does not shift side 2 against side 1. Load the program for this side first, then press Load the aligned program.'
       : 'The program is turned about its X0 Y0, then moved. The measured points are kept in machine coordinates, so set zero first if you want to, then align.';
     $('sv-align-show').disabled = !a.text || !!r.error;
     $('sv-align-show').textContent = a.show ? 'Hide from the picture' : 'Show on the picture';
@@ -5148,7 +5224,7 @@
       if (t.show && t.loops) t.loops.forEach(function (l) { poly(l.pts, l.closed !== false, '#4aa8ff', 1.5); });
     }
     if (vis.pane === 'align') {
-      [0, 1].forEach(function (i) { if (a.a[i]) { mark(a.a[i], '#ffd166'); label(a.a[i], a.mode === 'one' ? 'reference' : 'reference ' + (i + 1), '#ffd166'); } });
+      [0, 1].forEach(function (i) { if (a.a[i]) { mark(a.a[i], '#ffd166'); label(a.a[i], a.mode !== 'two' ? 'reference' : 'reference ' + (i + 1), '#ffd166'); } });
       var al = alignNow();
       if (a.show && a.lines && !al.error) {
         // Program (work) -> turned -> where the tool goes -> where the crosshair would be.

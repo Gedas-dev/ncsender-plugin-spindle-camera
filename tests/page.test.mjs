@@ -61,7 +61,9 @@ for (const name of ['click', 'select', 'type', 'focus']) {
   page[name] = async (sel, ...rest) => { if (await openTabOf(sel)) await sleep(80); return real(sel, ...rest); };
 }
 const errors = [];
-page.on('pageerror', (e) => { errors.push(String(e)); console.log('PAGEERR after', LASTCHECK, '|', e && e.stack); });
+// Where a page error came from: the page keeps the file, line and stack of every uncaught error.
+await page.evaluateOnNewDocument(() => { window.__errs = []; window.addEventListener('error', (ev) => { window.__errs.push([ev.message, ev.filename, ev.lineno, ev.colno, ev.error && ev.error.stack ? String(ev.error.stack).slice(0, 1200) : '']); }); });
+page.on('pageerror', (e) => { errors.push(String(e)); console.log('PAGEERR after', LASTCHECK, '|', e && e.stack); page.evaluate(() => JSON.stringify(window.__errs)).then((t) => console.log('PAGEERR where', t), () => {}); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 // Every snapshot the window asks the camera for: the real camera accepts exactly ?source=0 and drops anything else.
 const snapAsked = []; page.on('request', (q) => { if (q.url().includes('/api/capture_image')) snapAsked.push(new URL(q.url()).search); });
