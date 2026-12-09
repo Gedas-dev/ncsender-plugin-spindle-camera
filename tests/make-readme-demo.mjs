@@ -241,8 +241,24 @@ await watch(1.5); await hold(1.4);
 await caption('Vision: find and trace parts');
 await click(pageTab('vision'));
 await watch(1.0); await hold(1.8);
-await caption('Two-sided work: line both sides up on one corner');
+await caption('Align: open your file and click its reference points');
 await click('#sc-tab-align');
+{
+  const f = path.join(TMP, 'panel.nc');
+  fs.writeFileSync(f, ['G21 G90', 'G0 X10 Y10', 'G1 Z-1 F300', 'G1 X110 Y10', 'G1 X110 Y60', 'G1 X10 Y60', 'G1 X10 Y10', 'G0 Z5', 'G0 X33 Y35', 'G1 Z-1', 'G2 X33 Y35 I-3 J0', 'G0 Z5', 'G0 X93 Y35', 'G1 Z-1', 'G3 X93 Y35 I-3 J0', 'G0 Z5', 'M30'].join('\n'));
+  await pointAt('#sv-prog-open');
+  await (await page.$('#sv-prog-file')).uploadFile(f);
+  await watch(0.8); await hold(1.4);
+  const g = await page.evaluate(() => { const s = document.getElementById('sv-prog-svg'), r = s.getBoundingClientRect(), vb = s.viewBox.baseVal, k = Math.min(r.width / vb.width, r.height / vb.height);
+    return { ox: r.left + (r.width - vb.width * k) / 2, oy: r.top + (r.height - vb.height * k) / 2, k, vx: vb.x, vy: vb.y }; });
+  for (const hx of [30, 90]) {
+    const x = g.ox + (hx - g.vx) * g.k, y = g.oy + (g.vy + (0) + ((await page.evaluate(() => document.getElementById('sv-prog-svg').viewBox.baseVal.height)) - 0) * 0 + 0) * 0 + (await page.evaluate((hx) => { const c = [...document.querySelectorAll('#sv-prog-svg .sv-pm')].find((e) => Math.abs(+e.getAttribute('cx') - hx) < 0.01); const b = c.getBoundingClientRect(); return b.top + b.height / 2; }, hx));
+    await page.evaluate(([px, py]) => { const c = document.getElementById('demo-pointer'); c.style.left = px + 'px'; c.style.top = py + 'px'; }, [x, y]);
+    await watch(0.5); await page.mouse.click(x, y); await watch(0.4); await hold(1.0);
+  }
+  await hold(1.0);
+}
+await caption('Two-sided work: line both sides up on one corner');
 await click('#sv-align-mode [data-mode="flip"]');
 await page.$eval('#sv-flip-w', (e) => { e.value = 300; e.dispatchEvent(new Event('change', { bubbles: true })); });
 await page.$eval('#sv-flip-h', (e) => { e.value = 200; e.dispatchEvent(new Event('change', { bubbles: true })); });

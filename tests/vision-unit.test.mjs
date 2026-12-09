@@ -130,6 +130,18 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   }
   check(worst < 1e-6, 'align: two points give back any turn and shift exactly (200 random cases)', worst);
   check(SCV.alignTwo([[0, 0], [0.5, 0]], [[0, 0], [0.5, 0]]).error, 'align: two points closer than 1 mm are refused');
+  // The marks of a program to pick from: hole centres with their diameter, the middle of other closed outlines,
+  // sharp corners and open ends; the same place cut at several depths is listed once.
+  {
+    const prog = ['G21 G90', 'G0 X10 Y10', 'G1 Z-1 F300', 'G1 X110 Y10', 'G1 X110 Y60', 'G1 X10 Y60', 'G1 X10 Y10', 'G1 Z-2', 'G1 X110 Y10', 'G1 X110 Y60', 'G1 X10 Y60', 'G1 X10 Y10', 'G0 Z5',
+      'G0 X33 Y35', 'G1 Z-1', 'G2 X33 Y35 I-3 J0', 'G0 Z5', 'G0 X93 Y35', 'G1 Z-1', 'G3 X93 Y35 I-3 J0', 'G0 Z5', 'G0 X20 Y80', 'G1 Z-1', 'G1 X60 Y80', 'G0 Z5', 'M30'].join('\n');
+    const marks = SCV.programMarks(SCV.programLines(prog)), has = (k, x, y) => marks.filter((m) => m.kind === k && Math.abs(m.x - x) < 0.01 && Math.abs(m.y - y) < 0.01);
+    const holes = marks.filter((m) => m.kind === 'hole');
+    check(holes.length === 2 && has('hole', 30, 35).length === 1 && has('hole', 90, 35).length === 1 && holes.every((m) => Math.abs(m.d - 6) < 0.002) && has('hole', 30, 35).concat(has('hole', 90, 35)).every((m) => Math.abs(m.x - Math.round(m.x)) < 0.0005 && Math.abs(m.y - 35) < 0.0005), 'program marks: both 6 mm holes, by their centre (0.0005 mm) and diameter', holes);
+    check(has('shape', 60, 35).length === 1 && [[10, 10], [110, 10], [110, 60], [10, 60]].every((c) => has('corner', c[0], c[1]).length === 1), 'program marks: the rectangle gives its middle and its four corners, once each although it is cut at two depths', marks.filter((m) => m.kind !== 'hole'));
+    check(has('corner', 20, 80).length === 1 && has('corner', 60, 80).length === 1 && marks.filter((m) => m.kind === 'corner').length === 6, 'program marks: an open cut gives its two ends; a round hole gives no corners', marks.filter((m) => m.kind === 'corner').length);
+    check(SCV.programMarks(null).length === 0 && SCV.programMarks(SCV.programLines('M30')).length === 0 && SCV.programMarks(SCV.programLines(prog), { max: 3 }).length === 3, 'program marks: nothing from an empty program, and never more than the limit');
+  }
   // Two-sided work from one corner. The same physical corner is measured on both sides.
   {
     const F = (side, ref, datum, w = 300, h = 200) => SCV.flipCorner({ side, ref, datum, w, h });

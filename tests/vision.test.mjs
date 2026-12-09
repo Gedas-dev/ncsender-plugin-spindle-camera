@@ -180,6 +180,32 @@ if (loaded) {
   check('Two-sided: back on Two points the extra fields are gone', await page.$eval('#sv-flip', (e) => e.hidden) === true);
 }
 
+// ---- Align: a ready file from this computer, and its points picked in the drawing ----
+{
+  const fsx = await import('node:fs'), osx = await import('node:os'), pathx = await import('node:path');
+  const dir = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'sc-file-')), file = pathx.join(dir, 'panel side 2.nc');
+  fsx.writeFileSync(file, ['G21 G90', 'G0 X10 Y10', 'G1 Z-1 F300', 'G1 X110 Y10', 'G1 X110 Y60', 'G1 X10 Y60', 'G1 X10 Y10', 'G0 Z5', 'G0 X33 Y35', 'G1 Z-1', 'G2 X33 Y35 I-3 J0', 'G0 Z5', 'G0 X93 Y35', 'G1 Z-1', 'G3 X93 Y35 I-3 J0', 'G0 Z5', 'M30'].join('\n'));
+  const asked = sim.loads.length;
+  await (await page.$('#sv-prog-file')).uploadFile(file); await waitMsg(/Opened/, 5000);
+  const st = () => page.evaluate(() => ({ name: document.getElementById('sv-prog-name').textContent, marks: document.querySelectorAll('#sv-prog-svg .sv-pm').length, shown: !document.getElementById('sv-prog').hidden, d: [...document.querySelectorAll('#sv-refs input')].map((e) => +e.value) }));
+  const s0 = await st();
+  check('Open a file: the program comes from this computer, is drawn with its marks, and nothing is loaded into ncSender yet', /^panel side 2\.nc: X 10\.000\.\.110\.000/.test(s0.name) && s0.shown && s0.marks === 7 && sim.loads.length === asked, s0);
+  const g = await page.evaluate(() => { const s = document.getElementById('sv-prog-svg'), r = s.getBoundingClientRect(), vb = s.viewBox.baseVal, k = Math.min(r.width / vb.width, r.height / vb.height);
+    return { ox: r.left + (r.width - vb.width * k) / 2, oy: r.top + (r.height - vb.height * k) / 2, k, vx: vb.x, vy: vb.y, marks: [...s.querySelectorAll('.sv-pm')].map((c) => [+c.getAttribute('cx'), +c.getAttribute('cy')]) }; });
+  const at = (m, dx, dy) => page.mouse.click(g.ox + (m[0] - g.vx) * g.k + dx, g.oy + (m[1] - g.vy) * g.k + dy);
+  await at(g.marks.find((m) => Math.abs(m[0] - 30) < 0.01), 3, -2); await sleep(300);
+  await at(g.marks.find((m) => Math.abs(m[0] - 90) < 0.01), -2, 3); await sleep(300);
+  const s1 = await st();
+  check('Open a file: a click near each hole in the drawing makes its centre point 1 and point 2 of the program', near(s1.d[0], 30, 0.001) && near(s1.d[1], 35, 0.001) && near(s1.d[2], 90, 0.001) && near(s1.d[3], 35, 0.001), s1.d);
+  await page.mouse.click(g.ox + 3, g.oy + 3); await sleep(300);
+  check('Open a file: a click far from every mark changes nothing and says so', /Click nearer/.test(await page.$eval('#sc-msg', (e) => e.textContent)) && JSON.stringify((await st()).d) === JSON.stringify(s1.d));
+  // Not a program: refused, the program opened before stays.
+  const bad = pathx.join(dir, 'notes.txt'); fsx.writeFileSync(bad, 'hello\nno moves here\n');
+  await (await page.$('#sv-prog-file')).uploadFile(bad); await waitMsg(/No X\/Y moves/, 5000);
+  check('Open a file: a file without X/Y moves is refused and the program opened before stays', /^panel side 2\.nc/.test((await st()).name));
+  fsx.rmSync(dir, { recursive: true, force: true });
+}
+
 // ---- Trace the plate over several pictures, then cut it ----
 await page.click('#sc-tab-trace'); await sleep(300);
 await page.click('#sv-area-mode button[data-area="area"]'); await sleep(200);
