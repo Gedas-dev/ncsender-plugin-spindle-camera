@@ -37,6 +37,17 @@ await page.click('#sc-tab-zero'); await sleep(600);
   count++; if (!back) fails++;
   console.log((back ? 'ok   ' : 'FAIL ') + 'back on 1920 x 1080 after a small screen: the motion window is shown again');
 }
+// Close stays at the top right at every width, also when the top bar wraps into two or more rows
+// (an upright screen): right edge of the bar, first row, level with the title, nothing under it.
+for (const [w, h] of [[2560, 1440], [1920, 1080], [1280, 720], [1080, 1500], [820, 1180], [600, 900], [390, 800]]) {
+  await page.setViewport({ width: w, height: h }); await sleep(400);
+  const m = await page.evaluate(() => { const r = (e) => e.getBoundingClientRect(); const c = r(document.getElementById('sc-close')), hd = r(document.querySelector('#sc-root .sc-head')), t = r(document.querySelector('#sc-root .sc-title'));
+    const kids = [...document.querySelectorAll('#sc-root .sc-headmain > *')].filter((e) => getComputedStyle(e).display !== 'none' && r(e).width).map(r);
+    return { right: Math.round(hd.right - c.right) <= 20, top: Math.round(c.top - hd.top) <= 14, title: Math.abs((c.top + c.height / 2) - (t.top + t.height / 2)) <= 10, clear: !kids.some((k) => k.right > c.left + 1 && k.bottom > c.top && k.top < c.bottom), last: document.querySelector('#sc-root .sc-head').lastElementChild.id === 'sc-close', fits: document.documentElement.scrollWidth <= innerWidth }; });
+  const ok = Object.values(m).every(Boolean);
+  count++; if (!ok) fails++;
+  console.log((ok ? 'ok   ' : 'FAIL ') + w + ' x ' + h + ': Close is at the top right of the top bar' + (ok ? '' : ' ' + JSON.stringify(m)));
+}
 await browser.close();
 console.log('\n' + (count - fails) + ' of ' + count + ' fit checks passed.');
 process.exit(fails ? 1 : 0);

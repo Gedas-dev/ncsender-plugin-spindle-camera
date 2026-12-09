@@ -14,7 +14,11 @@
   /* Not inside ncSender's own jog buttons (nc-step-control, nc-jog-control): those keep ncSender's look. */
   #sc-root button:not(nc-step-control *):not(nc-jog-control *) { margin: 0; box-shadow: none; text-transform: none; letter-spacing: normal; min-height: 0; min-width: 0; line-height: 1.2; }
   #sc-root button:not(nc-step-control *):not(nc-jog-control *):hover { opacity: 1; }
-  #sc-root .sc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 11px 18px; border-bottom: 1px solid var(--sc-line); }
+  /* Top bar: everything but Close wraps inside .sc-headmain, so Close stays at the top right
+     however narrow the window is (an upright screen wraps the bar into two rows). */
+  #sc-root .sc-head { flex: none; display: flex; align-items: flex-start; gap: 14px; padding: 11px 18px; border-bottom: 1px solid var(--sc-line); }
+  #sc-root .sc-headmain { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 8px 14px; }
+  #sc-root .sc-head > .sc-close { flex: none; }
   /* Status line in the top bar, Find, the guide */
   #sc-root .sc-sum { display: inline-flex; align-items: center; gap: 0.55em; flex: 1 1 auto; min-width: 0; max-width: max-content; padding: 0.38em 0.85em; border-radius: 999px; border: 1px solid var(--sc-line); background: transparent; color: inherit; font: inherit; font-size: calc(0.86 * var(--sc-f)); font-weight: 700; cursor: pointer; }
   #sc-root .sc-sum[hidden], #sc-root .sc-find[hidden], #sc-root .sc-guide[hidden] { display: none; }
@@ -47,7 +51,6 @@
   @media (max-width: 700px) {
     #sc-root .sc-head .sc-title { flex: 1; order: 0; }
     #sc-root .sc-head .sc-sub { display: none; }
-    #sc-root .sc-btn.sc-close { order: 1; }
     #sc-root .sc-sum { order: 2; flex: 1 1 100%; max-width: none; }
     #sc-root .sc-head .sc-pages { order: 3; flex: 1 1 100%; margin-left: 0; }
     #sc-root .sc-head .sc-pages button { flex: 1; justify-content: center; }
@@ -406,6 +409,7 @@
 
 <div class="sc-root" id="sc-root">
   <div class="sc-head">
+   <div class="sc-headmain">
     <span class="sc-title">Spindle Camera</span>
     <span class="sc-sub" id="sc-sub">Watch the cut, set X/Y zero and measure through the camera on the spindle</span>
     <button class="sc-sum" id="sc-sum" type="button" hidden><span class="sc-dot" id="sc-sum-dot"></span><span id="sc-sum-text"></span></button>
@@ -419,6 +423,7 @@
       <span class="sc-pill"><span class="sc-dot" id="sc-mach-dot"></span><span id="sc-mach-text">Machine</span></span>
       <span class="sc-pos" id="sc-pos" title="Machine position"></span>
     </div>
+   </div>
     <button class="sc-btn sc-primary sc-close" id="sc-close" type="button">Close</button>
   </div>
   <div class="scu-upd" id="scu-upd" role="status" hidden>
