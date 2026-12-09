@@ -171,7 +171,27 @@ if (loaded) {
   const kv2 = await page.$eval('#sv-align-kv', (e) => e.textContent), rot2 = parseFloat((/Turn(-?[\d.]+)°/.exec(kv2) || [])[1]);
   check('Two-sided: the program is turned like the plate, 7° within 0.1°', near(rot2, 7, 0.1), kv2);
   const nLoads = sim.loads.length;
-  await page.click('#sv-align-load'); await yes(); await waitMsg(/Loaded/, 5000);
+  // The camera offset check: not done, the load warns; failed, the load is refused; passed, no warning.
+  const chk = () => page.evaluate(() => [document.getElementById('sv-flip-chk').getAttribute('data-state'), document.getElementById('sv-flip-chk-state').textContent]);
+  const confirmText = () => page.evaluate(() => (document.getElementById('sc-confirm').hidden ? null : document.getElementById('sc-confirm-text').textContent + ' [' + document.getElementById('sc-confirm-yes').textContent + ']'));
+  const c0 = await chk();
+  await page.click('#sv-align-load'); await sleep(300);
+  const w0 = await confirmText(); await page.click('#sc-confirm-no'); await sleep(200);
+  check('Two-sided, offset check: not done yet it says so, and loading warns that the sides can miss each other and asks "Load anyway"', c0[0] === 'none' && /Not checked/.test(c0[1]) && /has not been checked/.test(w0 || '') && /0\.4 mm/.test(w0 || '') && /\[Load anyway\]$/.test(w0 || '') && sim.loads.length === nLoads, [c0, w0]);
+  await page.click('#sv-flip-chk-off'); await sleep(300);
+  await page.$eval('#sc-msg', (e) => { e.textContent = ''; });
+  await page.click('#sv-align-load'); await sleep(400);
+  const cOff = await chk(), wOff = await confirmText(), mOff = await page.$eval('#sc-msg', (e) => e.textContent);
+  check('Two-sided, offset check: after "It is off" nothing can be loaded, with the reason and no question', cOff[0] === 'off' && wOff === null && /check failed/.test(mOff) && sim.loads.length === nLoads, [cOff, wOff, mOff]);
+  const sentBefore = sim.sent.length;
+  await page.click('#sv-flip-chk-move'); await sleep(300);
+  const wMove = await confirmText(); await page.click('#sc-confirm-no'); await sleep(200);
+  check('Two-sided, offset check: Move the camera over the tool point asks first and sends nothing when cancelled', /Move the camera over the point the tool is over now\?.*Z does not move/.test(wMove || '') && sim.sent.length === sentBefore, wMove);
+  await page.click('#sv-flip-chk-ok'); await sleep(300);
+  await page.click('#sv-align-load'); await sleep(300);
+  const cOk = await chk(), wOk = await confirmText();
+  check('Two-sided, offset check: once passed, loading asks the plain question', cOk[0] === 'ok' && /^Load the program turned/.test(wOk || '') && /\[Load\]$/.test(wOk || ''), [cOk, wOk]);
+  await yes(); await waitMsg(/Loaded/, 5000);
   const l2 = sim.loads[sim.loads.length - 1], w = sim.state.wco, g0 = l2 && /G0 X(-?[\d.]+) Y(-?[\d.]+)/.exec(l2.text);
   // The program's (50, 0) is the measured corner; its X0 Y0 lies 50 mm back along the plate's front edge.
   const c7 = Math.cos(7 * Math.PI / 180), s7 = Math.sin(7 * Math.PI / 180), ex = corner[0] - 40 - w.x - 50 * c7, ey = corner[1] + 20 - w.y - 50 * s7;

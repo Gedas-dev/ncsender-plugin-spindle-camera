@@ -105,6 +105,12 @@
   #sc-root .sv-flip { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
   #sc-root .sv-flip[hidden] { display: none; }
   #sc-root .sv-flip .sv-seg { flex-wrap: wrap; }
+  #sc-root .sv-chk { padding: 8px 10px; border: 1px solid var(--sc-line); border-radius: 6px; }
+  #sc-root .sv-chk-head span { margin-left: 6px; font-weight: 600; }
+  #sc-root .sv-chk[data-state="none"] { border-color: #d9a441; } #sc-root .sv-chk[data-state="none"] .sv-chk-head span { color: #e0b252; }
+  #sc-root .sv-chk[data-state="ok"] .sv-chk-head span { color: #3fbf6f; }
+  #sc-root .sv-chk[data-state="off"] { border-color: #e05252; } #sc-root .sv-chk[data-state="off"] .sv-chk-head span { color: #e86a6a; }
+  #sc-root .sv-chk .sv-line { margin-bottom: 0; }
   #sc-root .sv-flip-do { padding: 8px 10px; border-left: 3px solid var(--color-accent, #1abc9c); background: var(--sc-soft, rgba(127,127,127,.12)); border-radius: 6px; font-weight: 600; }
   #sc-root .sv-flip-do:empty { display: none; }
   #sc-root .sv-pair { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -861,6 +867,15 @@
             <span class="sv-pair"><input class="sv-num" id="sv-flip-w" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Material size in X"> <input class="sv-num" id="sv-flip-h" type="number" min="0" step="0.1" inputmode="decimal" aria-label="Material size in Y"> mm</span></div>
           <div class="sc-row"><label for="sv-flip-datum">X0 Y0 in the job (XY Datum)</label>
             <select id="sv-flip-datum"><option value="bl">Front left</option><option value="br">Front right</option><option value="tl">Back left</option><option value="tr">Back right</option><option value="c">Middle</option></select></div>
+          <div class="sv-chk" id="sv-flip-chk">
+            <div class="sv-chk-head"><b>Camera offset check</b> <span id="sv-flip-chk-state"></span></div>
+            <div class="sc-note">On two-sided work an error in the camera offset counts double: both sides are cut off by it, in opposite directions on the part. So check it before side 1. Put the tool tip on a mark (the aiming target on the tag page), raise Z, then move the camera over it.</div>
+            <div class="sv-line">
+              <button class="sc-btn" id="sv-flip-chk-move" type="button">Move the camera over the tool point</button>
+              <button class="sc-btn" id="sv-flip-chk-ok" type="button">The crosshair is on the mark</button>
+              <button class="sc-btn" id="sv-flip-chk-off" type="button">It is off</button>
+            </div>
+          </div>
           <div class="sv-flip-do" id="sv-flip-do"></div>
         </div>
         <div class="sv-prog" id="sv-prog" hidden>
@@ -4330,7 +4345,7 @@
     on: false, pane: 'find', tool: 'point', res: null, meas: [], tags: [], tagSel: -1, tagKeep: false, tagBusy: false, tagAt: 0,
     trace: { step: 1, mode: 'one', c1: null, c2: null, map: null, paths: [], level: null, busy: false, stop: false, loops: null, show: false, mapAt: null },
     align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], show: false, lines: null, marks: null, next: 0, view: null,
-      flip: { side: 'lr', ref: 'bl', datum: 'bl', w: 0, h: 0 } },
+      flip: { side: 'lr', ref: 'bl', datum: 'bl', w: 0, h: 0, check: 'none', checkFor: '' } },
     cal: { busy: false, stop: false },
     busy: '', drawKey: ''
   };
@@ -5119,6 +5134,23 @@
       renderVision();
     }).catch(function (e) { say(e && e.message ? e.message : 'Could not get the program.', 'err'); });
   });
+  // The camera offset check for two-sided work. It holds for the offset it was made with, in this window.
+  function flipCheck() {
+    var f = vis.align.flip, now = cfg.offset ? cfg.offset.x + ',' + cfg.offset.y : '';
+    if (f.check !== 'none' && f.checkFor !== now) { f.check = 'none'; f.checkFor = ''; }
+    return f.check;
+  }
+  $('sv-flip-chk-move').addEventListener('click', moveClick('camera', 'Move the camera over the point the tool is over now?'));
+  $('sv-flip-chk-ok').addEventListener('click', function () {
+    if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
+    vis.align.flip.check = 'ok'; vis.align.flip.checkFor = cfg.offset.x + ',' + cfg.offset.y;
+    say('Camera offset checked.', 'good'); renderVision();
+  });
+  $('sv-flip-chk-off').addEventListener('click', function () {
+    if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
+    vis.align.flip.check = 'off'; vis.align.flip.checkFor = cfg.offset.x + ',' + cfg.offset.y;
+    say('Calibrate the camera offset again (Camera page, Calibrate tab), then check once more.', 'err'); renderVision();
+  });
   var CORNER_NAME = { bl: 'front left', br: 'front right', tl: 'back left', tr: 'back right' };
   segClick('sv-flip-side', 'data-side', function (v) { vis.align.flip.side = v; vis.align.a[0] = null; vis.align.src[0] = ''; vis.align.aAng = null; vis.align.show = false; renderVision(); });
   ['ref', 'datum', 'w', 'h'].forEach(function (k) {
@@ -5250,7 +5282,13 @@
     if (out.error) { say(out.error, 'err'); return; }
     var head = '(Aligned by Spindle Camera ' + stamp() + ': turned ' + (Math.round(r.rot * 1000) / 1000) + ' deg about X0 Y0, then moved X ' + fmt(r.tx) + ' Y ' + fmt(r.ty) + ')\n';
     var nm = a.name.replace(/(\.[A-Za-z0-9]{1,5})?$/, function (ext) { return ' (aligned)' + (ext || '.nc'); });
-    confirmBox('Load the program turned ' + deg(r.rot) + ' and moved X ' + signed(r.tx) + ', Y ' + signed(r.ty) + ' mm into ncSender? It replaces the loaded program. Check it in ncSender first.', 'Load', function () { loadProgram(head + out.text, nm); });
+    var warn = '';
+    if (a.mode === 'flip') {
+      var chk = flipCheck();
+      if (chk === 'off') { say('The camera offset check failed. Calibrate the camera offset again (Camera page, Calibrate tab) and check it before you load a side.', 'err'); return; }
+      if (chk !== 'ok') warn = 'The camera offset has not been checked yet (Camera offset check above). On two-sided work an offset that is 0.2 mm off makes the sides miss each other by 0.4 mm. ';
+    }
+    confirmBox(warn + 'Load the program turned ' + deg(r.rot) + ' and moved X ' + signed(r.tx) + ', Y ' + signed(r.ty) + ' mm into ncSender? It replaces the loaded program. Check it in ncSender first.', warn ? 'Load anyway' : 'Load', function () { loadProgram(head + out.text, nm); });
   });
   function renderAlign() {
     var a = vis.align, html = '', i;
@@ -5262,6 +5300,10 @@
     if (flip) {
       var f = a.flip, act = document.activeElement;
       segPick('sv-flip-side', 'data-side', f.side);
+      var chk = flipCheck(), whyNot = canAct();
+      $('sv-flip-chk').setAttribute('data-state', chk);
+      $('sv-flip-chk-state').textContent = chk === 'ok' ? 'Checked: the crosshair landed on the mark.' : chk === 'off' ? 'Failed: calibrate the camera offset again, then check once more.' : 'Not checked yet.';
+      $('sv-flip-chk-move').disabled = !!whyNot;
       if (act !== $('sv-flip-ref')) $('sv-flip-ref').value = f.ref;
       if (act !== $('sv-flip-datum')) $('sv-flip-datum').value = f.datum;
       if (act !== $('sv-flip-w')) $('sv-flip-w').value = f.w > 0 ? f.w : '';
