@@ -9,10 +9,14 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 ## What it does
 
 - **Shows the work under the spindle**, live, in a window or as a small floating picture on ncSender's main screen.
+- **Fits your screen:** drag the divider between the picture and the settings, on a wide or an upright screen.
 - **Sets X/Y zero where the crosshair points.** Z is never changed.
 - **Moves the tool over the point you were looking at**, or the camera over the tool.
 - **Measures** distances and holes.
-- **Vision:** click a hole, corner or edge to find it, read AprilTags, trace a part to DXF, SVG or a profile cut, and align a program to the part.
+- **Vision:** click a hole, corner or edge to find it, read AprilTags, and trace a part to DXF, SVG or a profile cut.
+- **Aligns a program to the part:** take the program loaded in ncSender or open a file from your computer, click its reference points in its drawing, measure the same points on the part, and load the program turned and moved to fit.
+- **Two-sided work:** both sides are lined up on the same corner of the material, with a camera offset check before you cut.
+- **Printed tags with an aiming target** to check that the camera aims right.
 - **Looks after the camera:** finds it on the network, updates its firmware over WiFi, autofocus, power saving, and keeps its power output on.
 
 ## What you need
