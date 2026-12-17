@@ -1,10 +1,10 @@
 # Spindle Camera for ncSender
 
-**Version 0.7.17** · **[Setup and use guide (PDF)](docs/Spindle-Camera-Guide.pdf)** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
+**Version 0.8.0** · **[Setup and use guide (PDF)](docs/Spindle-Camera-Guide.pdf)** · [Camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/)
 
 A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/siganberg/ncSender).
 
-![The Spindle Camera window: jog the crosshair onto a mark, zoom, drag the divider, set X/Y zero, measure a hole, autofocus, camera power, Vision with a file opened for Align and two-sided alignment, Devices and the floating window](docs/demo.gif)
+![The Spindle Camera window: jog the crosshair onto a mark, zoom, drag the divider, set X/Y zero, measure a hole, autofocus, camera power, Vision with a part traced over several pictures, a file opened for Align and two-sided alignment, Devices and the floating window](docs/demo.gif)
 
 ## What it does
 
@@ -27,12 +27,14 @@ A WiFi camera on the spindle mount, shown inside [ncSender](https://github.com/s
 ## Install
 
 1. Program the camera with the [camera flasher](https://gedas-dev.github.io/ncsender-plugin-spindle-camera/flasher/).
-2. In ncSender: **Plugins -> Install from a ZIP file**, choose `community.spindle-camera_v0.7.17.zip`.
+2. In ncSender: **Plugins -> Install from a ZIP file**, choose `community.spindle-camera_v0.8.0.zip`.
 3. Open **Tools -> Spindle Camera** and follow the **[guide (PDF)](docs/Spindle-Camera-Guide.pdf)**: connect, calibrate, first check.
 
 ## Safety
 
-The plugin sends a line to the machine only when you press a button, with the machine idle and no job running. It never moves Z and never starts the spindle. A traced cut program starts the spindle when you run it, so check it in ncSender's preview first.
+The plugin never moves Z and never starts the spindle. It sets zero or moves X and Y only when you press a button, with the machine idle and no job running. Calibrate and Trace make a row of moves; Stop ends it. By itself it only keeps the camera's power output on, if you chose one.
+
+A traced cut starts the spindle when you run it: check it in the preview first.
 
 > Do the first check in the guide before you trust it on your machine.
 

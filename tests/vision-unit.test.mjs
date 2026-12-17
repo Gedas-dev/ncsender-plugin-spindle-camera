@@ -206,5 +206,57 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   check(e.every((x) => !x.err && typeof x.v === 'string' && !/NaN|Infinity/.test(x.v)), 'files: no outlines still gives a valid empty file', e);
 }
 
+// ---- fixes of 0.8.0 ----
+{
+  // Climb with a clockwise spindle: the edge that stays is on the right. A part is cut round clockwise, the holes in it
+  // and a pocket anticlockwise. Whatever way round the outline was traced.
+  const circle = (x, y, r, n, back) => [...Array(n)].map((_, i) => { const a = (back ? -1 : 1) * i * 2 * Math.PI / n; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
+  const bad = []; let seen = 0;
+  for (let k = 0; k < 40; k++) for (const climb of [true, false]) for (const side of ['outside', 'inside', 'on']) {
+    const part = circle(0, 0, 12 + k % 9, 3 + k % 6, k % 2).map(([x, y]) => [x * (1 + (k % 3) * 0.3), y]), hole = circle(0, 0, 3, 40, k % 4 > 1);
+    const loops = SCV.toolLoops([{ pts: part, closed: true }, { pts: hole, closed: true }], side, side === 'on' ? 0 : 1, { climb });
+    if (loops.length < 1) bad.push('no loops');
+    for (const l of loops) {
+      const A = SCV.area(l.pts), big = Math.abs(A) > 60, clockwise = A < 0; seen++;
+      // inside: what is cut out is the shape, so its outer edge is the wall of a pocket and the hole an island
+      const want = (big === (side !== 'inside')) === climb;
+      if (clockwise !== want) bad.push([k, climb, side, big, clockwise]);
+    }
+  }
+  check(bad.length === 0 && seen > 400, 'cut: Climb runs a part clockwise and a hole or pocket anticlockwise, without it the other way round', bad.slice(0, 5));
+  // A thin ring: the far edge is close to the path too.
+  const ring = SCV.toolLoops([{ pts: circle(0, 0, 10, 60), closed: true }, { pts: circle(0, 0, 8.5, 60, true), closed: true }], 'outside', 1.5, { climb: true }).map((l) => [Math.abs(SCV.area(l.pts)) > 250, SCV.area(l.pts) < 0]);
+  check(ring.length === 2 && ring.every(([outer, cw]) => outer === cw), 'cut: Climb is right on a ring thinner than the tool too', ring);
+
+  // A part with a slot hardly wider than the tool: both walls of the slot are beside the path, so one look is not enough.
+  const bars = [4.2, 4.6, 5].map((gap) => { const w = 3.2, h = 60, p = [[0, 0], [2 * w + gap, 0], [2 * w + gap, h], [w + gap, h], [w + gap, w], [w, w], [w, h], [0, h]];
+    return [true, false].map((climb) => SCV.toolLoops([{ pts: p, closed: true }], 'outside', 2, { climb }).map((l) => [Math.abs(SCV.area(l.pts)) > 300, SCV.area(l.pts) < 0])); });
+  check(bars.every(([on, off]) => on.length && off.length && on.every(([, cw]) => cw) && off.every(([, cw]) => !cw)), 'cut: Climb is right round a part with a slot hardly wider than the tool', bars);
+
+  // A long hole hardly wider than the tool, in a plate: both walls are beside the path from end to end.
+  const slots = [4.05, 4.06, 4.1, 4.2, 4.5, 5].map((gap) => [true, false].map((climb) => { const l = SCV.toolLoops([{ pts: [[0, 0], [80, 0], [80, 40], [0, 40]], closed: true }, { pts: [[10, 15], [70, 15], [70, 15 + gap], [10, 15 + gap]], closed: true }], 'outside', 2, { climb });
+    return l.length === 2 && l.every((x) => (Math.abs(SCV.area(x.pts)) > 1000) === (SCV.area(x.pts) < 0) === climb); }));
+  check(slots.every((x) => x[0] && x[1]), 'cut: Climb is right in a long hole hardly wider than the tool', slots);
+
+  // Tabs on small parts.
+  const c = { depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, tabs: 4, tabW: 4, tabH: 1, tool: 3.175, side: 'outside' };
+  const one = (s) => { const l = SCV.toolLoops([{ pts: [[0, 0], [s, 0], [s, s], [0, s]], closed: true }], 'outside', 3.175 / 2, {}), g = SCV.profileGcode(l, [0, 0], c);
+    return { over: (g.text.slice(g.text.indexOf('G1 Z-3.000')).match(/G1 Z-2\.000/g) || []).length, head: g.text.split('\n')[1], tabs: g.tabs }; };
+  const t15 = one(15), t10 = one(10), t2 = one(1.5);
+  check(t15.over === 4 && t15.tabs.fewer === 0 && /4 tabs 4\.000 x 1\.000 mm\)/.test(t15.head), 'tabs: a 15 mm square gets all four', t15);
+  check(t10.over === 3 && t10.tabs.fewer === 1 && t10.tabs.none === 0 && /fewer on 1 short path\)/.test(t10.head), 'tabs: a 10 mm square gets the three that fit, and the header says so', t10);
+  check(t2.over >= 0 && (t2.tabs.none === 1) === (t2.over === 0), 'tabs: what is too short for any is counted as such', t2);
+  const tiny = SCV.profileGcode([{ pts: [[0, 0], [3, 0], [3, 3], [0, 3]], closed: true }], [0, 0], c);
+  check(tiny.tabs.none === 1 && /none on 1 path too short for a tab\)/.test(tiny.text) && !/G1 Z-2\.000[\s\S]*G1 Z-2\.000/.test(tiny.text), 'tabs: a 12 mm long path has no room for one: said in the header', tiny.tabs);
+
+  // A move written with variables cannot be turned, also when nothing else is on its line.
+  const T = { rot: 90, tx: 10, ty: 0 };
+  const refused = ['G90 G0 X0 Y0\nG1 F500\nX#1 Y#2', 'G90 G0 X0 Y0\nx [1+2]', 'G90 G0 X0 Y0\nG2\nI#3'].map((p) => SCV.moveProgram(p, T));
+  check(refused.every((x) => x.error && x.line === (/^Line 3/.test(x.error) ? 3 : 2)), 'align: X#1 Y#2 on a line of its own refuses the program, with its line number', refused.map((x) => x.error || 'taken'));
+  const fine = SCV.moveProgram('%\n(X#1 in a comment)\n#1=5\nG90 G0 X0 Y0\nG1 X10 F500\n%', T);
+  check(!fine.error && fine.text.split('\n')[2] === '#1=5', 'align: a variable that is only set, a comment and % are left alone', fine.error || '');
+  check(JSON.stringify([SCV.otherOffsets('G21 G54\nG0 X1'), SCV.otherOffsets('G55 G0 X1\n(G56)\nG55\ng59.1 x2'), SCV.otherOffsets('G5 X1')]) === '[[],["G55","G59.1"],[]]', 'align: the work offsets a program names, other than G54', [SCV.otherOffsets('G55 G0 X1\ng59.1 x2')]);
+}
+
 console.log('\n' + (count - fails) + ' of ' + count + ' vision unit checks passed.');
 process.exit(fails ? 1 : 0);

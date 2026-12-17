@@ -789,6 +789,7 @@
           <div class="sc-kv" id="sv-area-kv"></div>
           <button class="sc-btn sc-primary sc-block" id="sv-trace-go" type="button">Take the picture</button>
           <div class="sv-bar" id="sv-trace-bar" hidden><i></i></div>
+          <button class="sc-btn sc-block" id="sv-trace-stop" type="button" hidden>Stop</button>
         </div>
         <div class="sv-step" id="sv-ts2" hidden>
           <div class="sv-seg" id="sv-dark" role="group" aria-label="The part is">
@@ -1007,7 +1008,7 @@
   var saveTimer = null;
   var holdUntil = 0;            // do not take settings from the script before this time (it restarts after a save)
   var timer = null;
-  var cam = { url: null, live: false, retryAt: 0, tries: 0 };
+  var cam = { url: null, live: false, retryAt: 0, tries: 0, frames: 0, frameAt: 0, plain: '' };
   var pending = null;           // the action waiting in the confirm box
   var closed = false;
 
@@ -1140,18 +1141,26 @@
     saveTimer = setTimeout(saveNow, 450);
   }
 
+  var SAVE_WAIT_MS = 8000, SAVE_AGAIN_MS = 4000, saveFailed = false;
   function saveNow() {
     saveTimer = null;
     var sent = copy(cfg);
-    return fetch(PLUGIN + '/settings', {
+    var slow = new Promise(function (resolve, reject) { setTimeout(function () { reject(new Error('no answer in time')); }, SAVE_WAIT_MS); });
+    return Promise.race([slow, fetch(PLUGIN + '/settings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sent)
-    }).then(function (res) {
+    })]).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       if (same(sent, cfg)) unsaved = false;
       holdUntil = Date.now() + 1500;       // the plugin script restarts after a save
+      if (saveFailed && !closed) say('The settings are saved now.', 'good');
+      saveFailed = false;
     }).catch(function () {
-      holdUntil = Date.now() + 1500;
-      say('Could not save the settings.', 'err');
+      holdUntil = Date.now() + 60000;      // the choices in this window stand until they are saved
+      if (closed) return;
+      // Zero and the moves wait for a saved calibration, so a save that failed is tried again until it works.
+      saveFailed = true;
+      say('Could not save the settings. Trying again every few seconds.', 'err');
+      if (!saveTimer) saveTimer = setTimeout(saveNow, SAVE_AGAIN_MS);
     });
   }
 
@@ -1174,6 +1183,9 @@
     img.removeAttribute('src');
     if (!urls) { noPicture('The camera address is not valid. Change it under Camera.'); return; }
     noPicture('Trying ' + cfg.camera + ' …', 'Connecting to the camera');
+    // This project's camera lets the page read its picture (firmware 0.2 and newer), which shows whether it still
+    // moves. A camera that does not allow it gives an error, and is asked again without (see the error handler).
+    if (urls.snapshot && cam.plain !== urls.stream) img.crossOrigin = 'anonymous'; else img.removeAttribute('crossorigin');
     img.src = urls.stream;
     // The first camera firmware shows its picture to one viewer at a time and lets the others wait.
     if (cam.slow) clearTimeout(cam.slow);
@@ -1184,6 +1196,71 @@
         $('sc-nopic-text').textContent = 'Still no picture from ' + cfg.camera + '. The camera may be busy with another viewer: close its web page and other camera windows, or update the camera firmware so several can watch.';
       }
     }, 8000);
+  }
+
+  // A picture that has stopped looks exactly like a live one. Ways to notice: a browser that says "loaded" for
+  // every frame goes quiet; the camera no longer answers on its web address; or no pixel changes any more. A real
+  // sensor is never quite still, but a covered lens can be, so after that the picture is only asked for again,
+  // and it has stopped when none comes.
+  var STALL_FRAMES_MS = 8000, ALIVE_EVERY_MS = 5000, ALIVE_WAIT_MS = 4000, ALIVE_MISSES = 2;
+  var alive = { at: 0, busy: false, misses: 0 };
+  function pictureStopped() {
+    cam.live = false; cam.tries++; cam.retryAt = Date.now() + 1000; alive.misses = 0;
+    noPicture('The picture from ' + cfg.camera + ' has stopped, so what was shown was old. Trying again every few seconds.', 'The picture stopped');
+    var img = $('sc-img'); if (img) img.removeAttribute('src');
+  }
+  var STILL_MS = 8000, STILL_LATER_MS = 60000, ASK_AGAIN_MS = 5000;
+  var hush = { at: 0, last: '', movedAt: 0, wait: STILL_MS, askedAt: 0, canvas: null };
+  // Pieces of the picture at its own size, as text. '' when this browser may not read it.
+  function pictureSample() {
+    var img = $('sc-img'), w = img.naturalWidth, h = img.naturalHeight, N = 48, out = '';
+    if (!img.crossOrigin || !(w >= N * 2 && h >= N * 2)) return '';
+    try {
+      var c = hush.canvas || (hush.canvas = document.createElement('canvas')); c.width = N * 3; c.height = N;
+      var g = c.getContext('2d', { willReadFrequently: true });
+      [[0.2, 0.2], [0.5, 0.5], [0.8, 0.8]].forEach(function (at, i) { g.drawImage(img, Math.round((w - N) * at[0]), Math.round((h - N) * at[1]), N, N, i * N, 0, N, N); });
+      var d = g.getImageData(0, 0, N * 3, N).data, a = 1, b = 0;
+      for (var i = 0; i < d.length; i++) { a = (a + d[i]) % 65521; b = (b + a) % 65521; }
+      out = a + ',' + b;
+    } catch (e) { out = ''; }
+    return out;
+  }
+  // The stream's address for asking again. With exactly the same address the browser hands out the picture it
+  // still has, without a word to the camera. This project's camera takes anything after the question mark.
+  var asks = 0;
+  function freshUrl() { var u = cameraUrls(cfg.camera); return u && u.snapshot && u.stream === cam.url ? cam.url + '?again=' + (++asks) : cam.url; }
+  function watchStill(now) {
+    if (hush.askedAt) { if (now - hush.askedAt > ASK_AGAIN_MS) { hush.askedAt = 0; pictureStopped(); } return; }
+    if (now - hush.at < 1000) return;
+    hush.at = now;
+    var s = pictureSample();
+    if (!s || s !== hush.last) { if (s && hush.last) hush.wait = STILL_MS; hush.last = s; hush.movedAt = now; return; }
+    if (now - hush.movedAt < hush.wait) return;
+    hush.askedAt = now; hush.movedAt = now; hush.wait = STILL_LATER_MS;
+    $('sc-img').src = freshUrl();                                  // the old picture stays until the new one is there
+  }
+  function watchPicture(now) {
+    if (!cam.live || !cam.url) { hush.askedAt = 0; hush.last = ''; return; }
+    if (document.hidden) { cam.frameAt = hush.movedAt = now; return; }            // a browser may hold back a picture nobody sees
+    // While it takes new firmware, or single pictures for Vision or the white balance, its web address can be slow to answer.
+    if (fw.busy) { cam.frameAt = hush.movedAt = now; alive.misses = 0; return; }
+    if (pic.busy || vis.busy || vis.tagBusy || vis.cal.busy || vis.trace.busy) { alive.misses = 0; alive.at = now; }
+    if (cam.frames > 2 && now - cam.frameAt > STALL_FRAMES_MS) { pictureStopped(); return; }
+    watchStill(now);
+    if (!cam.live) return;
+    var urls = cameraUrls(cfg.camera), url = cam.url;
+    if (!urls || !urls.snapshot || alive.busy || now - alive.at < ALIVE_EVERY_MS) return;
+    alive.busy = true; alive.at = now;
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null, done = false;
+    function answer(ok) {
+      if (done) return;
+      done = true; alive.busy = false;
+      if (closed || cam.url !== url || !cam.live) return;
+      alive.misses = ok ? 0 : alive.misses + 1;
+      if (alive.misses >= ALIVE_MISSES) pictureStopped();
+    }
+    setTimeout(function () { answer(false); if (ctl) ctl.abort(); }, ALIVE_WAIT_MS);
+    fetch(urls.page + 'api/get_camera_info', ctl ? { mode: 'no-cors', cache: 'no-store', signal: ctl.signal } : { mode: 'no-cors', cache: 'no-store' }).then(function () { answer(true); }, function () { answer(false); });
   }
 
   function noPicture(text, title) {
@@ -1198,6 +1275,10 @@
 
   $('sc-img').addEventListener('load', function () {
     var first = !cam.live;                 // some browsers say "loaded" for every video frame
+    // (An answer to asking again is not a sign that this browser tells every frame.)
+    cam.frames = first ? 1 : hush.askedAt ? cam.frames : cam.frames + 1; cam.frameAt = Date.now();
+    hush.askedAt = 0;
+    if (first) { alive.misses = 0; alive.at = Date.now(); hush.movedAt = Date.now(); hush.last = ''; hush.wait = STILL_MS; }
     cam.live = true;
     cam.tries = 0;
     $('sc-nopic').style.display = 'none';
@@ -1211,6 +1292,11 @@
   });
   $('sc-img').addEventListener('error', function () {
     if (closed || !cam.url) return;
+    if (!cam.live && this.crossOrigin && cam.tries === 0) {
+      cam.plain = cam.url; cam.tries++;
+      this.removeAttribute('crossorigin'); this.src = cam.url;
+      return;
+    }
     cam.live = false;
     cam.tries++;
     cam.retryAt = Date.now() + 3000;
@@ -2742,8 +2828,9 @@
       cam.retryAt = 0;
       var img = $('sc-img');
       img.removeAttribute('src');
-      img.src = cam.url;
+      img.src = freshUrl();
     }
+    watchPicture(now);
     if (busy) { renderAll(); return; }     // still waiting: buttons and positions follow the age of the last answer
     busy = true;
     ask({ action: 'status', from: 'window' }).then(function (raw) {
@@ -3913,14 +4000,15 @@
       return d;
     }
     // The paths the tool centre follows. side: 'outside' (tool stays outside the shapes), 'inside', or 'on'.
-    //   paths: the kept closed outlines (mm). radius: tool radius (mm). Returns [{ pts, closed, material: 'left' }]
-    //   with each loop turned so the tool climbs (material on the left of the travel, clockwise spindle)
-    //   or not (opt.climb === false).
+    //   paths: the kept closed outlines (mm). radius: tool radius (mm). Returns [{ pts, closed, material }]
+    //   with each loop turned so the tool climbs: with a clockwise spindle (M3) the edge that stays is on the
+    //   right of the travel, so a part is cut round clockwise and a hole anticlockwise. Or the other way
+    //   round (opt.climb === false).
     function toolLoops(paths, side, radius, opt) {
       opt = opt || {};
       var closed = paths.filter(function (p) { return p.closed && p.pts.length >= 3; }), i, j;
       if (!closed.length) return [];
-      if (side === 'on' || !(radius > 0)) return orient(closed.map(function (p) { return { pts: p.pts.slice(), closed: true }; }), closed, opt.climb !== false);
+      if (side === 'on' || !(radius > 0)) return orient(closed.map(function (p) { return { pts: p.pts.slice(), closed: true }; }), closed, opt.climb !== false, 'on', 0.05);
       // The shapes as a grid (even-odd: a hole is a hole), then the distance from their edge.
       var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (i = 0; i < closed.length; i++) for (j = 0; j < closed[i].pts.length; j++) {
@@ -3949,7 +4037,7 @@
         pts = simplify(pts, opt.tol || Math.max(0.005, cell * 0.25), true);
         if (pts.length >= 3 && Math.abs(area(pts)) > sq(cell) * 4) out.push({ pts: pts, closed: true });
       }
-      return orient(out, closed, opt.climb !== false);
+      return orient(out, closed, opt.climb !== false, side, radius + cell * 3);
     }
     function fillPolys(mask, gw, gh, polys, x0, y0, cell) {
       for (var j = 0; j < gh; j++) {
@@ -3969,25 +4057,33 @@
     }
     // Even-odd: is x, y inside the shapes?
     function inShapes(polys, x, y) { var c = false; for (var i = 0; i < polys.length; i++) if (inside(polys[i].pts, x, y)) c = !c; return c; }
-    // Turns each loop so the material (the shapes) is on the left (climb) or on the right.
-    function orient(loops, shapes, climb) {
+    // Turns each loop so the edge that stays is on the right of the travel (climb) or on the left.
+    //   reach: how far beside the path to look for it: just past the edge, which is a tool radius away.
+    function orient(loops, shapes, climb, side, reach) {
       for (var i = 0; i < loops.length; i++) {
-        var pts = loops[i].pts;
-        // A point just to the left of the first stretch: inside the shapes or not?
-        var a = pts[0], b = pts[1], len = Math.sqrt(sq(b[0] - a[0]) + sq(b[1] - a[1])) || 1, e = Math.min(0.05, len * 0.25);
-        var mx = (a[0] + b[0]) / 2 - (b[1] - a[1]) / len * e, my = (a[1] + b[1]) / 2 + (b[0] - a[0]) / len * e;
-        var leftIsShape = inShapes(shapes, mx, my);
-        // For "on the line" the left is the shape on one side or the other: fine either way.
-        if (leftIsShape !== climb) loops[i].pts = pts.slice().reverse();
+        var pts = loops[i].pts, n = pts.length, left = 0, right = 0, step = Math.max(1, Math.floor(n / 200));
+        // Looked at along the whole loop: in a narrow place the far side can be part of the shape too.
+        for (var k = 0; k < n; k += step) {
+          var a = pts[k], b = pts[(k + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(sq(dx) + sq(dy));
+          if (!(len > 0)) continue;
+          var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, ex = -dy / len * reach, ey = dx / len * reach;
+          // Cut inside, what stays is what lies round the shape.
+          var l = inShapes(shapes, mx + ex, my + ey) !== (side === 'inside'), r = inShapes(shapes, mx - ex, my - ey) !== (side === 'inside');
+          if (l && !r) left += len; else if (r && !l) right += len;
+        }
+        // (In a slot hardly wider than the tool both sides can look the same. Then the loop stays as contours() made it,
+        // which is with the edge on the right.)
+        if ((right >= left) !== climb) loops[i].pts = pts.slice().reverse();
         loops[i].ccw = area(loops[i].pts) > 0;
-        loops[i].material = climb ? 'left' : 'right';
+        loops[i].material = climb ? 'right' : 'left';
       }
       return loops;
     }
   
     // A profile cut as G-code. loops: from toolLoops (mm, crosshair frame); shift: add to every point to get
     // work coordinates. opt: { depth, step, feed, plunge, safe, rpm, tabs, tabW, tabH, tool, side, name }.
-    // Returns { text, lines, length } or { error }.
+    // Returns { text, lines, length, tabs: { asked, fewer, none } } (how many paths are too short for all the
+    // tabs, or for any) or { error }.
     function profileGcode(loops, shift, opt) {
       if (!loops.length) return { error: 'There is nothing to cut.' };
       var depth = +opt.depth, step = +opt.step, feed = +opt.feed, plunge = +opt.plunge, safe = +opt.safe;
@@ -3997,10 +4093,14 @@
       if (!(safe > 0 && safe <= 100)) return { error: 'The safe height has to be between 0 and 100 mm.' };
       var tabs = Math.max(0, Math.min(12, opt.tabs | 0)), tabW = +opt.tabW || 0, tabH = Math.min(+opt.tabH || 0, depth), tool = +opt.tool || 0;
       var passes = Math.ceil(depth / step - 1e-9), L = [], i, k, total = 0;
+      var wantTabs = tabs > 0 && tabH > 0 && tabW > 0 && opt.side !== 'on', fewer = 0, none = 0;
+      // A tab and the gap after it take twice the tab's span, so a short path gets as many as fit on it.
+      function tabsOn(len) { return wantTabs ? Math.min(tabs, Math.floor(len / ((tabW + tool) * 2))) : 0; }
+      if (wantTabs) loops.forEach(function (l) { if (l.closed === false) return; var n = tabsOn(pathLength(l.pts, true)); if (!n) none++; else if (n < tabs) fewer++; });
       function f3(v) { var s = (Math.round(v * 1000) / 1000).toFixed(3); return s === '-0.000' ? '0.000' : s; }
       L.push('(' + (opt.name || 'Spindle Camera trace') + ')');
       L.push('(' + loops.length + ' path' + (loops.length === 1 ? '' : 's') + ', ' + (opt.side || 'on') + ' the line, tool ' + f3(tool) + ' mm, depth ' + f3(depth) + ' mm in ' + passes + ' pass' + (passes === 1 ? '' : 'es') +
-        (tabs && tabH > 0 ? ', ' + tabs + ' tabs ' + f3(tabW) + ' x ' + f3(tabH) + ' mm' : '') + ')');
+        (wantTabs ? ', ' + tabs + ' tabs ' + f3(tabW) + ' x ' + f3(tabH) + ' mm' + (fewer ? ', fewer on ' + fewer + ' short path' + (fewer === 1 ? '' : 's') : '') + (none ? ', none on ' + none + ' path' + (none === 1 ? '' : 's') + ' too short for a tab' : '') : '') + ')');
       L.push('(Work coordinates: Z0 is the top of the material. Check it in the preview before you run it.)');
       L.push('G21 G90 G17');
       L.push('G0 Z' + f3(safe));
@@ -4011,11 +4111,8 @@
         var pts = order[o].l.pts.map(function (p) { return [p[0] + shift[0], p[1] + shift[1]]; }), closed = order[o].l.closed !== false;
         var ring = closed ? pts.concat([pts[0]]) : pts, len = pathLength(pts, closed);
         // Tabs: equal stretches along the loop, measured from the start.
-        var tabSpans = [];
-        if (closed && tabs > 0 && tabH > 0 && tabW > 0 && opt.side !== 'on') {
-          var span = tabW + tool;
-          if (len > tabs * span * 2) for (k = 0; k < tabs; k++) { var c = (k + 0.5) * len / tabs; tabSpans.push([c - span / 2, c + span / 2]); }
-        }
+        var tabSpans = [], span = tabW + tool, nt = closed ? tabsOn(len) : 0;
+        for (k = 0; k < nt; k++) { var c = (k + 0.5) * len / nt; tabSpans.push([c - span / 2, c + span / 2]); }
         L.push('G0 X' + f3(ring[0][0]) + ' Y' + f3(ring[0][1]));
         L.push('G0 Z1.000');
         for (var pz = 1; pz <= passes; pz++) {
@@ -4047,7 +4144,7 @@
       }
       if (opt.rpm > 0) L.push('M5');
       L.push('M30');
-      return { text: L.join('\n') + '\n', lines: L.length, length: total };
+      return { text: L.join('\n') + '\n', lines: L.length, length: total, tabs: { asked: wantTabs ? tabs : 0, fewer: fewer, none: none } };
     }
   
     // ---- files for CAD -------------------------------------------------------------------------
@@ -4138,7 +4235,7 @@
       var left = stripped.replace(/([A-Za-z])([-+]?(?:\d+\.?\d*|\.\d+))/g, '');
       if (left.length && !/^%?$/.test(left) && !bad) bad = 'something that is not a G-code word: ' + left.substring(0, 12);
       while ((m = re.exec(code)) !== null) words.push({ k: m[1].toUpperCase(), v: parseFloat(m[2]), raw: m[2] });
-      return { words: words, bad: bad };
+      return { words: words, bad: bad, axes: /[XYIJ]/i.test(stripped) };
     }
     function fmtN(v, inch) { var d = inch ? 4 : 3, s = (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d); return /^-0\.0+$/.test(s) ? s.substring(1) : s; }
   
@@ -4151,7 +4248,8 @@
       var before = box(), after = box();
       for (var n = 0; n < lines.length; n++) {
         var line = lines[n], gw = gwords(line);
-        if (!gw.words.length) { out.push(line); continue; }
+        // X#1 Y#2 has no word this can read, but it is a move all the same.
+        if (!gw.words.length && !(gw.bad && gw.axes)) { out.push(line); continue; }
         if (gw.bad) return { error: 'Line ' + (n + 1) + ' uses ' + gw.bad + ', so the program cannot be turned safely.', line: n + 1 };
         var w = gw.words, i, has = {}, g53 = false, nonModal = false;
         for (i = 0; i < w.length; i++) {
@@ -4205,6 +4303,14 @@
         changed++;
       }
       return { text: out.join('\n'), changed: changed, bounds: { before: before.get(), after: after.get() } };
+    }
+    // The work offsets a program names, other than G54 (which is the active one unless somebody changed it).
+    function otherOffsets(text) {
+      var found = [];
+      String(text).split(/\r?\n/).forEach(function (line) {
+        gwords(line).words.forEach(function (w) { if (w.k === 'G' && w.v >= 54.5 && w.v < 60) { var n = 'G' + w.raw.replace(/^0+/, ''); if (found.indexOf(n) < 0) found.push(n); } });
+      });
+      return found;
     }
     function box() {
       var b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -4334,7 +4440,7 @@
       for (var k = 0; k < corners.length && out.length < max; k++) out.push(corners[k]);
       return out.slice(0, max);
     }
-    return {programMarks: programMarks, flipCorner: flipCorner, tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
+    return {otherOffsets: otherOffsets, programMarks: programMarks, flipCorner: flipCorner, tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
   })();
   /* ---- vision end ---- */
 
@@ -4344,7 +4450,7 @@
   var vis = {
     on: false, pane: 'find', tool: 'point', res: null, meas: [], tags: [], tagSel: -1, tagKeep: false, tagBusy: false, tagAt: 0,
     trace: { step: 1, mode: 'one', c1: null, c2: null, map: null, paths: [], level: null, busy: false, stop: false, loops: null, show: false, mapAt: null },
-    align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], show: false, lines: null, marks: null, next: 0, view: null,
+    align: { text: null, name: '', mode: 'two', d: [[0, 0], [100, 0]], dAng: 0, a: [null, null], aAng: null, src: ['', ''], kind: ['', ''], show: false, lines: null, marks: null, next: 0, view: null,
       flip: { side: 'lr', ref: 'bl', datum: 'bl', w: 0, h: 0, check: 'none', checkFor: '' } },
     cal: { busy: false, stop: false },
     busy: '', drawKey: ''
@@ -4357,7 +4463,9 @@
 
   function lensOk() { return !!cfg.lens; }
   function mpos() { return st && st.machine && st.machine.mpos ? st.machine.mpos : null; }
-  function wco() { return st && st.machine && st.machine.wco ? st.machine.wco : { x: 0, y: 0, z: 0 }; }
+  // The work zero, or null when it is not known now: no machine connected, or no fresh answer. Never a guess.
+  var NO_WCO = 'The work zero is not known now: connect the machine first.';
+  function wco() { return st && Date.now() - stAt <= 2000 && st.machine && st.machine.connected && st.machine.wco ? st.machine.wco : null; }
   function vScale() {
     var m = mpos();
     if (!cfg.lens || !m) return 1;
@@ -4373,7 +4481,7 @@
   }
   // Where the tool stands to be over point P (machine coordinates of the crosshair), and P in work coordinates.
   function toolAt(P) { return cfg.offset ? [P[0] - cfg.offset.x, P[1] - cfg.offset.y] : null; }
-  function workOf(P) { var t = toolAt(P), w = wco(); return t ? [t[0] - w.x, t[1] - w.y] : null; }
+  function workOf(P) { var t = toolAt(P), w = wco(); return t && w ? [t[0] - w.x, t[1] - w.y] : null; }
   function svEsc(t) { return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function deg(v) { return (Math.round(v * 1000) / 1000).toFixed(3) + '°'; }
 
@@ -4453,16 +4561,24 @@
     });
   }
   // Jog to machine X/Y and wait until it has stopped there.
+  //   Arrived is: within 0.01 mm, or standing still close by. A machine with coarse steps never reports the
+  //   exact place, and what is measured uses the place it reports, not the place it was sent to.
+  var SV_NEAR_MM = 0.15, SV_STILL_MS = 900;
+  function gone() { return closed || !document.body.contains(root); }
   function goTo(P, why) {
+    if (gone()) return Promise.reject(new Error('The window was closed.'));
     return ask({ action: 'goto', why: why, to: { x: P[0], y: P[1] } }).then(function (r) {
       if (!r || !r.ok) throw new Error(r && r.error ? r.error : 'ncSender refused the move.');
-      var t0 = Date.now();
+      var t0 = Date.now(), last = null, since = t0;
       return new Promise(function (resolve, reject) {
         (function poll() {
-          if (closed) { reject(new Error('The window was closed.')); return; }
+          if (gone()) { reject(new Error('The window was closed.')); return; }
           freshStatus().then(function (s) {
             var m = s.machine && s.machine.mpos;
             if (m && still(s) && Math.abs(m.x - P[0]) < 0.01 && Math.abs(m.y - P[1]) < 0.01) { setTimeout(resolve, SV_SETTLE_MS); return; }
+            if (!m || !still(s) || !last || m.x !== last.x || m.y !== last.y) since = Date.now();
+            last = m && still(s) ? { x: m.x, y: m.y } : null;
+            if (last && Date.now() - since >= SV_STILL_MS && Math.abs(m.x - P[0]) < SV_NEAR_MM && Math.abs(m.y - P[1]) < SV_NEAR_MM) { resolve(); return; }
             if (s.machine && /^(Alarm|Hold|Door)/.test(s.machine.status)) { reject(new Error('The machine stopped: ' + s.machine.status + '.')); return; }
             if (Date.now() - t0 > SV_ARRIVE_MS) { reject(new Error('The machine did not arrive. Nothing more is moved.')); return; }
             setTimeout(poll, 150);
@@ -4612,7 +4728,7 @@
   });
   $('sv-use').addEventListener('click', function () {
     var r = vis.res;
-    if (r) useForAlign(onePoint(), r.kind === 'corner' || r.kind === 'edge' ? r.angle : null, resTitle(r));
+    if (r) useForAlign(onePoint(), r.kind === 'corner' || r.kind === 'edge' ? r.angle : null, resTitle(r), r.kind);
   });
 
   // ---- Tags ----------------------------------------------------------------------------------------
@@ -4628,7 +4744,7 @@
         var ctr = SCV.pixToMm(cfg.lens, t.center[0], t.center[1], sc), side = 0, i;
         for (i = 0; i < 4; i++) side += Math.sqrt(Math.pow(c[(i + 1) % 4][0] - c[i][0], 2) + Math.pow(c[(i + 1) % 4][1] - c[i][1], 2));
         // A tag's angle: its top edge, left to right, in machine X/Y.
-        return { id: t.id, P: [m.x + ctr[0], m.y + ctr[1]], corners: c, side: side / 4, angle: Math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]) * 180 / Math.PI, z: shot.m.z };
+        return { id: t.id, P: [m.x + ctr[0], m.y + ctr[1]], corners: c, side: side / 4, angle: Math.atan2(c[1][1] - c[0][1], c[1][0] - c[0][0]) * 180 / Math.PI, z: shot.m.z, sc: sc };
       }).sort(function (a, b) { return a.id - b.id; });
       if (vis.tagSel >= vis.tags.length) vis.tagSel = vis.tags.length ? 0 : -1;
       if (vis.tagSel < 0 && vis.tags.length) vis.tagSel = 0;
@@ -4644,7 +4760,7 @@
   function tagHeight(t) {
     var L = cfg.lens;
     if (!L || !L.d0 || !L.tag || Math.abs(L.tag - cfg.vision.tagSize) > cfg.vision.tagSize * 0.05) return null;
-    var s0 = SCV.heightScale(L, t.z, 0), sNow = vScale(), seen = t.side / sNow * s0;   // its size as if it lay on the calibration surface
+    var s0 = SCV.heightScale(L, t.z, 0), seen = t.side / t.sc * s0;   // its size as if it lay on the calibration surface
     var dist = L.d0 + (t.z - L.z0);
     return dist - dist * L.tag / seen;
   }
@@ -4661,12 +4777,14 @@
   function selTag() { return vis.tagSel >= 0 ? vis.tags[vis.tagSel] : null; }
   $('sv-tag-zero').addEventListener('click', function () { var t = selTag(); if (t) visZeroAt(t.P, 'tag ' + t.id); });
   $('sv-tag-cross').addEventListener('click', function () { var t = selTag(); if (t) goPrompt(t.P, 'crosshair'); });
-  $('sv-tag-use').addEventListener('click', function () { var t = selTag(); if (t) useForAlign(t.P, t.angle, 'tag ' + t.id); });
+  $('sv-tag-use').addEventListener('click', function () { var t = selTag(); if (t) useForAlign(t.P, t.angle, 'tag ' + t.id, 'tag'); });
   $('sv-tag-surface').addEventListener('click', function () {
     var t = selTag(), hgt = t ? tagHeight(t) : null;
     if (hgt === null) return;
     cfg.vision.surface = Math.round(hgt * 100) / 100;
     saveSoon(); renderVision();
+    // The list was measured with the old height: look again, so its places and sizes use the new one.
+    lookTags(true);
     say('Work surface set to ' + fmt(cfg.vision.surface) + ' mm above the calibration sheet. Sizes now use it.', 'good');
   });
   function renderTags() {
@@ -4677,7 +4795,7 @@
       var w = workOf(t.P), at = w ? fmt(w[0]) + ', ' + fmt(w[1]) : fmt(t.P[0]) + ', ' + fmt(t.P[1]);
       return '<tr data-i="' + i + '"' + (i === vis.tagSel ? ' class="sv-sel"' : '') + '><td>#' + t.id + '</td><td>' + at + '</td><td>' + deg(t.angle) + '</td></tr>';
     });
-    setHtml($('sv-tag-list'), rows.length ? '<tr><th>Tag</th><th>' + (cfg.offset ? 'Work X, Y' : 'Crosshair X, Y') + '</th><th>Angle</th></tr>' + rows.join('') : '');
+    setHtml($('sv-tag-list'), rows.length ? '<tr><th>Tag</th><th>' + (cfg.offset && wco() ? 'Work X, Y' : 'Crosshair X, Y') + '</th><th>Angle</th></tr>' + rows.join('') : '');
     var note = '';
     if (vis.tags.length >= 2) {
       var a = vis.tags[0], b = vis.tags[1], dx = b.P[0] - a.P[0], dy = b.P[1] - a.P[1];
@@ -4722,7 +4840,7 @@
     if (!s.ok) { say(s.why, 'err'); return; }
     confirmBox('Calibrate the picture? The machine moves in X and Y only, about 30 short moves round here, and comes back. Z does not move: make sure nothing is in the way.', 'Calibrate', runCalibration);
   });
-  $('sv-cal-stop').addEventListener('click', function () { vis.cal.stop = true; vis.trace.stop = true; say('Stopping after this picture …'); });
+  ['sv-cal-stop', 'sv-trace-stop'].forEach(function (id) { $(id).addEventListener('click', function () { vis.cal.stop = true; vis.trace.stop = true; say('Stopping after this picture …'); }); });
   function tagCentre(t) { return [(t.corners[0][0] + t.corners[1][0] + t.corners[2][0] + t.corners[3][0]) / 4, (t.corners[0][1] + t.corners[1][1] + t.corners[2][1] + t.corners[3][1]) / 4]; }
   function runCalibration() {
     var start = null, id = null, obs = [], w = 0, h = 0, plan = [], i = 0, pics = [];
@@ -4903,9 +5021,10 @@
     while ((box[2] - box[0]) / cell * (box[3] - box[1]) / cell > 20e6) cell *= 1.25;
     mos = SCV.mosaic(box[0], box[1], box[2], box[3], cell);
     if (!mos) { say('That area is too large.', 'err'); return; }
-    t.busy = true; t.stop = false; t.map = null; t.paths = []; t.loops = null; t.show = false; bar('sv-trace-bar', 0); renderVision();
+    t.busy = true; t.many = points.length > 1; t.stop = false; t.map = null; t.paths = []; t.loops = null; t.show = false; bar('sv-trace-bar', 0); renderVision();
     var multi = points.length > 1;
     (function next() {
+      if (gone()) return Promise.reject(new Error('The window was closed.'));
       if (t.stop) return Promise.reject(new Error('Stopped.'));
       if (i >= points.length) return Promise.resolve();
       var P = points[i++];
@@ -5028,7 +5147,10 @@
   $('sv-c-climb').addEventListener('change', function () { cfg.vision.cut.climb = this.checked; vis.trace.loops = null; saveSoon(); renderVision(); });
   segClick('sv-side', 'data-side', function (s) { cfg.vision.cut.side = s; vis.trace.loops = null; saveSoon(); renderVision(); });
   function kept() { return vis.trace.paths.filter(function (p) { return p.keep; }); }
-  function workShift() { var w = wco(); return cfg.offset ? [-cfg.offset.x - w.x, -cfg.offset.y - w.y] : [-w.x, -w.y]; }
+  function workShift() { var w = wco(); return !w ? null : cfg.offset ? [-cfg.offset.x - w.x, -cfg.offset.y - w.y] : [-w.x, -w.y]; }
+  // For the files: work coordinates, or the machine's own when the work zero is not known. The message says which.
+  function fileShift() { return workShift() || (cfg.offset ? [-cfg.offset.x, -cfg.offset.y] : [0, 0]); }
+  function fileFrame() { return (wco() ? 'in work coordinates' : 'in machine coordinates, because the work zero is not known now') + (cfg.offset ? '' : ' of the crosshair (the camera offset is not calibrated)'); }
   function makeLoops() {
     var c = cfg.vision.cut, k = kept();
     var loops = SCV.toolLoops(k.filter(function (p) { return p.closed; }), c.side, c.side === 'on' ? 0 : c.tool / 2 + c.leave, { climb: c.climb });
@@ -5039,18 +5161,32 @@
   }
   $('sv-cut-show').addEventListener('click', function () { var t = vis.trace; if (!t.loops) makeLoops(); t.show = !t.show; renderVision(); });
   function stamp() { var d = new Date(); function z(n) { return (n < 10 ? '0' : '') + n; } return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
-  $('sv-dxf').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.dxf', SCV.dxf(k, workShift()), 'application/dxf'); say('DXF saved, in work coordinates' + (cfg.offset ? '' : ' of the crosshair (the camera offset is not calibrated)') + '.', 'good'); });
-  $('sv-svg').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.svg', SCV.svg(k, workShift()), 'image/svg+xml'); say('SVG saved, in millimetres.', 'good'); });
+  $('sv-dxf').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.dxf', SCV.dxf(k, fileShift()), 'application/dxf'); say('DXF saved, ' + fileFrame() + '.', 'good'); });
+  $('sv-svg').addEventListener('click', function () { var k = kept(); if (!k.length) { say('No outline is kept.', 'err'); return; } downloadText('trace-' + stamp() + '.svg', SCV.svg(k, fileShift()), 'image/svg+xml'); say('SVG saved, in millimetres, ' + fileFrame() + '.', 'good'); });
   $('sv-cut-load').addEventListener('click', function () {
     if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab), so the tool cuts where the camera saw.', 'err'); return; }
     var loops = vis.trace.loops || makeLoops(), c = cfg.vision.cut;
     if (loops.error) { say(loops.error, 'err'); return; }
-    var g = SCV.profileGcode(loops, workShift(), { depth: c.depth, step: c.step, feed: c.feed, plunge: c.plunge, safe: c.safe, rpm: c.rpm, tabs: c.tabs, tabW: c.tabW, tabH: c.tabH, tool: c.tool, side: c.side, name: 'Spindle Camera trace ' + stamp() });
+    var shift = workShift();
+    if (!shift) { say(NO_WCO, 'err'); return; }
+    var g = SCV.profileGcode(loops, shift, { depth: c.depth, step: c.step, feed: c.feed, plunge: c.plunge, safe: c.safe, rpm: c.rpm, tabs: c.tabs, tabW: c.tabW, tabH: c.tabH, tool: c.tool, side: c.side, name: 'Spindle Camera trace ' + stamp() });
     if (g.error) { say(g.error, 'err'); return; }
-    confirmBox('Load this cut into ncSender (' + loops.length + ' path' + (loops.length === 1 ? '' : 's') + ', ' + fmt(c.depth) + ' mm deep)? It replaces the loaded program. Nothing runs until you start it: check it in ncSender first.', 'Load', function () {
+    var warn = '', off = kept().filter(function (p) { return p.cut; }).length;
+    if (off) warn += (off === 1 ? 'One outline runs' : off + ' outlines run') + ' off the edge of the picture, so the cut follows the edge of the picture there, not the part. ';
+    if (g.tabs.none) warn += (g.tabs.none === 1 ? 'One path is' : g.tabs.none + ' paths are') + ' too short for a tab, so that piece comes loose. ';
+    if (g.tabs.fewer) warn += (g.tabs.fewer === 1 ? 'One path is' : g.tabs.fewer + ' paths are') + ' too short for all ' + g.tabs.asked + ' tabs and gets fewer. ';
+    confirmBox(warn + 'Load this cut into ncSender (' + loops.length + ' path' + (loops.length === 1 ? '' : 's') + ', ' + fmt(c.depth) + ' mm deep)? It replaces the loaded program. Nothing runs until you start it: check it in ncSender first.', warn ? 'Load anyway' : 'Load', function () {
+      if (!sameZero(shift)) return;
       loadProgram(g.text, 'Spindle Camera trace ' + stamp() + '.nc');
     });
   });
+  // The work zero can be set somewhere else while the question is open; the program was made for the old one.
+  function sameZero(shift) {
+    var now = workShift();
+    if (now && Math.abs(now[0] - shift[0]) < 0.0015 && Math.abs(now[1] - shift[1]) < 0.0015) return true;
+    say(now ? 'The work zero has changed since you pressed Load, so nothing was loaded. Press Load again.' : NO_WCO, 'err');
+    return false;
+  }
   // Hands a program to ncSender as the loaded job, unless a job is running.
   function loadProgram(text, name) {
     say('Loading …');
@@ -5083,6 +5219,7 @@
     $('sv-trace-go').textContent = t.mode === 'one' ? 'Take the picture' : 'Take the pictures';
     var s = steady();
     $('sv-trace-go').disabled = t.busy || vis.cal.busy || !cfg.lens || !s.ok || (t.mode === 'area' && !tracePlan());
+    $('sv-trace-stop').hidden = !t.busy || t.many !== true;
     $('sv-corner1').disabled = $('sv-corner2').disabled = !mpos() || t.busy;
     segPick('sv-dark', 'data-dark', cfg.vision.dark ? '1' : '0');
     if (t.level !== null && document.activeElement !== $('sv-level')) { $('sv-level').value = String(Math.round(t.level - 0.5)); $('sv-level-text').textContent = String(Math.round(t.level - 0.5)); }
@@ -5096,23 +5233,23 @@
     var closedKept = k.filter(function (p) { return p.closed; }).length;
     $('sv-cut-note').textContent = !k.length ? 'Keep at least one outline (step 2).' : c.side !== 'on' && !closedKept ? 'Outside and inside need a closed outline; open lines can only be cut on the line.'
       : (c.side === 'outside' ? 'The tool stays outside the kept outlines (holes are cut from inside).' : c.side === 'inside' ? 'The tool stays inside the kept outlines.' : 'The tool centre runs on the lines.') +
-        (c.leave ? ' ' + fmt(Math.abs(c.leave)) + ' mm ' + (c.leave > 0 ? 'more' : 'less') + ' is left on.' : '') + ' Sharp corners in the picture come out slightly rounded.';
+        (c.leave ? ' ' + fmt(Math.abs(c.leave)) + ' mm ' + (c.leave > 0 ? 'more' : 'less') + ' is left on.' : '') + ' Sharp corners in the picture come out slightly rounded.' + (cfg.offset && !wco() ? ' ' + NO_WCO : '');
     $('sv-cut-show').textContent = t.show ? 'Hide the toolpath' : 'Show the toolpath';
-    $('sv-cut-load').disabled = !k.length || !cfg.offset;
+    $('sv-cut-load').disabled = !k.length || !cfg.offset || !wco();
     $('sv-dxf').disabled = $('sv-svg').disabled = !k.length;
     if (t.step === 2 || t.step === 3) drawPreview();
   }
 
   // ---- Align ---------------------------------------------------------------------------------------
   segClick('sv-align-mode', 'data-mode', function (m) { vis.align.mode = m; vis.align.show = false; renderVision(); });
-  function useForAlign(P, angle, words) {
+  function useForAlign(P, angle, words, kind) {
     var a = vis.align;
     if (!cfg.offset) { say('Calibrate the camera offset first (Camera page, Calibrate tab).', 'err'); return; }
     var single = a.mode === 'one' || a.mode === 'flip';
+    if (a.mode === 'flip' && kind !== 'corner') { say('Two-sided work is lined up on a corner of the material, so this cannot be used for it. Choose Corner under Find and click the corner.', 'err'); return; }
     var slot = single ? 0 : (!a.a[0] ? 0 : !a.a[1] ? 1 : 1);
-    a.a[slot] = P.slice(); a.src[slot] = words;
-    if (single && angle !== null && angle !== undefined) a.aAng = angle;
-    if (single && (angle === null || angle === undefined)) a.aAng = null;
+    a.a[slot] = P.slice(); a.src[slot] = words; a.kind[slot] = kind || '';
+    if (slot === 0) a.aAng = angle === undefined ? null : angle;       // the angle belongs to the first point, in every mode
     a.show = false;
     say((single ? 'Reference' : 'Reference ' + (slot + 1)) + ' set from the ' + words + '. See the Align tab.', 'good');
     renderVision();
@@ -5152,11 +5289,13 @@
     say('Calibrate the camera offset again (Camera page, Calibrate tab), then check once more.', 'err'); renderVision();
   });
   var CORNER_NAME = { bl: 'front left', br: 'front right', tl: 'back left', tr: 'back right' };
-  segClick('sv-flip-side', 'data-side', function (v) { vis.align.flip.side = v; vis.align.a[0] = null; vis.align.src[0] = ''; vis.align.aAng = null; vis.align.show = false; renderVision(); });
+  segClick('sv-flip-side', 'data-side', function (v) { vis.align.flip.side = v; forgetCorner(); renderVision(); });
+  // Another side or another reference corner: the corner measured before is not the one that is asked for now.
+  function forgetCorner() { var a = vis.align; a.a[0] = null; a.src[0] = ''; a.kind[0] = ''; a.aAng = null; a.show = false; }
   ['ref', 'datum', 'w', 'h'].forEach(function (k) {
     $('sv-flip-' + k).addEventListener('change', function () {
       var f = vis.align.flip, v = this.value;
-      if (k === 'w' || k === 'h') { v = parseFloat(v); f[k] = isFinite(v) && v > 0 ? v : 0; } else f[k] = v;
+      if (k === 'w' || k === 'h') { v = parseFloat(v); f[k] = isFinite(v) && v > 0 ? v : 0; } else { if (k === 'ref' && f.ref !== v) forgetCorner(); f[k] = v; }
       vis.align.show = false; renderVision();
     });
   });
@@ -5243,6 +5382,7 @@
   function alignNow() {
     var a = vis.align;
     if (!cfg.offset) return { error: 'Calibrate the camera offset first.' };
+    if (!wco()) return { error: NO_WCO };
     if (a.mode === 'two') {
       if (!a.a[0] || !a.a[1]) return { error: 'Set both measured points: find them under Find or Tags and press Use for Align.' };
       return SCV.alignTwo(a.d, [workOf(a.a[0]), workOf(a.a[1])]);
@@ -5250,7 +5390,7 @@
     if (a.mode === 'flip') {
       var fc = SCV.flipCorner(a.flip);
       if (fc.error) return { error: fc.error };
-      if (!a.a[0]) return { error: 'Measure the ' + CORNER_NAME[fc.now] + ' corner: Find, Corner, click it in the picture, then Use for Align.' };
+      if (!a.a[0] || a.kind[0] !== 'corner') return { error: 'Measure the ' + CORNER_NAME[fc.now] + ' corner: Find, Corner, click it in the picture, then Use for Align.' };
       if (a.aAng === null) return { error: 'The measured point has no angle. Use Corner under Find.' };
       return SCV.alignOne([fc.x, fc.y], 0, workOf(a.a[0]), a.aAng);
     }
@@ -5270,7 +5410,7 @@
     var b = ev.target && ev.target.closest ? ev.target.closest('button[data-clear]') : null;
     if (!b) return;
     var i = parseInt(b.getAttribute('data-clear'), 10);
-    vis.align.a[i] = null; vis.align.src[i] = ''; if (vis.align.mode !== 'two') vis.align.aAng = null; vis.align.show = false;
+    vis.align.a[i] = null; vis.align.src[i] = ''; vis.align.kind[i] = ''; if (i === 0) vis.align.aAng = null; vis.align.show = false;
     renderVision();
   });
   $('sv-align-show').addEventListener('click', function () { vis.align.show = !vis.align.show; renderVision(); });
@@ -5278,17 +5418,18 @@
     var a = vis.align, r = alignNow();
     if (!a.text) { say('Get the loaded program first.', 'err'); return; }
     if (r.error) { say(r.error, 'err'); return; }
-    var out = SCV.moveProgram(a.text, r);
+    var shift = workShift(), out = SCV.moveProgram(a.text, r);
     if (out.error) { say(out.error, 'err'); return; }
     var head = '(Aligned by Spindle Camera ' + stamp() + ': turned ' + (Math.round(r.rot * 1000) / 1000) + ' deg about X0 Y0, then moved X ' + fmt(r.tx) + ' Y ' + fmt(r.ty) + ')\n';
     var nm = a.name.replace(/(\.[A-Za-z0-9]{1,5})?$/, function (ext) { return ' (aligned)' + (ext || '.nc'); });
-    var warn = '';
+    var warn = '', other = SCV.otherOffsets(a.text);
+    if (other.length) warn = 'This program uses ' + other.join(' and ') + '. The points were measured from the work zero that is active now, so ' + (other.length === 1 ? 'that has to be the active one' : 'all of them have to be the same') + '. ';
     if (a.mode === 'flip') {
       var chk = flipCheck();
       if (chk === 'off') { say('The camera offset check failed. Calibrate the camera offset again (Camera page, Calibrate tab) and check it before you load a side.', 'err'); return; }
-      if (chk !== 'ok') warn = 'The camera offset has not been checked yet (Camera offset check above). On two-sided work an offset that is 0.2 mm off makes the sides miss each other by 0.4 mm. ';
+      if (chk !== 'ok') warn += 'The camera offset has not been checked yet (Camera offset check above). On two-sided work an offset that is 0.2 mm off makes the sides miss each other by 0.4 mm. ';
     }
-    confirmBox(warn + 'Load the program turned ' + deg(r.rot) + ' and moved X ' + signed(r.tx) + ', Y ' + signed(r.ty) + ' mm into ncSender? It replaces the loaded program. Check it in ncSender first.', warn ? 'Load anyway' : 'Load', function () { loadProgram(head + out.text, nm); });
+    confirmBox(warn + 'Load the program turned ' + deg(r.rot) + ' and moved X ' + signed(r.tx) + ', Y ' + signed(r.ty) + ' mm into ncSender? It replaces the loaded program. Check it in ncSender first.', warn ? 'Load anyway' : 'Load', function () { if (sameZero(shift)) loadProgram(head + out.text, nm); });
   });
   function renderAlign() {
     var a = vis.align, html = '', i;
@@ -5343,7 +5484,7 @@
     var svg = $('sc-vis'), G = viewGeom(), m = mpos();
     if (!vis.on || !G || !cfg.lens || !m) { if (svg.innerHTML) svg.innerHTML = ''; vis.drawKey = ''; return; }
     var sc = vScale(), t = vis.trace, a = vis.align;
-    var key = [G.W, G.H, G.nw, cfg.rotate, cfg.zoom, cfg.flipH, cfg.flipV, m.x, m.y, sc, vis.pane, vis.res ? JSON.stringify(vis.res.P) + vis.meas.length : '', vis.tagAt, vis.tagSel, t.mapAt, t.paths.length, kept().length, t.show && !!t.loops, a.show, JSON.stringify(a.a), a.d.join(), a.dAng, a.aAng, wco().x, wco().y].join('|');
+    var key = [G.W, G.H, G.nw, cfg.rotate, cfg.zoom, cfg.flipH, cfg.flipV, m.x, m.y, sc, vis.pane, vis.res ? JSON.stringify(vis.res.P) + vis.meas.length : '', vis.tagAt, vis.tagSel, t.mapAt, t.paths.length, kept().length, t.show && !!t.loops, a.show, JSON.stringify(a.a), a.d.join(), a.dAng, a.aAng, wco() ? wco().x + ',' + wco().y : ''].join('|');
     if (key === vis.drawKey) return;
     vis.drawKey = key;
     var parts = [];

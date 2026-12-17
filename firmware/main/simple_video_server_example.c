@@ -297,46 +297,61 @@ static esp_err_t capture_video_image(httpd_req_t *req, web_cam_video_t *video, b
     return ret;
 }
 
+/* ---- snapshot begin ---- */
 static esp_err_t capture_video_image_on(httpd_req_t *req, web_cam_video_t *video, bool is_jpeg)
 {
-    esp_err_t ret;
+    esp_err_t ret = ESP_OK;
     struct v4l2_buffer buf;
     const char *type_str = is_jpeg ? "JPEG" : "binary";
-    uint32_t jpeg_encoded_size;
+    uint8_t *copy = NULL;
+    uint32_t size = 0;
 
     memset(&buf, 0, sizeof(buf));
     buf.type   = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     buf.memory = V4L2_MEMORY_MMAP;
     ESP_RETURN_ON_ERROR(ioctl(video->fd, VIDIOC_DQBUF, &buf), TAG, "failed to receive video frame");
     if (!(buf.flags & V4L2_BUF_FLAG_DONE)) {
+        /* Give the buffer back: there are only a few, and without them the camera has nowhere to put a picture. */
+        ioctl(video->fd, VIDIOC_QBUF, &buf);
         return ESP_ERR_INVALID_RESPONSE;
     }
 
     if (!is_jpeg || video->pixel_format == V4L2_PIX_FMT_JPEG) {
-        /* Directly send the buffer of raw data */
-        ESP_GOTO_ON_ERROR(httpd_resp_send(req, (char *)video->buffer[buf.index], buf.bytesused), fail0, TAG, "failed to send %s", type_str);
-        jpeg_encoded_size = buf.bytesused;
+        /* This frame is ours until it is queued again, so it can be sent as it is. */
+        size = buf.bytesused;
+        ret = httpd_resp_send(req, (char *)video->buffer[buf.index], size);
+        ioctl(video->fd, VIDIOC_QBUF, &buf);
     } else {
-        ESP_GOTO_ON_FALSE(xSemaphoreTake(video->sem, portMAX_DELAY) == pdPASS, ESP_FAIL, fail0, TAG, "failed to take semaphore");
+        /* The encoder's output buffer is shared with the live stream, which writes the next frame into it.
+         * Sending takes far longer than that, so the picture is copied while the lock is held and the copy is
+         * sent afterwards. Without this a snapshot is put together from several frames. */
+        xSemaphoreTake(video->sem, portMAX_DELAY);
         ret = example_encoder_process(video->encoder_handle, video->buffer[buf.index], video->buffer_size,
-                                      video->jpeg_out_buf, video->jpeg_out_size, &jpeg_encoded_size);
+                                      video->jpeg_out_buf, video->jpeg_out_size, &size);
+        if (ret == ESP_OK) {
+            copy = malloc(size);
+            if (copy) {
+                memcpy(copy, video->jpeg_out_buf, size);
+            } else {
+                ret = ESP_ERR_NO_MEM;
+            }
+        }
         xSemaphoreGive(video->sem);
-        ESP_GOTO_ON_ERROR(ret, fail0, TAG, "failed to encode video frame");
-        ESP_GOTO_ON_ERROR(httpd_resp_send(req, (char *)video->jpeg_out_buf, jpeg_encoded_size), fail0, TAG, "failed to send %s", type_str);
+        ioctl(video->fd, VIDIOC_QBUF, &buf);
+        if (ret == ESP_OK) {
+            ret = httpd_resp_send(req, (char *)copy, size);
+        }
+        free(copy);
     }
-
-    ESP_RETURN_ON_ERROR(ioctl(video->fd, VIDIOC_QBUF, &buf), TAG, "failed to queue video frame");
-
-    ESP_GOTO_ON_ERROR(httpd_resp_sendstr_chunk(req, NULL), fail0, TAG, "failed to send null");
-
-    ESP_LOGD(TAG, "send %s image%d size: %" PRIu32, type_str, video->index, jpeg_encoded_size);
-
+    if (ret != ESP_OK) {
+        ESP_LOGW(TAG, "video%d: failed to send %s: %s", video->index, type_str, esp_err_to_name(ret));
+        return ret;
+    }
+    /* httpd_resp_send is the whole answer. (An empty chunk after it would be a second answer that nobody asked for.) */
+    ESP_LOGD(TAG, "send %s image%d size: %" PRIu32, type_str, video->index, size);
     return ESP_OK;
-
-fail0:
-    ioctl(video->fd, VIDIOC_QBUF, &buf);
-    return ret;
 }
+/* ---- snapshot end ---- */
 
 static char *get_cameras_json(web_cam_t *web_cam)
 {

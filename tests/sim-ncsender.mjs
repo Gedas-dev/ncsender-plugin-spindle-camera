@@ -54,6 +54,9 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
     timers: [],
     // The camera's own picture settings, as camera firmware 0.2 keeps them (firmware: false = the first firmware, without them).
     picture: { firmware: true, red: 1000, blue: 1000, brightness: 0, exposure: 80, saved: null, calls: [] },
+    step: 0,                                        // mm: the machine stops only at whole steps (0 = exactly where it was sent)
+    streamFrozen: false,                            // the live picture stays open but no new frame comes
+    cameraHung: false,                              // the camera's web address takes a request and never answers
     capture: null,                                  // async () => a JPEG for /api/capture_image; default: the stream's frame
     pictureHook: null,                              // async (url, res, cors) => true when it answered /api/picture itself (bad answers for the bug hunt)
     hook: null                                      // async (kind, req, res, body) => true when it answered itself; kind: 'request' (body = what was asked), 'settings-get', 'settings-put'
@@ -101,6 +104,8 @@ export function startSim({ port = 8090, cameraPort = 81, cameraPagePort = 80, fr
         const jog = /^\$J=G91 G21 X(-?[\d.]+) Y(-?[\d.]+) F\d+$/.exec(line);
         const jog1 = /^\$J=G91 G21 ([XY])(-?[\d.]+) F\d+$/.exec(line);
         if (jog1) { const k = jog1[1].toLowerCase(); sim.state.mpos[k] = Math.round((sim.state.mpos[k] + Number(jog1[2])) * 1000) / 1000; }
+        const snap = () => { if (sim.step) for (const k of ['x', 'y']) sim.state.mpos[k] = Math.round(Math.round(sim.state.mpos[k] / sim.step) * sim.step * 1000) / 1000; };
+        if (jog || jog1) setTimeout(snap, 0);
         if (jog) { sim.state.mpos.x = Math.round((sim.state.mpos.x + Number(jog[1])) * 1000) / 1000; sim.state.mpos.y = Math.round((sim.state.mpos.y + Number(jog[2])) * 1000) / 1000; }
       }
     };
@@ -266,7 +271,7 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
     if (sim.streamFull) { res.writeHead(503, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*' }); res.end('Too many viewers are watching the camera. Close one and try again.'); return; }
     sim.streams++;
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace;boundary=frame', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-    const send = () => { res.write(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`); res.write(frame); res.write('\r\n'); };
+    const send = () => { if (sim.streamFrozen) return; res.write(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${frame.length}\r\n\r\n`); res.write(frame); res.write('\r\n'); };
     send();
     const t = setInterval(send, 200);
     req.on('close', () => { clearInterval(t); sim.streams--; });
@@ -277,6 +282,7 @@ ${ncJog ? '<script src="/sim/nc-jog-standin.js"></script>' : ''}
   const cameraPage = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+    if (sim.cameraHung) return;
     if (url.pathname === '/api/capture_image') {
       // As the real firmware: the query has to be exactly source=0, anything else and it drops the connection.
       if (url.search !== '?source=0') { req.socket.destroy(); return; }

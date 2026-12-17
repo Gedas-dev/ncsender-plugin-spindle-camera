@@ -71,12 +71,14 @@ async function picture(x, y) {
 const start = { x: 120, y: 60 };
 const host = await startSim({ port: 8090, cameraPort: 81, frame: await picture(start.x, start.y) });
 const sim = host.sim;
-sim.settings = { camera: '127.0.0.1', offset: { x: 40, y: -20, z: -10, at: Date.now() } };
+// This camera sees 8 pixels per mm, straight down: a picture calibration that fits it.
+sim.settings = { camera: '127.0.0.1', offset: { x: 40, y: -20, z: -10, at: Date.now() }, lens: { w: 1280, h: 720, n: 1280, cx: 640, cy: 360, k1: 0, k2: 0, g: [160, 0, 0, -160, 0, 0], z0: -10, d0: null, tag: 20, rms: 0.01, max: 0.02, at: Date.now() } };
+sim.capture = () => picture(sim.state.mpos.x, sim.state.mpos.y);
 sim.state.mpos = { x: start.x, y: start.y, z: -10 };
 sim.picture.red = gains.red; sim.picture.blue = gains.blue;
-sim.firmware.version = '0.6'; sim.focus.has = true; sim.focus.runMs = 1800;
+sim.firmware.version = '0.7'; sim.focus.has = true; sim.focus.runMs = 1800;
 sim.settings.zoom = 1.5;
-sim.site.manifest = { firmwares: [{ id: 'cnc-cam', version: '0.6', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.6/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] };      // a camera that was balanced before
+sim.site.manifest = { firmwares: [{ id: 'cnc-cam', version: '0.7', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.7/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] };      // a camera that was balanced before
 host.restart();
 
 const page = await browser.newPage();
@@ -238,9 +240,24 @@ await click('#sc-confirm-yes');
 await watch(1.5); await hold(1.4);
 
 // 7. Vision and Devices pages.
-await caption('Vision: find and trace parts');
+await caption('Vision: trace parts, over several pictures');
 await click(pageTab('vision'));
-await watch(1.0); await hold(1.8);
+await click('#sc-tab-trace');
+await click('#sv-area-mode [data-area="area"]');
+await jog(158, 88, 3); await sleep(900); await click('#sv-corner1');
+await jog(182, 102, 3); await sleep(900); await click('#sv-corner2');
+await click('#sv-trace-go'); await hold(0.9);
+{
+  // The live picture follows the machine while it takes the pictures.
+  const follow = setInterval(async () => { host.setFrame(await picture(sim.state.mpos.x, sim.state.mpos.y)); }, 400);
+  await click('#sc-confirm-yes');
+  await page.waitForFunction(() => !document.getElementById('sv-trace-stop').hidden, { timeout: 5000 });
+  await pointAt('#sv-trace-stop'); await hold(0.8);
+  await page.waitForFunction(() => /Traced/.test(document.getElementById('sc-msg').textContent), { timeout: 60000 });
+  clearInterval(follow);
+}
+await hold(2.2);
+await click('#sv-trace-steps [data-tstep="3"]'); await click('#sv-cut-show'); await hold(1.6);
 await caption('Align: open your file and click its reference points');
 await click('#sc-tab-align');
 {
@@ -265,6 +282,14 @@ await page.$eval('#sv-flip-h', (e) => { e.value = 200; e.dispatchEvent(new Event
 await watch(0.5); await hold(1.6);
 await click('#sv-flip-side [data-side="fb"]'); await hold(1.8);
 await click('#sv-align-mode [data-mode="two"]');
+await caption('A picture that stops is noticed');
+await click(pageTab('camera'));
+sim.streamFrozen = true; sim.cameraHung = true;
+await page.waitForFunction(() => /stopped/.test(document.getElementById('sc-nopic-title').textContent), { timeout: 30000 });
+await hold(2.0);
+sim.streamFrozen = false; sim.cameraHung = false;
+await page.waitForFunction(() => /Camera live/.test(document.getElementById('sc-cam-text').textContent), { timeout: 30000 });
+await hold(0.8);
 await caption('Devices: camera status and firmware');
 await click(pageTab('devices'));
 await watch(1.0); await hold(1.8);
@@ -285,7 +310,9 @@ await jog(150, 86, 5);
 await jog(140, 80, 5);
 await hold(2.0);
 
-gif('demo.gif', 700, 7);
+// All of it in about 70 seconds: every step a little quicker than it was recorded.
+frames.forEach((f) => { f[1] *= 0.64; });
+gif('demo.gif', 660, 6);
 
 await browser.close();
 await studio.close();

@@ -1180,6 +1180,8 @@ test('the release notes are in ncSender\'s own format', () => {
   let entries = 0;
   lines.slice(1).forEach((l, i) => {
     if (l === '' || l.charAt(0) === '#') return;
+    // The animation of this version comes last, from the version's own tag.
+    if (i + 2 === lines.length && l === '![The Spindle Camera window in version ' + MANIFEST.version + '](https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-spindle-camera/v' + MANIFEST.version + '/docs/demo.gif)') return;
     assert.ok(/^- \*\*[^*:]+\*\*: \S.*\.$/.test(l), 'line ' + (i + 2) + ' is not "- **Topic**: what changed.": ' + l);
     entries++;
   });

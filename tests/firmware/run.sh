@@ -145,6 +145,15 @@ ${CC:-cc} -std=c11 -Wall -Wextra -Werror -Wno-unused-function -DCAM_REST_AFTER_S
 if "$tmp/power" > "$tmp/power.out"; then grep '^ok' "$tmp/power.out"; else cat "$tmp/power.out"; fails=$((fails + 1)); fi
 check "the camera rests after the time cam_power.h names, as the README says" "$(sed -n 's/^#define CAM_REST_AFTER_S *\([0-9]*\).*/\1/p' ../../firmware/main/cam_power.h) $(grep -c 'needed a picture for 20 seconds' ../../firmware/README.md)" "20 1"
 
+# A snapshot while the live picture runs is one frame, and every buffer goes back to the camera.
+sed -n '/snapshot begin/,/snapshot end/p' ../../firmware/main/simple_video_server_example.c > "$tmp/snapshot_block.inc"
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -pthread -I "$tmp" -o "$tmp/snapshot" snapshot.c
+if "$tmp/snapshot" > "$tmp/snapshot.out"; then cat "$tmp/snapshot.out"; else cat "$tmp/snapshot.out"; fails=$((fails + 1)); fi
+# WiFi: an attempt that cannot start is tried again.
+sed -n '/reconnect begin/,/reconnect end/p' ../../firmware/main/cam_wifi.c > "$tmp/reconnect_block.inc"
+${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -I "$tmp" -o "$tmp/reconnect" reconnect.c
+if "$tmp/reconnect" > "$tmp/reconnect.out"; then cat "$tmp/reconnect.out"; else cat "$tmp/reconnect.out"; fails=$((fails + 1)); fi
+
 # Autofocus: the firmware's focus code against a fake OV5640 that needs the real focus program.
 mkdir -p "$tmp/fx/freertos" "$tmp/fx/driver"
 cat > "$tmp/fx/sdkconfig.h" <<'FX'
@@ -201,7 +210,19 @@ static void httpd_resp_set_hdr(httpd_req_t *r, const char *a, const char *b) { (
 static esp_err_t httpd_resp_sendstr(httpd_req_t *r, const char *s) { (void)r; strncpy(reply, s, sizeof(reply) - 1); return 0; }
 static esp_err_t httpd_register_uri_handler(httpd_handle_t h, const httpd_uri_t *u) { (void)h; (void)u; return 0; }
 FX
-(cd ../../firmware/main/ov5640_af && ld -r -b binary -z noexecstack -o "$tmp/af.o" ov5640_autofocus.bin)
+cat > "$tmp/af.S" <<'FX'
+.data
+.globl _binary_ov5640_autofocus_bin_start
+.globl _binary_ov5640_autofocus_bin_end
+_binary_ov5640_autofocus_bin_start:
+.incbin "ov5640_autofocus.bin"
+_binary_ov5640_autofocus_bin_end:
+.byte 0
+#ifdef __linux__
+.section .note.GNU-stack,"",%progbits
+#endif
+FX
+(cd ../../firmware/main/ov5640_af && ${CC:-cc} -c -o "$tmp/af.o" "$tmp/af.S")
 if ${CC:-cc} -std=gnu11 -Wall -Wextra -Werror -Wno-unused-function -Wno-unused-variable -I "$tmp/fx" -I ../../firmware/main -o "$tmp/focus" focus.c "$tmp/af.o" && "$tmp/focus" > "$tmp/focus.out"; then cat "$tmp/focus.out"; else cat "$tmp/focus.out" 2>/dev/null; echo "FAIL focus checks"; fails=$((fails + 1)); fi
 check "the focus program is the 4077-byte file, with its licence note beside it" "$(wc -c < ../../firmware/main/ov5640_af/ov5640_autofocus.bin | tr -d ' ') $(ls ../../firmware/main/ov5640_af | tr '\n' ' ')" "4077 LICENSE.GPL-2.0-only.txt README.md ov5640_autofocus.bin "
 check "the P4 firmware has no focus program in it, the S3 one has" "$(for v in ESP32-P4-rev3 ESP32-P4-rev1 ESP32-S3; do python3 -c "import sys;print(int(open(sys.argv[2],'rb').read()[:64] in open(sys.argv[1],'rb').read()))" "$fw/cnccam-$latest/$v/app.bin" ../../firmware/main/ov5640_af/ov5640_autofocus.bin; done | tr '\n' ' ')" "0 0 1 "

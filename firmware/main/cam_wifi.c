@@ -122,22 +122,38 @@ static void apply_static_ip(const esp_netif_ip_info_t *from_router)
 
 /* Reconnecting from a task (not from the event handler) lets us wait between
  * attempts without blocking the system event loop. */
+/* ---- reconnect begin ---- */
+static void reconnect_step(void)
+{
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    for (;;) {
+        vTaskDelay(pdMS_TO_TICKS(RECONNECT_DELAY_MS));
+        if (cam_wifi_has_ip()) {
+            return;
+        }
+        esp_err_t err = esp_wifi_connect();
+        if (err == ESP_OK) {
+            return;         /* an attempt that comes to nothing ends in a new "disconnected" event */
+        }
+        /* An attempt that did not even start brings no event, so nobody would ask again: keep trying here. */
+        ESP_LOGW(TAG, "esp_wifi_connect failed: %s, trying again", esp_err_to_name(err));
+    }
+}
+/* ---- reconnect end ---- */
+
 static void reconnect_task(void *arg)
 {
     for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        vTaskDelay(pdMS_TO_TICKS(RECONNECT_DELAY_MS));
-        esp_err_t err = esp_wifi_connect();
-        if (err != ESP_OK) {
-            ESP_LOGW(TAG, "esp_wifi_connect failed: %s", esp_err_to_name(err));
-        }
+        reconnect_step();
     }
 }
 
 static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        esp_wifi_connect();
+        if (esp_wifi_connect() != ESP_OK && s_reconnect_task) {
+            xTaskNotifyGive(s_reconnect_task);
+        }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         wifi_event_sta_disconnected_t *ev = (wifi_event_sta_disconnected_t *)data;
         xEventGroupClearBits(s_events, GOT_IP_BIT);

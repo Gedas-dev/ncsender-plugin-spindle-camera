@@ -72,6 +72,12 @@ About 20 seconds after flashing:
 | Which firmware runs (firmware 0.3) | `http://cnc-cam.local/api/firmware` |
 | Camera info (JSON) | `http://cnc-cam.local/api/get_camera_info` |
 
+**Firmware 0.7: whole snapshots, and WiFi that always comes back**
+
+- **Snapshots (ESP32-P4 board):** while somebody watched the live picture, a snapshot could be put together from several frames, because both used the same memory. A snapshot is now one frame. The Vision tools of the plugin measure in snapshots, so they need this.
+- **A damaged frame:** its memory is given back to the camera. Before, two damaged frames could stop the picture until the board was restarted.
+- **WiFi:** when an attempt to reconnect could not even start, the camera stopped trying and stayed offline until it was restarted. It now keeps trying.
+
 **Firmware 0.6: the chip sleeps while the camera rests (ESP32-S3 board)**
 
 - **Before:** while the camera rested, the sensor was stopped and Wi-Fi saved power, but the ESP32-S3 itself kept running at 240 MHz, and an autofocus lens was held in place by its motor all the time.
@@ -103,8 +109,6 @@ About 20 seconds after flashing:
 - **Without the plugin:** open `http://cnc-cam.local/update`, pick `app.bin` for the camera's chip revision (from `docs/flasher/firmware/cnccam-<version>/ESP32-P4-rev3` or `-rev1`) and send it. With curl: `curl -H "X-CncCam-Update: 1" --data-binary @app.bin http://cnc-cam.local/api/update`.
 - **What the camera does:** it writes the file into the slot that is not running, so the running firmware is never touched. It refuses a file that is not this project's firmware, is for another chip revision, is too large, or arrives damaged. Then it restarts into the new firmware. If the new firmware crashes or does not get on the network within 2 minutes, the camera restarts into the firmware it had before.
 - **Who can send firmware:** anything on your network. There is no password. A web page on the internet cannot do it: the camera only takes an update from a page served on the local network, and only with the `X-CncCam-Update` header. Do not put the camera on a network you do not trust.
-
-Firmware 0.3 compiles for both chip revisions. It has not been run on a camera yet, so the first update over Wi-Fi on a real camera is still to be seen.
 
 **Firmware 0.2**
 

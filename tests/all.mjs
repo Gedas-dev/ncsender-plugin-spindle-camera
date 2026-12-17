@@ -14,14 +14,15 @@ const runs = [
   ['focus', 'node', ['tests/focus.test.mjs']],     // ncSender on port 8114
   ['floating box', 'node', ['tests/float-box.test.mjs']],
   ['camera power', 'node', ['tests/power.test.mjs']],   // ncSender on port 8116
+  ['fixes of 0.8.0', 'node', ['tests/fixes.test.mjs']], // ncSender on port 8118
   ['vision maths', 'node', ['tests/vision-unit.test.mjs']],
   ['vision', 'node', ['tests/vision.test.mjs']],   // ncSender on port 8102
   ['vision fit', 'node', ['tests/vision-fit.test.mjs']] // ncSender on port 8104
 ];
 const t0 = Date.now();
-// The two Vision suites calibrate and trace with many pictures and time each step; on a small computer they
+// The Vision suites calibrate and trace with many pictures and time each step; on a small computer they
 // run after the rest instead of beside nine other browsers, so a busy processor cannot fail them.
-const LATER = ['vision', 'vision fit'];
+const LATER = ['vision', 'vision fit', 'fixes of 0.8.0'];
 const run = ([name, cmd, args]) => new Promise((done) => {
   const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';

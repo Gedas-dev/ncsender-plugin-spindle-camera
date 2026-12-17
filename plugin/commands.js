@@ -5,20 +5,31 @@
  * the camera-to-tool offset, reports the machine position to the camera
  * window, and sets the X/Y work zero when the user asks for it.
  *
- * It sends exactly three kinds of line to the controller, and each only when
- * the user pressed its button in the camera window, the machine is connected
- * and idle, and no job is running or paused:
+ * What it sends to the controller. These only after the user pressed a button
+ * in the camera window, with the machine connected and idle and no job running
+ * or paused:
  *   - one G10 L20 (set work zero, X and Y only),
  *   - one X/Y jog by the camera offset, to put the tool where the crosshair
- *     was, or the camera where the tool was, and
- *   - one X or Y jog step (the jog buttons, like ncSender's own).
- * It never moves Z, never starts the spindle, and never acts on a timer.
+ *     was, or the camera where the tool was,
+ *   - one X or Y jog step, or one jog that lasts while a jog button is held
+ *     (like ncSender's own), and
+ *   - X/Y jogs to a place in the picture. Calibrating the picture and tracing
+ *     a bigger area send a row of these, one after the other, after one press;
+ *     Stop, closing the window, an alarm or a hold ends the row.
+ * And by itself, on a timer:
+ *   - the jog cancel (0x85) when the window goes away while a jog button is
+ *     held, and
+ *   - M64 P<n> for the camera's own power, only when the user has chosen an
+ *     output for it, and only with the machine idle and no job. (An output of
+ *     the Wireless I/O board is kept on at any time: nothing of that goes to
+ *     the controller.)
+ * It never moves Z and never starts the spindle.
  *
  * It does not hook the G-code or the command pipeline, so a fault here cannot
  * block machine commands.
  */
 
-var SC_VERSION = '0.7.17';
+var SC_VERSION = '0.8.0';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];

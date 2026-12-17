@@ -199,14 +199,16 @@
 <section>
 <h3>Trace</h3>
 <ol>
-<li><b>Pictures:</b> use this view, or a bigger area between two corners you jog to. The machine takes the pictures and comes back.</li>
+<li><b>Pictures:</b> use this view, or a bigger area between two corners you jog to. The machine takes the pictures and comes back. <b class="k">Stop</b>, or closing the window, ends it.</li>
 <li><b>Outline:</b> say if the part is darker or lighter than its background and set the split level. Click an outline to keep it or leave it out.</li>
-<li><b>Save or cut:</b> <b class="k">Save DXF</b> or <b class="k">Save SVG</b> (millimetres, work coordinates), or set up a profile cut (outside, inside or on the line; tool, depth, passes, feeds, spindle, tabs) and press <b class="k">Load into ncSender</b>.</li>
+<li><b>Save or cut:</b> <b class="k">Save DXF</b> or <b class="k">Save SVG</b> (millimetres, work coordinates), or set up a profile cut (outside, inside or on the line; tool, depth, passes, feeds, spindle, tabs) and press <b class="k">Load into ncSender</b>. Loading needs the machine connected, because the cut is placed from the work zero.</li>
 </ol>
 <figure class="small"><img src="img/vision-cut.jpg"><figcaption>Trace: the outlines found, the cut path drawn round them, and Load into ncSender.</figcaption></figure>
 <ul>
 <li>Even light and a background that differs from the part help most.</li>
 <li>Sharp inside corners come out slightly rounded. <b>Leave on</b> keeps a little material for a finishing pass.</li>
+<li><b>Climb cut</b> on: a part is cut round clockwise and a hole anticlockwise. Off: the other way round.</li>
+<li>A short path gets as many tabs as fit on it. Before loading, the window says when a path gets fewer or none, and when an outline runs off the edge of the picture.</li>
 <li>A part with sloped or chamfered sides traces at its widest visible edge.</li>
 <li>A traced cut program starts the spindle when you run it. Loading replaces the program in ncSender, after you confirm, and never starts it.</li>
 </ul>
@@ -257,7 +259,7 @@
 <h3>Power saving</h3>
 <ul>
 <li><b>Camera firmware 0.4 or newer:</b> about __REST__ seconds after the last view closes (this window, the floating window, the camera's own page), the camera stops and WiFi saves power. The next view starts it again in about a second.</li>
-<li><b>Camera firmware 0.6 on the ESP32-S3-CAM:</b> the chip itself sleeps between WiFi signals while the camera rests, and an autofocus lens is let go. It focuses again at the next view. While a computer is on the camera's USB port the chip stays awake.</li>
+<li><b>Camera firmware 0.6 or newer on the ESP32-S3-CAM:</b> the chip itself sleeps between WiFi signals while the camera rests, and an autofocus lens is let go. It focuses again at the next view. While a computer is on the camera's USB port the chip stays awake.</li>
 </ul>
 <p>The Devices page says what your camera does.</p>
 
@@ -274,13 +276,14 @@
 <section>
 <h2>15 Safety</h2>
 <ul>
-<li>A line goes to the machine only when you press a button, with the machine connected, idle, and no job running or paused. Set zero and the moves ask you to confirm first. A jog button does not, like ncSender's own.</li>
+<li>Zero, moves and jogs go to the machine only when you press a button, with the machine connected, idle, and no job running or paused. Set zero and the moves ask you to confirm first. A jog button does not, like ncSender's own.</li>
 <li>The plugin sends only these lines:
   <ul>
   <li><code>G10 L20 P0 X.. Y..</code> to set X/Y zero;</li>
   <li>one jog in X and Y by the camera offset, or to a point in the picture (at most __MAXMOVE__ mm);</li>
-  <li>one jog step in X or Y (at most __MAXSTEP__ mm);</li>
-  <li><code>M64 P&lt;number&gt;</code>, only if you chose a controller output for the camera power.</li>
+  <li>a row of such jogs for Calibrate (Scale) and for tracing a bigger area, after you confirm. Stop, or closing the window, ends the row;</li>
+  <li>one jog step in X or Y (at most __MAXSTEP__ mm), or a jog that lasts while you hold the button;</li>
+  <li><code>M64 P&lt;number&gt;</code>, only if you chose a controller output for the camera power. The plugin sends it by itself, to keep the camera on.</li>
   </ul></li>
 <li>It never moves Z and never starts the spindle.</li>
 <li>Trace and Align load a program into ncSender after you confirm, but never start it. A traced cut program starts the spindle when you run it: check it in the preview and cut air first.</li>
