@@ -136,6 +136,14 @@ const rot = parseFloat((/Turn(-?[\d.]+)°/.exec(alignKv) || [])[1]);
 check('Align: turn -32.005° within 0.05', near(rot, Math.atan2(-10, 16) * 180 / Math.PI, 0.05), alignKv);
 await page.click('#sv-align-show'); await sleep(800);
 check('Align: the program is drawn over the picture', await page.$eval('#sc-vis', (e) => e.querySelectorAll('path[stroke="#ff9f43"]').length > 0));
+// While the window asks for the same picture again the browser gives its size as 0 for a moment: the drawing
+// must stay, and not blink.
+await page.evaluate(() => { window.__blinks = 0; const v = document.getElementById('sc-vis'), i = document.getElementById('sc-img');
+  new MutationObserver(() => { if (!v.innerHTML) window.__blinks++; }).observe(v, { childList: true });
+  ['naturalWidth', 'naturalHeight'].forEach((k) => Object.defineProperty(i, k, { configurable: true, get: () => 0 })); });
+await sleep(2500);
+const blink = await page.evaluate(() => { const i = document.getElementById('sc-img'), r = [window.__blinks, document.querySelectorAll('#sc-vis path[stroke="#ff9f43"]').length > 0]; delete i.naturalWidth; delete i.naturalHeight; return r; });
+check('Align: the drawing stays while the picture is asked for again', blink[0] === 0 && blink[1], blink);
 await page.click('#sv-align-load'); await yes(); await waitMsg(/Loaded/, 5000);
 const loaded = sim.loads && sim.loads[sim.loads.length - 1];
 check('Align: loaded as "part (aligned).nc" with a header', !!loaded && loaded.name === 'part (aligned).nc' && /^\(Aligned by Spindle Camera/.test(loaded.text), loaded && loaded.name);

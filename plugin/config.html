@@ -4487,8 +4487,13 @@
 
   // ---- the picture on the screen and in pixels ---------------------------------------------------
   // Stage position (CSS pixels) <-> picture pixel, through the turn, mirror and zoom of View.
+  var shape = null;                         // the size of the live picture, and whose it is
   function viewGeom() {
     var img = $('sc-img'), stage = $('sc-stage'), W = stage.clientWidth, H = stage.clientHeight, nw = img.naturalWidth, nh = img.naturalHeight;
+    // While the window asks the camera for the same picture again, the browser gives its size as 0 for a moment.
+    // The picture is still the same one, so its last size holds: the drawing stays and a click still counts.
+    if (nw > 0 && nh > 0) shape = { url: cam.url, w: nw, h: nh };
+    else if (cam.live && shape && shape.url === cam.url) { nw = shape.w; nh = shape.h; }
     if (!(W > 0 && H > 0 && nw > 0 && nh > 0)) return null;
     var quarter = cfg.rotate === 90 || cfg.rotate === 270, fit = quarter ? Math.min(H / W, W / H) : 1, s = fit * cfg.zoom;
     var k0 = Math.min(W / nw, H / nh), r = cfg.rotate * Math.PI / 180;

@@ -1,6 +1,10 @@
-// Runs every test at once and stops them all after 20 minutes.
+// Runs every test, a few at a time, and stops a test that takes more than 20 minutes.
+// Many checks press, hold and look at a certain moment. With more browsers than processor cores those
+// moments slip and checks fail that are fine, so no more tests run side by side than there are cores (4 at most).
 // Usage: npm run test:all
 import { spawn } from 'node:child_process';
+import os from 'node:os';
+const SIDE_BY_SIDE = Math.max(1, Math.min(4, os.cpus().length));
 const LIMIT_MS = 20 * 60 * 1000;
 const runs = [
   ['script', 'node', ['tests/commands.test.cjs']],
@@ -34,8 +38,10 @@ const run = ([name, cmd, args]) => new Promise((done) => {
     done({ name, ok: code === 0, last: lines[lines.length - 1], fails: lines.filter((l) => /^FAIL|Error/.test(l)).slice(0, 5), s: Math.round((Date.now() - t0) / 1000) });
   });
 });
-const results = await Promise.all(runs.filter((r) => !LATER.includes(r[0])).map(run));
+const waiting = runs.filter((r) => !LATER.includes(r[0])), done = new Map();
+await Promise.all(Array.from({ length: SIDE_BY_SIDE }, async () => { for (let r; (r = waiting.shift());) done.set(r[0], await run(r)); }));
+const results = runs.filter((r) => done.has(r[0])).map((r) => done.get(r[0]));
 for (const r of runs.filter((r) => LATER.includes(r[0]))) results.push(await run(r));
 for (const r of results) console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + ' (' + r.s + ' s): ' + r.last + (r.ok ? '' : '\n     ' + r.fails.join('\n     ')));
-console.log('\nAll tests took ' + Math.round((Date.now() - t0) / 1000) + ' s (limit 20 minutes).');
+console.log('\nAll tests took ' + Math.round((Date.now() - t0) / 1000) + ' s (limit 20 minutes for each).');
 process.exit(results.every((r) => r.ok) ? 0 : 1);

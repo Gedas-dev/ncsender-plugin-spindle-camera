@@ -27,8 +27,12 @@ check('a camera that says it cannot focus (the ESP32-P4 one) shows no Focus butt
 await page.close(); sim.focus.supported = true; sim.focus.calls = []; page = await open();
 check('a camera with autofocus shows the button, and opening the window does not move the lens', [await seen(), await now(), runs()], [true, ['Focus now', false, 'The picture is in focus. The lens holds '], 0]);
 await page.screenshot({ path: 'tests/shots/focus.png' });
-await page.click('#sc-focus-go'); await page.click('#sc-focus-go').catch(() => {}); await sleep(300);
+// The lens keeps moving until this test stops it, so a busy computer cannot look too late.
+sim.focus.runMs = 600000;
+await page.click('#sc-focus-go'); await page.click('#sc-focus-go').catch(() => {});
+await page.waitForFunction(() => document.getElementById('sc-focus-go').disabled, { timeout: 8000 }).catch(() => {}); await sleep(300);
 check('one press starts one run, and the button waits while the lens moves', [await now(), runs()], [['Focusing…', true, 'The lens is moving. Keep the camera stil'], 1]);
+clearTimeout(sim.focus.timer); sim.focus.runs++; sim.focus.state = 'focused'; sim.focus.runMs = 1200;
 await page.waitForFunction(() => document.getElementById('sc-focus-go').textContent === 'Focus now', { timeout: 8000 });
 check('when the lens has stopped it says the picture is in focus', [await now(), sim.focus.runs], [['Focus now', false, 'The picture is in focus. The lens holds '], 2]);
 sim.focus.result = 'failed';

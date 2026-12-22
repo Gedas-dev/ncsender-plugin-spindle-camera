@@ -84,6 +84,17 @@ const waitText = (id, re, ms = 6000) => page.waitForFunction((id, src) => { cons
 const moveTo = async (x, y, z) => { sim.state.mpos = { x, y, z: z === undefined ? sim.state.mpos.z : z }; await sleep(900); };
 const cls = (id) => page.$eval('#' + id, (e) => e.className);
 const anim = (sel, pseudo) => page.$eval(sel, (e, pseudo) => getComputedStyle(e, pseudo || null).animationName, pseudo);
+// The rings show for less than a second, so the page itself writes down each one as it starts: a busy
+// computer that looks later still sees them. ringsStart() begins a new list, rings() gives it.
+const ringsStart = () => page.evaluate(() => {
+  const w = window; if (w.__ringWatch) { w.__ringWatch.disconnect(); w.__litWatch.disconnect(); } w.__rings = {}; w.__lit = [];
+  w.__ringWatch = new MutationObserver((list) => list.forEach((m) => { const e = m.target; if (e.classList.contains('sc-go')) w.__rings[e.id] = [e.className, getComputedStyle(e).animationName, e.closest('.sc-motion') !== null]; }));
+  ['sc-ping', 'sc-ping2'].forEach((id) => w.__ringWatch.observe(document.getElementById(id), { attributes: true, attributeFilter: ['class'] }));
+  // and which row of the points table was lit
+  w.__litWatch = new MutationObserver(() => document.querySelectorAll('#sc-points tr.sc-new').forEach((r) => { const t = r.cells[0].textContent; if (!w.__lit.includes(t)) w.__lit.push(t); }));
+  w.__litWatch.observe(document.getElementById('sc-points'), { childList: true, subtree: true });
+});
+const rings = () => page.evaluate(() => window.__rings);
 const mapAt = (k) => page.$eval('#sc-map [data-k="' + k + '"]', (e) => [Number(e.getAttribute('data-x')), Number(e.getAttribute('data-y'))]).catch(() => null);
 const shown = (sel) => page.$eval(sel, (e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0);
 const confirmYes = async () => { await page.waitForSelector('#sc-confirm:not([hidden])'); await page.click('#sc-confirm-yes'); };
@@ -97,7 +108,7 @@ await waitText('sc-mach-text', /Idle/);
 check('camera pill', await text('sc-cam-text'), 'Camera live');
 check('machine pill', await text('sc-mach-text'), 'Idle');
 check('position readout', await text('sc-pos'), 'X100.000Y100.000Z-30.000');
-check('camera stream address', await page.$eval('#sc-img', (e) => e.src), 'http://127.0.0.1:81/stream');
+check('camera stream address', await page.$eval('#sc-img', (e) => e.src.replace(/\?again=\d+$/, '')), 'http://127.0.0.1:81/stream');   // asked for again: with a number behind it
 check('snapshot link', await page.$eval('#sc-snap', (e) => e.href), 'http://127.0.0.1/api/capture_image?source=0');
 check('picture is shown (no overlay)', await page.$eval('#sc-nopic', (e) => getComputedStyle(e).display), 'none');
 check('crosshair is drawn', await page.$eval('#sc-cross', (e) => e.querySelectorAll('line').length + ',' + e.querySelectorAll('circle').length), '8,3');
@@ -206,13 +217,14 @@ await shot('6-zero-confirm');
 await page.click('#sc-confirm-no');
 check('cancel sends nothing', sim.sent.length, 0);
 await page.click('#sc-zero-cross');
+await ringsStart();
 await confirmYes();
 await waitText('sc-msg', /X\/Y zero is set at the crosshair point/);
 check('one G10 line sent', sim.sent.map((s) => s.line), ['G10 L20 P0 X[0+40.000/[25.4-24.4*#<_metric>]] Y[0-20.000/[25.4-24.4*#<_metric>]]']);
 await page.waitForFunction(() => { const e = document.getElementById('sc-ro-cross'); return e && e.textContent === 'X0.000Y0.000'; }, { timeout: 4000 }).catch(() => {});   // the next position report
 check('position panel: the crosshair point is now work 0, 0', [await text('sc-ro-cross'), await text('sc-ro-tool')], ['X0.000Y0.000', 'X40.000Y-20.000Z-10.000']);
 check('motion window: tool, camera and the new zero', [await mapAt('tool'), await mapAt('cam'), await mapAt('zero')], [[140, 80], [100, 100], [100, 100]]);
-check('motion: two rings open at the camera in the motion window', [await cls('sc-ping'), await cls('sc-ping2'), await anim('#sc-ping'), await page.$eval('#sc-ping', (e) => e.closest('.sc-motion') !== null)], ['sc-ping sc-go', 'sc-ping sc-second sc-go', 'sc-ping', true]);
+check('motion: two rings open at the camera in the motion window', await rings(), { 'sc-ping': ['sc-ping sc-go', 'sc-ping', true], 'sc-ping2': ['sc-ping sc-second sc-go', 'sc-ping', true] });
 await sleep(250);
 check('the rings are where the camera is drawn', await page.evaluate(() => { const p = document.getElementById('sc-ping').getBoundingClientRect(), c = document.querySelector('#sc-map [data-k="cam"] circle').getBoundingClientRect(); return [Math.abs((p.left + p.right) / 2 - (c.left + c.right) / 2) < 3, Math.abs((p.top + p.bottom) / 2 - (c.top + c.bottom) / 2) < 3]; }), [true, true]);
 await shot('6b-zero-set');
@@ -381,13 +393,13 @@ await waitText('sc-mach-text', /^Idle$/);
 // ---- Measure ------------------------------------------------------------------
 await tab('measure');
 check('no points yet', await text('sc-points'), '');
-await moveTo(10, 0); await page.click('#sc-point-add'); await sleep(150);
-check('motion: one ring for a saved point, and its row is lit', [await cls('sc-ping'), await cls('sc-ping2'), await page.$eval('#sc-points tr:nth-child(2)', (e) => e.className)], ['sc-ping sc-go', 'sc-ping sc-second', 'sc-new']);
+await moveTo(10, 0); await ringsStart(); await page.click('#sc-point-add'); await page.waitForSelector('#sc-points tr:nth-child(2)');
+check('motion: one ring for a saved point, and its row is lit', [await rings(), await page.evaluate(() => window.__lit)], [{ 'sc-ping': ['sc-ping sc-go', 'sc-ping', true] }, ['P1']]);
+await page.waitForFunction(() => document.querySelector('#sc-points tr:nth-child(2)').className === '', { timeout: 8000 }).catch(() => {});
+check('motion: the row light ends', await page.$eval('#sc-points tr:nth-child(2)', (e) => e.className), '');
 await page.$eval('#sc-points tr:nth-child(2)', (e) => { e.__mark = true; });
 await sleep(900);
-check('the table is not rebuilt while nothing changes', await page.$eval('#sc-points tr:nth-child(2)', (e) => [e.__mark === true, e.className]), [true, 'sc-new']);
-await sleep(900);
-check('motion: the row light ends', await page.$eval('#sc-points tr:nth-child(2)', (e) => e.className), '');
+check('the table is not rebuilt while nothing changes', await page.$eval('#sc-points tr:nth-child(2)', (e) => e.__mark === true), true);
 await moveTo(0, 10); await page.click('#sc-point-add'); await sleep(150);
 check('two points: distance and angle', await text('sc-two'), /P1 to P2.*Distance\s*14\.142 mm.*X \/ Y\s*-10\.000 \/ \+10\.000 mm.*Angle from X\+\s*135\.00°.*Off square by\s*-45\.00°/);   // 135 is 45 short of 180
 await moveTo(-10, 0); await page.click('#sc-point-add'); await sleep(150);
@@ -612,6 +624,17 @@ const answers = (body, code = 200) => async (url, res, cors) => {
 const good = { ok: true, firmware: '0.2', red: 1000, blue: 1000, brightness: 0, exposure: 80, saved: null };
 const picState = async () => [await disabled('sc-pic-white'), await disabled('sc-pic-red'), await disabled('sc-pic-exposure'), await disabled('sc-pic-reset'),
   await text('sc-pic-red-text') + await text('sc-pic-blue-text') + await text('sc-pic-exposure-text') + await text('sc-pic-brightness-text'), await text('sc-pic-note')];
+// When the first picture arrives the window asks the camera once more, so the note can go from the answer
+// back to "Asking" for a moment. This waits until the question is answered and the note stays the same.
+const picSettled = async () => {
+  let last = '', same = 0; const end = Date.now() + 15000;
+  for (;;) {
+    const st = await picState(), k = JSON.stringify(st);
+    same = k === last && !/^Asking/.test(st[5]) ? same + 1 : 0; last = k;
+    if (same >= 5 || Date.now() > end) return st;
+    await sleep(100);
+  }
+};
 const notUnderstood = 'The camera gave an answer about its colour settings that this plugin does not understand. Update the camera with the camera flasher.';
 for (const [name, body] of [
   ['blue is missing', { ok: true, red: 1000, exposure: 80, brightness: 0 }],
@@ -626,12 +649,12 @@ for (const [name, body] of [
   sim.pictureHook = answers(body);
   await reopenView();
   await waitText('sc-pic-note', /not understand|no colour settings|did not answer/);
-  check('bug hunt, camera answer with ' + name + ': the controls stay off and no number is shown', await picState(), [true, true, true, true, '', notUnderstood]);
+  check('bug hunt, camera answer with ' + name + ': the controls stay off and no number is shown', await picSettled(), [true, true, true, true, '', notUnderstood]);
 }
 sim.pictureHook = answers({ error: 'broken' }, 500);
 await reopenView();
 await waitText('sc-pic-note', /not understand|no colour settings|did not answer/);
-check('bug hunt, camera answers with an error code: the controls stay off', (await picState()).slice(0, 5), [true, true, true, true, '']);
+check('bug hunt, camera answers with an error code: the controls stay off', (await picSettled()).slice(0, 5), [true, true, true, true, '']);
 
 // A camera that takes the question and never answers: first "asking", then, after 6 s, "did not answer". Never "update the firmware".
 const held = [];
