@@ -3854,7 +3854,7 @@
     // with NaN for "no picture" (counted as outside). Returns [{ pts: [[i, j]...] in cells, closed, cut }].
     // A line that runs along the edge of what the pictures saw is "cut": the shape goes on beyond the view.
     function contours(f, gw, gh) {
-      var segs = {}, i, j;
+      var i, j;
       function val(x, y) { if (x < 0 || y < 0 || x >= gw || y >= gh) return -1; var q = f[y * gw + x]; return isNaN(q) ? -1 : q; }
       function blind(x, y) { return x < 0 || y < 0 || x >= gw || y >= gh || isNaN(f[y * gw + x]); }
       // Crossing point on the edge between two grid points; keyed by the edge.
@@ -4368,7 +4368,7 @@
       for (i = 0; i < ln.length; i++) ln[i] = lc2[i] > 20 ? Math.max(noise * 0.5, ln2[i] / lc2[i]) : noise;
       function localEdge(xx, yy) { return Math.max(edge, 5 * ln[Math.floor(yy / NB) * nbw + Math.floor(xx / NB)]); }
       // Edge cells: the steepest across the edge (thin lines), above the edge steepness.
-      var lvlSum = new Float64Array(0), F = 4, cw = Math.ceil(gw / F), ch = Math.ceil(gh / F);
+      var F = 4, cw = Math.ceil(gw / F), ch = Math.ceil(gh / F);
       var cs = new Float64Array(cw * ch), cn = new Float64Array(cw * ch), edges = 0;
       for (y = 1; y < gh - 1; y++) for (x = 1; x < gw - 1; x++) {
         var k = y * gw + x, m = G[k];
@@ -4816,14 +4816,14 @@
     // Returns { text, changed, bounds: { before, after } } or { error, line }.
     function moveProgram(text, t) {
       var lines = String(text).split(/\r?\n/), out = [], abs = true, arcAbs = false, inch = false, plane = 17, motion = 0, changed = 0;
-      var pos = [null, null], posT = [null, null], r = t.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), turning = Math.abs(t.rot) > 1e-9;
+      var pos = [null, null], r = t.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), turning = Math.abs(t.rot) > 1e-9;
       var before = box(), after = box();
       for (var n = 0; n < lines.length; n++) {
         var line = lines[n], gw = gwords(line);
         // X#1 Y#2 has no word this can read, but it is a move all the same.
         if (!gw.words.length && !(gw.bad && gw.axes)) { out.push(line); continue; }
         if (gw.bad) return { error: 'Line ' + (n + 1) + ' uses ' + gw.bad + ', so the program cannot be turned safely.', line: n + 1 };
-        var w = gw.words, i, has = {}, g53 = false, nonModal = false;
+        var w = gw.words, i, has = {}, g53 = false, nonModal = false, wasInch = inch, noTurn = null, never = null;
         for (i = 0; i < w.length; i++) {
           if (w[i].k === 'G') {
             var gv = Math.round(w[i].v * 10) / 10;
@@ -4834,12 +4834,20 @@
             else if (gv === 0 || gv === 1 || gv === 2 || gv === 3 || gv === 38.2 || gv === 38.3 || gv === 38.4 || gv === 38.5 || gv === 73 || gv === 76 || (gv >= 81 && gv <= 89)) motion = gv;
             else if (gv === 80) motion = 80;
             else if (gv === 28 || gv === 30 || gv === 10 || gv === 92 || gv === 52 || gv === 68 || gv === 92.1 || gv === 28.1 || gv === 30.1) nonModal = gv;
+            else if (gv === 5 || gv === 5.1 || gv === 5.2) noTurn = gv;                    // a spline: P and Q are places too
+            else if (gv === 16 || gv === 51 || gv === 65 || gv === 66) never = gv;         // polar, scaled, or a macro's own X and Y
           }
           has[w[i].k] = w[i];
         }
+        // What is remembered of X and Y is in the program's units: it changes with them.
+        if (inch !== wasInch) for (i = 0; i < 2; i++) if (pos[i] !== null) pos[i] = inch ? pos[i] / 25.4 : pos[i] * 25.4;
+        if (never !== null || (noTurn !== null && turning)) return { error: 'Line ' + (n + 1) + ' uses G' + (never !== null ? never : noTurn) + ', so the program cannot be turned safely.', line: n + 1 };
         var hasXY = has.X || has.Y, hasIJ = has.I || has.J;
         if (nonModal !== false && (nonModal === 10 || nonModal === 92 || nonModal === 52 || nonModal === 68 || nonModal === 92.1)) return { error: 'Line ' + (n + 1) + ' changes the coordinate system (G' + nonModal + '), so the program cannot be turned safely.', line: n + 1 };
         if (nonModal !== false && hasXY) return { error: 'Line ' + (n + 1) + ' sends the machine home through a point (G' + nonModal + ' with X or Y). Remove that from the program first.', line: n + 1 };
+        // After a move to a machine position (G53, or home with G28 and G30) the program's X and Y are not known.
+        if (g53) { if (has.X) pos[0] = null; if (has.Y) pos[1] = null; }
+        if ((nonModal === 28 || nonModal === 30) && !has.Z && !has.A && !has.B && !has.C) pos = [null, null];
         if (g53 || nonModal !== false || (!hasXY && !hasIJ) || motion === 80) { out.push(line); continue; }
         if ((motion === 2 || motion === 3) && plane !== 17 && turning) return { error: 'Line ' + (n + 1) + ' has an arc that is not in the X/Y plane (G' + plane + '), so the program cannot be turned.', line: n + 1 };
         var k = inch ? 1 / 25.4 : 1, nx, ny, setX = null, setY = null;
@@ -4859,6 +4867,10 @@
           if (turning) { setX = c * dx - s * dy; setY = s * dx + c * dy; } else { if (has.X) setX = dx; if (has.Y) setY = dy; }
           if (pos[0] !== null) pos[0] += dx;
           if (pos[1] !== null) pos[1] += dy;
+          if (pos[0] !== null && pos[1] !== null) {
+            before.add(pos[0] / k, pos[1] / k);
+            after.add((c * pos[0] - s * pos[1]) / k + t.tx, (s * pos[0] + c * pos[1]) / k + t.ty);
+          }
         }
         var setI = null, setJ = null;
         if (hasIJ && (motion === 2 || motion === 3 || hasIJ)) {
@@ -5033,7 +5045,6 @@
   var SV_MAX_PICTURES = 100;             // a trace area needs at most this many pictures
   var SV_OVERLAP = 0.7;                  // pictures of an area step by 70 % of the view
 
-  function lensOk() { return !!cfg.lens; }
   function mpos() { return st && st.machine && st.machine.mpos ? st.machine.mpos : null; }
   // The work zero, or null when it is not known now: no machine connected, or no fresh answer. Never a guess.
   var NO_WCO = 'The work zero is not known now: connect the machine first.';
@@ -5412,7 +5423,6 @@
   }
 
   // ---- Scale: the picture calibration ------------------------------------------------------------
-  function calSay(t, kind) { say(t, kind); }
   function bar(id, share) { var el = $(id); el.hidden = share === null; if (share !== null) el.firstChild.style.width = Math.round(Math.max(0, Math.min(1, share)) * 100) + '%'; }
   $('sv-cal-go').addEventListener('click', function () {
     var s = steady();

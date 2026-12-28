@@ -784,6 +784,20 @@ test('a double click sets zero once', () => {
 // ---- X/Y move ----------------------------------------------------------------
 
 // ---- 0.7.0: go to a point found in the picture; set zero where the tool would be -----------------
+test('no zero and no go to in the moment after a move was sent: ncSender can still say Idle with the old position', () => {
+  [{ action: 'move', target: 'tool' }, { action: 'goto', why: 'crosshair', to: { x: 310, y: 210 } }, { action: 'jog', dir: 'x+', step: 10, feed: 1000 }, { action: 'joghold', dir: 'x+', feed: 1000, id: 'a1' }].forEach((first) => {
+    const h = boot(CALIBRATED);
+    assert.strictEqual(h.ask(first).ok, true, first.action);
+    h.now += 300;
+    const z = h.ask({ action: 'zero', target: 'point', point: { x: 300, y: 200 } });
+    assert.ok(z.ok === false && /a moment ago/.test(z.error) && /Nothing was changed/.test(z.error), first.action + ': ' + z.error);
+    if (first.action !== 'goto') assert.strictEqual(h.ask({ action: 'goto', why: 'crosshair', to: { x: 320, y: 200 } }).ok, false, 'go to after ' + first.action);
+    assert.strictEqual(h.sent.length, 1, 'only the first move was sent');
+    h.now += 700;
+    assert.strictEqual(h.ask({ action: 'zero', target: 'point', point: { x: 300, y: 200 } }).ok, true, 'and once it shows, zero works: ' + first.action);
+  });
+});
+
 test('go to: one X/Y jog from where the machine is to the point, at the go-to feed, with what it is for', () => {
   const h = boot(CALIBRATED);
   const r = h.ask({ action: 'goto', why: 'crosshair', to: { x: 312.5, y: 190.25 } });

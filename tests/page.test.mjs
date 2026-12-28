@@ -626,15 +626,16 @@ const picState = async () => [await disabled('sc-pic-white'), await disabled('sc
   await text('sc-pic-red-text') + await text('sc-pic-blue-text') + await text('sc-pic-exposure-text') + await text('sc-pic-brightness-text'), await text('sc-pic-note')];
 // When the first picture arrives the window asks the camera once more, so the note can go from the answer
 // back to "Asking" for a moment. This waits until the question is answered and the note stays the same.
-const picSettled = async () => {
+const settled = async (read, note) => {
   let last = '', same = 0; const end = Date.now() + 15000;
   for (;;) {
-    const st = await picState(), k = JSON.stringify(st);
-    same = k === last && !/^Asking/.test(st[5]) ? same + 1 : 0; last = k;
+    const st = await read(), k = JSON.stringify(st);
+    same = k === last && !/^Asking/.test(st[note]) ? same + 1 : 0; last = k;
     if (same >= 5 || Date.now() > end) return st;
     await sleep(100);
   }
 };
+const picSettled = () => settled(picState, 5);
 const notUnderstood = 'The camera gave an answer about its colour settings that this plugin does not understand. Update the camera with the camera flasher.';
 for (const [name, body] of [
   ['blue is missing', { ok: true, red: 1000, exposure: 80, brightness: 0 }],
@@ -779,6 +780,7 @@ const listOf = (version, more) => Object.assign({ firmwares: [{ id: 'cnc-cam', k
   { id: 'cnc-cam-0.2', kind: 'camera', version: '0.2', builds: { 'ESP32-P4': { variants: [{ id: 'rev3', parts: [{ path: 'firmware/cnccam-0.2/ESP32-P4-rev3/app.bin', address: 65536 }] }] } } }] }, more || {});
 const publish = (version, files) => { sim.site.manifest = listOf(version); sim.site.files = files || { [`firmware/cnccam-${version}/ESP32-P4-rev3/app.bin`]: makeFirmware({ version }), [`firmware/cnccam-${version}/ESP32-P4-rev1/app.bin`]: makeFirmware({ version, min: 0, max: 199 }), [`firmware/cnccam-${version}/ESP32-S3/app.bin`]: makeFirmware({ version, min: 0, max: 99, chip: 0x0009 }) }; sim.site.asked = []; };
 const fwState = async () => [await text('sc-fw-now'), await text('sc-fw-note'), await disabled('sc-fw-check'), await page.$eval('#sc-fw-go', (e) => (getComputedStyle(e).display === 'none' ? null : e.textContent))];
+const fwSettled = () => settled(fwState, 0);   // it is asked twice too when the first picture arrives
 const reopenSetup = async () => {
   await page.evaluate(() => window.closePlugin()); await sleep(300);
   await page.evaluate(() => window.openPlugin()); await waitText('sc-cam-text', /Camera live/); await tab('setup');
@@ -993,18 +995,18 @@ publish('0.4');
 fwm.possible = false;
 await reopenSetup();
 await waitText('sc-fw-now', /runs firmware/);
-check('camera firmware, a camera with one firmware slot: told to flash once by USB, nothing to press', await fwState(), [RUNS3, 'This camera has one firmware slot only. Flash it once by USB with the camera flasher. After that, updates go over Wi-Fi.', true, null]);
+check('camera firmware, a camera with one firmware slot: told to flash once by USB, nothing to press', await fwSettled(), [RUNS3, 'This camera has one firmware slot only. Flash it once by USB with the camera flasher. After that, updates go over Wi-Fi.', true, null]);
 fwm.possible = true; fwm.has = false;
 await reopenSetup();
 await waitText('sc-fw-now', /cannot take/);
-check('camera firmware, firmware 0.2 or older: told to flash 0.3 once by USB, nothing to press', [await fwState(), await page.$eval('#sc-fw-page', (e) => getComputedStyle(e).display === 'none')], [['This camera\'s firmware cannot take new firmware over Wi-Fi yet. Flash camera firmware 0.3 or newer once by USB with the camera flasher. After that, updates go over Wi-Fi.', '', true, null], true]);
+check('camera firmware, firmware 0.2 or older: told to flash 0.3 once by USB, nothing to press', [await fwSettled(), await page.$eval('#sc-fw-page', (e) => getComputedStyle(e).display === 'none')], [['This camera\'s firmware cannot take new firmware over Wi-Fi yet. Flash camera firmware 0.3 or newer once by USB with the camera flasher. After that, updates go over Wi-Fi.', '', true, null], true]);
 fwm.has = true;
 for (const [name, body] of [['a version that is not a version', { ok: true, firmware: 'latest', build: 'rev3', update: { possible: true, max: 4194304, running: 'ota_0' } }], ['an unknown chip build', { ok: true, firmware: '0.3', build: 'rev9', update: { possible: true } }],
   ['"ok" missing', { firmware: '0.3', build: 'rev3' }], ['a list', [1, 2]], ['a web page', '<html>']]) {
   fwm.hook = async (req, res, url, cors) => { res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors)); res.end(typeof body === 'string' ? body : JSON.stringify(body)); return true; };
   await reopenSetup();
   await waitText('sc-fw-now', /does not understand|runs firmware|cannot take/);
-  check('camera firmware, the camera answers with ' + name + ': not understood, nothing to press', await fwState(), ['The camera gave an answer about its firmware that this plugin does not understand.', '', true, null]);
+  check('camera firmware, the camera answers with ' + name + ': not understood, nothing to press', await fwSettled(), ['The camera gave an answer about its firmware that this plugin does not understand.', '', true, null]);
 }
 fwm.hook = null;
 // An answer that only lacks the update details counts as a camera that cannot update.

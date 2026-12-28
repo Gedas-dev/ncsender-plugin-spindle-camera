@@ -355,6 +355,37 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   const T = { rot: 90, tx: 10, ty: 0 };
   const refused = ['G90 G0 X0 Y0\nG1 F500\nX#1 Y#2', 'G90 G0 X0 Y0\nx [1+2]', 'G90 G0 X0 Y0\nG2\nI#3'].map((p) => SCV.moveProgram(p, T));
   check(refused.every((x) => x.error && x.line === (/^Line 3/.test(x.error) ? 3 : 2)), 'align: X#1 Y#2 on a line of its own refuses the program, with its line number', refused.map((x) => x.error || 'taken'));
+  // Thousands of programs that switch between inch and mm, absolute and relative, and visit machine positions:
+  // every place of the turned program is where it belongs, or the program is refused.
+  {
+    let seed = 7; const R = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+// an own, simple interpreter: end point (mm) of every X/Y move; null when a coordinate is unknown
+function run(t){let abs=true,k=1,p=[null,null],out=[];for(const l of t.split('\n')){const c=l.replace(/\([^)]*\)/g,'').replace(/;.*/,'');const w=[...c.matchAll(/([A-Z])\s*([-+]?[\d.]+)/g)].map(m=>[m[1],+m[2]]);const g=w.filter(x=>x[0]==='G').map(x=>x[1]);
+ if(g.includes(20))k=25.4;if(g.includes(21))k=1;if(g.includes(90))abs=true;if(g.includes(91))abs=false;
+ const X=w.find(x=>x[0]==='X'),Y=w.find(x=>x[0]==='Y');
+ if(g.includes(28)){if(!w.some(x=>'XYZ'.includes(x[0])))p=[null,null];continue;}
+ if(g.includes(53)){if(X)p[0]=null;if(Y)p[1]=null;continue;}
+ if(!X&&!Y)continue;if(abs){if(X)p[0]=X[1]*k;if(Y)p[1]=Y[1]*k;}else{if(X&&p[0]!==null)p[0]+=X[1]*k;if(Y&&p[1]!==null)p[1]+=Y[1]*k;}out.push(p.slice());}return out;}
+let bad=0,err=0,ok=0;const ex=[],N=6000;
+for(let i=0;i<N;i++){let L=['G21 G90','G0 X'+(R()*100).toFixed(3)+' Y'+(R()*100).toFixed(3)],inch=false;const n=3+Math.floor(R()*12);
+ for(let j=0;j<n;j++){const r=R(),f=()=>(inch?(R()*4).toFixed(4):(R()*100).toFixed(3));
+  if(r<.08){inch=!inch;L.push(inch?'G20':'G21');}else if(r<.16)L.push(R()<.5?'G90':'G91');else if(r<.2)L.push('G53 G0 X0 Y0');else if(r<.23)L.push('G53 G0 Z-5');else if(r<.25)L.push('G28');else if(r<.6)L.push('G1 X'+f()+' Y'+f()+' F500');else if(r<.8)L.push('X'+f());else L.push('G1 Y'+f()+' (note X5)');}
+ const t={rot:R()*360-180,tx:R()*50,ty:R()*50},src=L.join('\n'),m=SCV.moveProgram(src,t);
+ if(m.error){err++;continue;}
+ const a=run(src),b=run(m.text);const c=Math.cos(t.rot*Math.PI/180),s=Math.sin(t.rot*Math.PI/180);let w=0;
+ for(let q=0;q<a.length;q++){if(a[q][0]===null||a[q][1]===null)continue; if(!b[q]||b[q][0]===null||b[q][1]===null||Math.hypot(c*a[q][0]-s*a[q][1]+t.tx-b[q][0],s*a[q][0]+c*a[q][1]+t.ty-b[q][1])>.05){w=1;break;}}
+ // a coordinate that is not known in the source may not be used to write a definite place
+ for(let q=0;q<a.length&&!w;q++)if((a[q][0]===null)!==(a[q][1]===null)&&b[q]&&b[q][0]!==null&&b[q][1]!==null)w=2;
+ if(w){bad++;if(ex.length<2)ex.push([w,src]);}else ok++;}
+    check(bad === 0 && ok > 4000 && err > 100, 'align: 6000 programs with inch, mm, relative moves and machine positions are turned right or refused', [ok, err, bad, ex[0] || '']);
+  }
+  const both = (p) => { const x = SCV.moveProgram(p, T); return x.error ? x.line : x.text.split('\n').pop(); };
+  check(both('G21 G90\nG0 X25.4 Y25.4\nG20\nG1 X2') === 'G1 X-0.6063 Y2.0000', 'align: Y is carried over from mm to inch', both('G21 G90\nG0 X25.4 Y25.4\nG20\nG1 X2'));
+  check(both('G0 X1 Y1\nG53 G0 X0 Y0\nG1 X5') === 3 && both('G0 X1 Y1\nG28\nG1 X5') === 3 && both('G0 X1 Y1\nG53 G0 Z0\nG1 X5') === 'G1 X9.000 Y5.000' && both('G0 X1 Y1\nG28 Z0\nG1 X5') === 'G1 X9.000 Y5.000', 'align: after a machine position in X or Y both have to be given again; after one in Z not');
+  check(['G5 X1 Y1 I0 J1 P0 Q-1', 'G16', 'G51 X2 Y2', 'G65 P1 X1', 'G66 P1'].every((g) => both('G0 X0 Y0\n' + g) === 2), 'align: splines, polar, scaled and macro lines are refused with their line number');
+  check(!SCV.moveProgram('G0 X0 Y0\nG5 X1 Y1 I0 J1 P0 Q-1', { rot: 0, tx: 5, ty: 0 }).error, 'align: a spline that is only moved, not turned, is fine');
+  const rel = SCV.moveProgram('G90 G0 X0 Y0\nG91\nG1 X30\nG1 Y20', { rot: 0, tx: 5, ty: 7 }).bounds;
+  check(JSON.stringify([rel.before, rel.after]) === '[{"x0":0,"y0":0,"x1":30,"y1":20},{"x0":5,"y0":7,"x1":35,"y1":27}]', 'align: relative moves count for the size too', rel);
   const fine = SCV.moveProgram('%\n(X#1 in a comment)\n#1=5\nG90 G0 X0 Y0\nG1 X10 F500\n%', T);
   check(!fine.error && fine.text.split('\n')[2] === '#1=5', 'align: a variable that is only set, a comment and % are left alone', fine.error || '');
   check(JSON.stringify([SCV.otherOffsets('G21 G54\nG0 X1'), SCV.otherOffsets('G55 G0 X1\n(G56)\nG55\ng59.1 x2'), SCV.otherOffsets('G5 X1')]) === '[[],["G55","G59.1"],[]]', 'align: the work offsets a program names, other than G54', [SCV.otherOffsets('G55 G0 X1\ng59.1 x2')]);

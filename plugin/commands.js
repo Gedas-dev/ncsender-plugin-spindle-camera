@@ -42,6 +42,9 @@ var SC_XIO_OUTPUTS = 4;
 var SC_MAX_MM = 5000;          // no position or offset on a real machine is this large
 var SC_ZERO_GAP_MS = 1500;     // ignore a second "set zero" inside this time (double click)
 var SC_MOVE_GAP_MS = 1500;     // the same for a second "move"
+// A move that has just been sent does not show yet: ncSender can still say Idle, with the old position.
+// Until then no zero is set and no move is worked out from that position.
+var SC_SETTLE_MS = 600;
 var SC_MOVE_FEED = 1500;       // mm/min for the X/Y move
 var SC_MAX_MOVE_MM = 400;      // a camera offset is never larger than this
 var SC_GOTO_GAP_MS = 250;      // two "go to" lines at least this far apart (the window waits for idle in between)
@@ -469,10 +472,17 @@ function scZeroValues(target, point, m) {
   return { x: x, y: y };
 }
 
+// True just after this plugin sent a move, while the position ncSender reports may still be the old one.
+function scJustMoved(now) {
+  var at = Math.max(SC.lastMoveAt, SC.lastGotoAt, SC.lastJogAt);
+  return at > 0 && now >= at && now - at < SC_SETTLE_MS;
+}
+
 function scSetZero(payload, now) {
   var m = scMachine();
   var why = scBlocked(m);
   if (why) return { ok: false, error: why + ' Nothing was changed.' };
+  if (scJustMoved(now)) return { ok: false, error: 'The machine was told to move a moment ago. Wait until it stands still. Nothing was changed.' };
   if (SC.lastZeroAt && now - SC.lastZeroAt < SC_ZERO_GAP_MS && now >= SC.lastZeroAt) {
     return { ok: false, error: 'Zero was set a moment ago. Nothing was changed.' };
   }
@@ -546,6 +556,8 @@ function scGoto(payload, now) {
   var why = scBlocked(m);
   if (why) return { ok: false, error: why + ' The machine was not moved.' };
   if (SC.lastGotoAt && now - SC.lastGotoAt < SC_GOTO_GAP_MS && now >= SC.lastGotoAt) return { ok: false, error: 'A move was sent a moment ago. Nothing more was sent.' };
+  var other = Math.max(SC.lastMoveAt, SC.lastJogAt);
+  if (other > 0 && now >= other && now - other < SC_SETTLE_MS) return { ok: false, error: 'A move was sent a moment ago. Nothing more was sent.' };
   var reason = payload && SC_GOTO_WHY.hasOwnProperty(payload.why) ? payload.why : '';
   if (!reason) return { ok: false, error: 'Unknown request.' };
   if (reason === 'tool' && !(SC.cfg && SC.cfg.offset)) return { ok: false, error: 'Calibrate the camera offset first (Camera > Calibrate).' };

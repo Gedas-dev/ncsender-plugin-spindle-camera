@@ -11,7 +11,7 @@ const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '
 
 for (const nc of [true, false]) {
   const host = await startSim({ port: nc ? 8106 : 8107, cameraPort: nc ? 87 : 88, cameraPagePort: nc ? 8108 : 8109, frame: Buffer.alloc(10), ncJog: nc });
-  host.sim.settings = { camera: '127.0.0.1', offset: { x: 15, y: 0 } };
+  host.sim.settings = { camera: '127.0.0.22', offset: { x: 15, y: 0 } };
   host.restart();
   const page = await browser.newPage();
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
