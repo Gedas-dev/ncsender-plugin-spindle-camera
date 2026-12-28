@@ -29,7 +29,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.9.0';
+var SC_VERSION = '0.10.0';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -175,6 +175,22 @@ function scLens(raw) {
   };
 }
 
+// The light across the picture, from a picture of white paper (Trace, Even out the light): a coarse grid of
+// how bright each part of the picture comes out against its middle. Anything odd: none.
+function scFlat(f) {
+  if (!f || typeof f !== 'object') return null;
+  var cols = f.cols, rows = f.rows, v = f.v, i;
+  if (typeof cols !== 'number' || typeof rows !== 'number' || cols !== Math.floor(cols) || rows !== Math.floor(rows) || cols < 2 || rows < 2 || cols > 128 || rows > 128) return null;
+  if (typeof f.w !== 'number' || typeof f.h !== 'number' || f.w < 16 || f.h < 16 || f.w > 8192 || f.h > 8192 || f.w !== Math.floor(f.w) || f.h !== Math.floor(f.h)) return null;
+  if (!v || typeof v.length !== 'number' || v.length !== cols * rows) return null;
+  var out = [];
+  for (i = 0; i < v.length; i++) {
+    if (typeof v[i] !== 'number' || !(v[i] >= 0.15 && v[i] <= 5)) return null;
+    out.push(Math.round(v[i] * 1000) / 1000);
+  }
+  return { w: f.w, h: f.h, cols: cols, rows: rows, v: out };
+}
+
 // Settings of the Vision page: tag size, the trace and the cut. Anything out of range takes its default.
 function scVision(raw) {
   if (!raw || typeof raw !== 'object') raw = {};
@@ -187,6 +203,9 @@ function scVision(raw) {
     // Settings saved before 0.9.0 keep the true or false they had.
     dark: raw.dark === true || raw.dark === false ? raw.dark : 'auto',
     minArea: Math.round(scNum(raw.minArea, 2, 0, 10000) * 100) / 100,      // mm2: smaller outlines are left out
+    shapes: raw.shapes !== false,                                          // trace: outlines as straight lines and true arcs
+    by: raw.by === 'light' || raw.by === 'colour' ? raw.by : 'auto',        // trace by brightness, by colour, or whichever shows the part best
+    flat: scFlat(raw.flat),                                                // the light across the picture, from white paper
     cut: {
       side: SC_SIDES.indexOf(c.side) >= 0 ? c.side : 'outside',
       tool: Math.round(scNum(c.tool, 3.175, 0.1, 50) * 1000) / 1000,

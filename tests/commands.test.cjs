@@ -356,6 +356,20 @@ test('floating window: it gives way while the camera window is open, and comes b
   assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false);
 });
 
+test('trace settings of 0.10.0: lines and arcs on by default, trace by whichever shows the part best, and the light from white paper only when it is whole and in range', () => {
+  const good = { w: 1280, h: 720, cols: 4, rows: 2, v: [0.5, 0.8, 0.9, 0.6, 0.55, 1, 1, 0.7] };
+  const h = boot({ vision: { shapes: false, by: 'colour', flat: good } });
+  assert.strictEqual(h.cfg.vision.shapes, false);
+  assert.strictEqual(h.cfg.vision.by, 'colour');
+  assert.deepStrictEqual(h.cfg.vision.flat, good);
+  assert.strictEqual(boot({ vision: { by: 'light' } }).cfg.vision.by, 'light');
+  for (const by of ['x', 1, null, 'Colour']) assert.strictEqual(boot({ vision: { by } }).cfg.vision.by, 'auto', JSON.stringify(by));
+  for (const shapes of [0, 'no', null, undefined, true]) assert.strictEqual(boot({ vision: { shapes } }).cfg.vision.shapes, true, JSON.stringify(shapes));
+  const bad = [null, 5, 'x', {}, { ...good, v: good.v.slice(1) }, { ...good, cols: 1.5 }, { ...good, cols: 200, rows: 1 }, { ...good, v: good.v.map((x, i) => (i ? x : 0.01)) },
+    { ...good, v: good.v.map((x, i) => (i ? x : NaN)) }, { ...good, v: good.v.map((x, i) => (i ? x : '1')) }, { ...good, w: 0 }, { ...good, h: 99999 }, { ...good, v: 'abc' }];
+  for (const flat of bad) assert.strictEqual(boot({ vision: { flat } }).cfg.vision.flat, null, JSON.stringify(flat).slice(0, 80));
+});
+
 test('trace polarity: a saved darker or lighter stays, "auto" and anything else find it by itself', () => {
   for (const [saved, want] of [[true, true], [false, false], ['auto', 'auto'], [undefined, 'auto'], ['yes', 'auto'], [1, 'auto'], [null, 'auto']]) {
     const h = boot({ vision: { dark: saved } });
@@ -364,7 +378,7 @@ test('trace polarity: a saved darker or lighter stays, "auto" and anything else 
 });
 
 // What 0.7.0 adds to the settings, at their defaults: no picture calibration, the Vision page's defaults.
-const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: 'auto', minArea: 2,
+const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: 'auto', minArea: 2, shapes: true, by: 'auto', flat: null,
   cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } };
 const NEW_07 = { lens: null, vision: VISION_DEFAULT, powerOut: null, powerXio: null };
 
@@ -411,7 +425,7 @@ test('settings saved by this version load unchanged', () => {
   const saved = { camera: '192.168.1.60', rotate: 270, flipH: true, flipV: false, crosshair: 'circle', color: 'cyan', circle: 35, zoom: 2.5,
     offset: { x: 41.235, y: -19.87, z: -12.5, at: 1700000000000 }, toolMark: null, points: [{ x: 1, y: 2 }, { x: -3.5, y: 4.25 }], powerOut: 1, powerXio: null, float: true, floatSize: 520,
     lens: { w: 1920, h: 1080, n: 1920, cx: 965.2, cy: 534.1, k1: -0.081, k2: 0.019, g: [57.5, 1.5, 1.4, -57.6, 0.004, -0.003], z0: -10, d0: 62.5, tag: 19.87, rms: 0.004, max: 0.011, at: 1760000000000 },
-    vision: { tagSize: 30, surface: 6.35, dark: false, minArea: 5,
+    vision: { tagSize: 30, surface: 6.35, dark: false, minArea: 5, shapes: false, by: 'colour', flat: { w: 1280, h: 720, cols: 2, rows: 2, v: [0.6, 0.9, 0.7, 1] },
       cut: { side: 'inside', tool: 6, depth: 12.5, step: 2.5, feed: 1500, plunge: 300, safe: 10, rpm: 20000, leave: 0.1, tabs: 4, tabW: 5, tabH: 2, climb: false } } };
   assert.deepStrictEqual(boot(saved).cfg, saved);
   assert.deepStrictEqual(boot(saved).build(boot(saved).cfg), saved, 'loading twice changes nothing');

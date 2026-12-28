@@ -236,6 +236,21 @@ if (loaded) {
 
 // ---- Trace the plate over several pictures, then cut it ----
 await page.click('#sc-tab-trace'); await sleep(300);
+// Even out the light: white paper under the camera, lighter in the middle than at the corners.
+{
+  const realCapture = sim.capture;
+  sim.capture = async () => { const w = 1280, h = 720, d = new Uint8Array(w * h); for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { const rx = (u - w / 2) / (w / 2), ry = (v - h / 2) / (w / 2); d[v * w + u] = Math.round(230 * (1 - 0.5 * (rx * rx + ry * ry))); } return jpeg({ w, h, d }); };
+  await page.click('#sv-flat-box summary'); await sleep(200);
+  await page.click('#sv-flat-take');
+  const fm = await waitMsg(/Light measured|could not|too|nearly/i, 15000);
+  for (let i = 0; i < 20 && !(sim.settings.vision && sim.settings.vision.flat); i++) await sleep(250);
+  const fl = sim.settings.vision && sim.settings.vision.flat;
+  check('Even out the light: measured on white paper, saved in the settings, and the window says how dark the corners are', /Light measured: the darkest part of the picture gets 3\d %/.test(fm) && !!fl && fl.w === 1280 && fl.h === 720 && fl.v.length === fl.cols * fl.rows, [fm, fl && [fl.cols, fl.rows, Math.min(...fl.v)]]);
+  check('Even out the light: the state says it is in use', /in use/.test(await page.$eval('#sv-flat-state', (e) => e.textContent)));
+  await page.click('#sv-flat-forget'); await sleep(600);
+  check('Even out the light: Forget it removes it from the settings', sim.settings.vision.flat === null, sim.settings.vision.flat);
+  sim.capture = realCapture;
+}
 await page.click('#sv-area-mode button[data-area="area"]'); await sleep(200);
 await moveTo(118, 100); await page.click('#sv-corner1');
 await moveTo(182, 140); await page.click('#sv-corner2'); await sleep(300);
@@ -250,6 +265,13 @@ const pathsNote = await page.$eval('#sv-paths-note', (e) => e.textContent);
 check('Trace: outlines found', /outlines? found/.test(pathsNote), pathsNote);
 check('Trace: the plate is found as a dark part by itself, and the edge level follows the edges', /A dark part \(found by itself\)/.test(pathsNote) && (await page.$eval('#sv-level-text', (e) => e.textContent)) === 'auto', pathsNote);
 await page.screenshot({ path: 'tests/shots/vision-trace.png' });
+check('Trace: the kept plate outline is drawn over the picture, though its corners are out of view (found in the bug hunt)', await page.$eval('#sc-vis', (e) => [...e.querySelectorAll('path[stroke="#2ee6a6"]')].some((p) => (p.getAttribute('d').match(/L/g) || []).length > 20)));
+// A click inside the plate, away from its lines, keeps only the plate and its holes.
+await moveTo(150, 120);
+await clickAt([150, 110]);
+const pickMsg = await waitMsg(/Kept this part/, 4000);
+check('Trace: a click inside the plate keeps only the plate and its hole and slot', /Kept this part and its 2 holes/.test(pickMsg), pickMsg);
+await moveTo(182, 140);
 await page.click('#sv-keep-big'); await sleep(400);
 await page.click('#sv-trace-steps button[data-tstep="3"]'); await sleep(300);
 await page.evaluate(() => { const set = (k, v) => { const el = document.getElementById('sv-c-' + k); el.value = v; el.dispatchEvent(new Event('change')); }; set('tool', 3); set('depth', 3); set('step', 1.5); set('tabs', 4); set('rpm', 16000); });
@@ -257,7 +279,10 @@ await page.click('#sv-cut-load'); await yes(); await waitMsg(/Loaded/, 8000);
 const cut = sim.loads[sim.loads.length - 1];
 check('Trace cut: loaded into ncSender', !!cut && /^Spindle Camera trace .*\.nc$/.test(cut.name), cut && cut.name);
 if (cut) {
-  const pts = [...cut.text.matchAll(/G1 X(-?[\d.]+) Y(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+  const pts0 = [...cut.text.matchAll(/G1 X(-?[\d.]+) Y(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+  // A straight side is one G1 move now (lines and arcs): points every 0.5 mm along each move as well.
+  const pts = [];
+  for (let i = 0; i < pts0.length; i++) { pts.push(pts0[i]); const a = pts0[i], b = pts0[i + 1]; if (!b) break; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 70) for (let t = 0.5; t < L; t += 0.5) pts.push([a[0] + (b[0] - a[0]) * t / L, a[1] + (b[1] - a[1]) * t / L]); }
   // Work -> machine crosshair frame: + wco + offset. The outer path should be 1.5 mm outside the plate.
   const w = sim.state.wco, toFrame = (p) => [p[0] + w.x + 40, p[1] + w.y - 20];
   const P = scene.plate, segD = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };

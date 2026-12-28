@@ -91,6 +91,90 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   check(!ro[4].err && ro[4].v.paths.filter((p) => p.closed && p.area > 2).length === 0, 'trace: a map of pure noise gives no outline bigger than 2 mm2', !ro[4].err && ro[4].v.paths.length);
 }
 
+// ---- straight lines and arcs ------------------------------------------------------------------------
+{
+  const jit = SCV.rng(3), noisy = (x) => x + (jit() - 0.5) * 0.02;
+  const rect = [], per = [[0, 0], [20, 0], [20, 10], [0, 10]];
+  for (let k = 0; k < 4; k++) { const A = per[k], B = per[(k + 1) % 4]; for (let t = 0; t < 1; t += 0.005) rect.push([noisy(A[0] + (B[0] - A[0]) * t), noisy(A[1] + (B[1] - A[1]) * t)]); }
+  const r1 = safe(() => SCV.fitShapes(SCV.smoothLine(rect, true, 2), true, 0.05));
+  const cornerOk = !r1.err && r1.v && r1.v.segs.length === 4 && r1.v.segs.every((g) => g.t === 'line') && per.every((C) => r1.v.segs.some((g) => Math.hypot(g.a[0] - C[0], g.a[1] - C[1]) < 0.01));
+  check(cornerOk, 'lines and arcs: a traced 20 x 10 rectangle with rounded, noisy corners comes back as 4 lines meeting in sharp corners within 0.01 mm', r1.err || (r1.v && r1.v.segs.map((g) => g.t + ' ' + (g.a || []).map((x) => x.toFixed(3)))));
+  const circ = []; for (let a2 = 0; a2 < 2 * Math.PI; a2 += 0.01) circ.push([5 + 3 * Math.cos(a2), 2 + 3 * Math.sin(a2)]);
+  const r2 = safe(() => SCV.fitShapes(circ, true, 0.02));
+  check(!r2.err && r2.v && r2.v.segs.length === 1 && r2.v.segs[0].t === 'circle' && Math.abs(r2.v.segs[0].r - 3) < 0.001 && Math.hypot(r2.v.segs[0].c[0] - 5, r2.v.segs[0].c[1] - 2) < 0.001, 'lines and arcs: a traced circle is one circle, radius and centre within 0.001 mm', r2.err || r2.v);
+  const slot = [];
+  for (let x = 0; x < 10; x += 0.02) slot.push([x, -2]);
+  for (let a2 = -Math.PI / 2; a2 < Math.PI / 2; a2 += 0.01) slot.push([10 + 2 * Math.cos(a2), 2 * Math.sin(a2)]);
+  for (let x = 10; x > 0; x -= 0.02) slot.push([x, 2]);
+  for (let a2 = Math.PI / 2; a2 < 3 * Math.PI / 2; a2 += 0.01) slot.push([2 * Math.cos(a2), 2 * Math.sin(a2)]);
+  const r3 = safe(() => SCV.fitShapes(slot, true, 0.02));
+  const kinds = r3.v ? r3.v.segs.map((g) => g.t).sort().join(',') : '';
+  check(!r3.err && kinds === 'arc,arc,line,line' && r3.v.segs.filter((g) => g.t === 'arc').every((g) => Math.abs(g.r - 2) < 0.01), 'lines and arcs: a slot is two lines and two arcs of radius 2', r3.err || kinds);
+  // As a DXF: LINE, ARC and CIRCLE entities, and the arc runs anticlockwise from 50 to 51 the right way.
+  const d = SCV.dxf([{ pts: r3.v.pts, closed: true, segs: r3.v.segs }, { pts: r2.v.pts, closed: true, segs: r2.v.segs }], [0, 0]);
+  check((d.match(/\r\nLINE\r\n/g) || []).length === 2 && (d.match(/\r\nARC\r\n/g) || []).length === 2 && (d.match(/\r\nCIRCLE\r\n/g) || []).length === 1 && d.indexOf('POLYLINE') < 0, 'lines and arcs: the DXF has 2 LINE, 2 ARC and 1 CIRCLE, no polyline', d.length);
+  const arcs = []; const re = /\r\nARC\r\n8\r\nTRACE\r\n10\r\n([-\d.]+)\r\n20\r\n([-\d.]+)\r\n30\r\n0.0\r\n40\r\n([-\d.]+)\r\n50\r\n([-\d.]+)\r\n51\r\n([-\d.]+)/g; let mm;
+  while ((mm = re.exec(d))) arcs.push(mm.slice(1).map(Number));
+  // The right arc of the slot (centre 10,0) spans -90..90 anticlockwise: start 270, end 90.
+  const right = arcs.find((x) => Math.abs(x[0] - 10) < 0.05);
+  check(!!right && Math.abs(right[3] - 270) < 2 && Math.abs(right[4] - 90) < 2, 'lines and arcs: the slot\'s right end is an ARC from 270 to 90 degrees (anticlockwise, as DXF reads it)', right);
+  // A rounded rectangle has no sharp corner at all: it is still 4 lines and 4 arcs (the pieces the loop is
+  // first cut into are joined back where they lie on one line or one circle).
+  const rr = [], R = 3, Wd = 30, Ht = 16;
+  const ctrs = [[Wd - R, R], [Wd - R, Ht - R], [R, Ht - R], [R, R]], st = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+  for (let c = 0; c < 4; c++) {
+    for (let a2 = 0; a2 < Math.PI / 2; a2 += 0.01) rr.push([ctrs[c][0] + R * Math.cos(st[c] + a2), ctrs[c][1] + R * Math.sin(st[c] + a2)]);
+    const A = [ctrs[c][0] + R * Math.cos(st[c] + Math.PI / 2), ctrs[c][1] + R * Math.sin(st[c] + Math.PI / 2)], nx = ctrs[(c + 1) % 4], B = [nx[0] + R * Math.cos(st[(c + 1) % 4]), nx[1] + R * Math.sin(st[(c + 1) % 4])];
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let t = 0; t < L; t += 0.02) rr.push([A[0] + (B[0] - A[0]) * t / L, A[1] + (B[1] - A[1]) * t / L]);
+  }
+  const r4 = safe(() => SCV.fitShapes(rr, true, 0.02)), k4 = r4.v ? r4.v.segs.map((g) => g.t).sort().join(',') : '';
+  check(!r4.err && k4 === 'arc,arc,arc,arc,line,line,line,line' && r4.v.segs.filter((g) => g.t === 'arc').every((g) => Math.abs(g.r - 3) < 0.02), 'lines and arcs: a rectangle with 3 mm rounded corners is 4 lines and 4 arcs of radius 3', r4.err || k4);
+  // Whatever comes back follows the traced line: a gear with teeth too fine to fit is refused (null) or followed.
+  const gear = []; for (let a2 = 0; a2 < 2 * Math.PI; a2 += 0.002) { const rad = 10 + 0.4 * (Math.floor(a2 / (2 * Math.PI) * 120) % 2); gear.push([rad * Math.cos(a2), rad * Math.sin(a2)]); }
+  const r5 = safe(() => SCV.fitShapes(gear, true, 0.03));
+  const follow = (fit, q) => { if (!fit) return 0; let worst = 0; for (let i = 0; i < q.length; i += 7) { let b = Infinity; for (let j = 0; j < fit.pts.length; j++) { const A = fit.pts[j], B = fit.pts[(j + 1) % fit.pts.length], dx = B[0] - A[0], dy = B[1] - A[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((q[i][0] - A[0]) * dx + (q[i][1] - A[1]) * dy) / l)) : 0; b = Math.min(b, Math.hypot(q[i][0] - A[0] - t * dx, q[i][1] - A[1] - t * dy)); } worst = Math.max(worst, b); } return worst; };
+  check(!r5.err && follow(r5.v, gear) <= 0.3, 'lines and arcs: a gear with 60 fine teeth comes back following its line (or not at all), never cutting across the teeth', r5.err || follow(r5.v, gear));
+  // Odd input: too few points, NaN, all the same point, a zigzag. Nothing throws; null or a line that follows.
+  const odd = [[], [[0, 0]], [[0, 0], [1, 1], [NaN, 2], [3, 3]], Array(50).fill([1, 1]), Array.from({ length: 200 }, (_, i) => [i * 0.1, (i % 2) * 0.5])];
+  const ro = odd.map((q) => safe(() => SCV.fitShapes(q, true, 0.05)));
+  check(ro.every((x) => !x.err && (x.v === null || (x.v.pts.length >= 3 && x.v.pts.every((p) => isFinite(p[0]) && isFinite(p[1]))))), 'lines and arcs: odd lines (empty, one point, NaN, one point many times, a zigzag) do not throw', ro.map((x) => x.err || (x.v ? x.v.segs.length : null)));
+}
+
+// ---- colour and light -----------------------------------------------------------------------------
+{
+  // Red on green, both as bright: brightness sees nothing, red-against-green sees the square.
+  const w = 200, h = 160, px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const inSq = x >= 60 && x < 140 && y >= 40 && y < 120, c = inSq ? [200, 90, 95] : [95, 140, 100]; px.set([c[0], c[1], c[2], 255], (y * w + x) * 4); }
+  const ch = SCV.channels(px, w, h);
+  const toMap = (g) => { const m = SCV.mosaic(0, 0, 20, 16, 0.1); for (let i = 0; i < g.d.length; i++) { const x = i % w, y = (i / w) | 0; const k = y * m.gw + x; if (x < m.gw && y < m.gh) { m.sum[k] += g.d[i]; m.cnt[k] += 1; } } return SCV.mosaicDone(m); };
+  const maps = [toMap(ch.L), toMap(ch.A), toMap(ch.B)], pick = safe(() => SCV.bestMap(maps));
+  check(!pick.err && pick.v && pick.v.i === 1, 'colour: a red square on green of the same brightness is traced on the red-against-green map', pick.err || (pick.v && pick.v.scores));
+  const r = safe(() => SCV.trace(pick.v.map, { minArea: 1 }));
+  check(!r.err && r.v.paths.length === 1 && Math.abs(r.v.paths[0].area - 64) < 0.5, 'colour: and it comes back as the 8 x 8 mm square', r.err || r.v.paths.map((p) => p.area));
+  check(SCV.bestMap([null, null]) === null && SCV.bestMap([]) === null, 'colour: with no usable map there is no choice, and no error');
+  // Yellow on blue, nearly as bright: yellow-against-blue beats a weak brightness difference.
+  const px2 = new Uint8ClampedArray(w * h * 4), nz = SCV.rng(5);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const inSq = x >= 60 && x < 140 && y >= 40 && y < 120, c = inSq ? [180, 180, 60] : [150, 150, 200]; px2.set([c[0] + (nz() - 0.5) * 8, c[1] + (nz() - 0.5) * 8, c[2] + (nz() - 0.5) * 8, 255], (y * w + x) * 4); }
+  const ch2 = SCV.channels(px2, w, h), pick2 = safe(() => SCV.bestMap([toMap(ch2.L), toMap(ch2.A), toMap(ch2.B)]));
+  check(!pick2.err && pick2.v && pick2.v.i === 2, 'colour: a yellow square on blue, nearly as bright, is traced on the yellow-against-blue map', pick2.err || (pick2.v && pick2.v.scores));
+  // Brightness and a colour map that show the part about equally well: brightness is kept.
+  const sq2 = (sd) => { const r2 = SCV.rng(9); return toMap({ w, h, d: Uint8Array.from({ length: w * h }, (_, i) => { const x = i % w, y = (i / w) | 0; return Math.round((x >= 60 && x < 140 && y >= 40 && y < 120 ? 80 : 180) + (r2() - 0.5) * sd); }) }); };
+  const pick3 = safe(() => SCV.bestMap([sq2(14), sq2(13)]));
+  check(!pick3.err && pick3.v && pick3.v.i === 0 && pick3.v.scores[1] > pick3.v.scores[0], 'colour: when a colour map is only a little clearer than brightness, brightness is kept', pick3.err || (pick3.v && pick3.v.scores));
+  // The light: a picture of white paper with dark corners evens out a picture taken with the same light.
+  const W = 320, H = 180, light = (u, v) => 1 - 0.6 * (((u - W / 2) / (W / 2)) ** 2 + ((v - H / 2) / (W / 2)) ** 2);
+  const paper = { w: W, h: H, d: Uint8Array.from({ length: W * H }, (_, i) => Math.round(230 * light(i % W, (i / W) | 0))) };
+  const f = SCV.flatFrom(paper);
+  const scene = { w: W, h: H, d: Uint8Array.from({ length: W * H }, (_, i) => Math.round(150 * light(i % W, (i / W) | 0))) };
+  const ev = typeof f === 'object' ? SCV.applyFlat(scene, f, 0) : null;
+  const spread = ev ? Math.max(...ev.d) - Math.min(...ev.d) : 999;
+  const before = Math.max(...scene.d) - Math.min(...scene.d);
+  check(typeof f === 'object' && spread <= 12 && before > 100, 'light: evened out with the white paper picture, a plain picture whose corners got a fifth of the light varies by 12 or less (of 255) instead of ' + before, typeof f === 'string' ? f : spread);
+  check(typeof SCV.flatFrom({ w: 64, h: 36, d: new Uint8Array(64 * 36).fill(20) }) === 'string' && typeof SCV.flatFrom({ w: 64, h: 36, d: new Uint8Array(64 * 36).fill(255) }) === 'string' && typeof SCV.flatFrom({ w: 64, h: 36, d: Uint8Array.from({ length: 64 * 36 }, (_, i) => (i % 64 < 8 ? 0 : 200)) }) === 'string',
+    'light: paper too dark, all white, or not filling the picture is refused with a reason');
+  check(SCV.applyFlat(scene, Object.assign({}, f, { w: 999 }), 0) === scene && SCV.applyFlat(scene, null, 0) === scene, 'light: a picture of another size than the paper\'s, or no light measured, is left as it is');
+}
+
 // ---- toolpaths ----------------------------------------------------------------------------------
 {
   const odd = [[], [{ pts: [[0, 0], [1, 1]], closed: true }], [{ pts: [[0, 0], [0, 0], [0, 0]], closed: true }], [{ pts: [[0, 0], [10, 10], [10, 0], [0, 10]], closed: true }], [{ pts: [[0, 0], [5, 0]], closed: false }]];
