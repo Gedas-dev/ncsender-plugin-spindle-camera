@@ -793,15 +793,17 @@
         </div>
         <div class="sv-step" id="sv-ts2" hidden>
           <div class="sv-seg" id="sv-dark" role="group" aria-label="The part is">
-            <button type="button" data-dark="1" aria-pressed="true">Part is darker</button>
-            <button type="button" data-dark="0" aria-pressed="false">Part is lighter</button>
+            <button type="button" data-dark="auto" aria-pressed="true" title="Found from the picture: what lies round the part is the background">Part found by itself</button>
+            <button type="button" data-dark="1" aria-pressed="false">Darker part</button>
+            <button type="button" data-dark="0" aria-pressed="false">Lighter part</button>
           </div>
-          <div class="sc-row"><label for="sv-level">Split at <span id="sv-level-text"></span></label><input id="sv-level" type="range" min="1" max="254" step="1"></div>
+          <div class="sc-row"><label for="sv-level">Edge level <span id="sv-level-text"></span></label><input id="sv-level" type="range" min="1" max="254" step="1"></div>
           <div class="sv-line">
+            <button class="sc-btn" id="sv-auto" type="button" title="Find the edges by themselves, even where the light is uneven">Auto level</button>
             <label for="sv-min">Leave out under</label>
             <span class="sv-unit"><input class="sv-num" id="sv-min" type="number" min="0" max="10000" step="0.5"> mm²</span>
-            <button class="sc-btn" id="sv-auto" type="button">Auto split</button>
           </div>
+          <div class="sc-note" id="sv-level-note"></div>
           <canvas class="sv-preview" id="sv-preview" width="600" height="240" aria-label="All outlines found"></canvas>
           <div class="sc-note" id="sv-paths-note"></div>
           <div class="sv-line">
@@ -976,7 +978,7 @@
   var MAX_POINTS = 12;
   var COLORS = { green: '#39ff6a', red: '#ff4d4d', yellow: '#ffe14d', cyan: '#4de8ff', white: '#ffffff' };
   var DEFAULTS = { camera: 'cnc-cam.local', rotate: 0, flipH: false, flipV: false, crosshair: 'both', color: 'green', circle: 20, zoom: 1, offset: null, toolMark: null, points: [], lens: null, powerOut: null, powerXio: null,
-    vision: { tagSize: 20, surface: 0, dark: true, minArea: 2, cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } } };
+    vision: { tagSize: 20, surface: 0, dark: 'auto', minArea: 2, cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } } };
 
   var root = document.getElementById('sc-root');
   // Full size: ncSender holds its dialog box to 85% of the screen height.
@@ -3771,13 +3773,15 @@
     function mosaic(x0, y0, x1, y1, cell) {
       var gw = Math.max(2, Math.ceil((x1 - x0) / cell) + 1), gh = Math.max(2, Math.ceil((y1 - y0) / cell) + 1);
       if (gw * gh > 24e6) return null;
-      return { x0: x0, y0: y0, cell: cell, gw: gw, gh: gh, sum: new Float32Array(gw * gh), cnt: new Uint16Array(gw * gh) };
+      return { x0: x0, y0: y0, cell: cell, gw: gw, gh: gh, sum: new Float32Array(gw * gh), cnt: new Float32Array(gw * gh) };
     }
     // Every pixel of the picture lands in the cell under it. Near the picture's edge the lens is least
-    // sure, so the outer 3 % of the picture is left out where pictures overlap anyway.
+    // sure, so the outer 3 % of the picture is left out where pictures overlap anyway. Where pictures
+    // overlap they are blended, each counting less towards its own edge: picture corners are often
+    // darker, and a plain average would leave a step in the light there that traces as a false edge.
     function mosaicAdd(mos, g, cal, m, scale, edge) {
       var w = g.w, h = g.h, d = g.d, cc = plane(cal, lensFix(cal, w / 2, h / 2)), s = scale || 1, mu = Math.round(w * (edge || 0)), mv = Math.round(h * (edge || 0));
-      var inv = 1 / mos.cell, gw = mos.gw, gh = mos.gh, u, v;
+      var inv = 1 / mos.cell, gw = mos.gw, gh = mos.gh, u, v, ramp = Math.max(1, Math.min(w, h) * 0.2);
       // The lens part is done once per pixel; work row by row.
       for (v = mv; v < h - mv; v++) {
         for (u = mu; u < w - mu; u++) {
@@ -3785,9 +3789,9 @@
           var X = m[0] + (p[0] - cc[0]) * s, Y = m[1] + (p[1] - cc[1]) * s;
           var i = Math.round((X - mos.x0) * inv), j = Math.round((Y - mos.y0) * inv);
           if (i < 0 || j < 0 || i >= gw || j >= gh) continue;
-          var k = j * gw + i;
-          mos.sum[k] += d[v * w + u];
-          mos.cnt[k]++;
+          var k = j * gw + i, wt = Math.min(1, (Math.min(u - mu, w - 1 - mu - u, v - mv, h - 1 - mv - v) + 1) / ramp);
+          mos.sum[k] += d[v * w + u] * wt;
+          mos.cnt[k] += wt;
         }
       }
     }
@@ -3948,8 +3952,157 @@
       return p;
     }
   
-    // The outlines in a map: { paths: [{ pts (mm), closed, cut, area (mm2), depth }], level }.
-    //   opt.level: brightness split (default: Otsu). opt.dark: the part is darker than its background.
+    // ---- tracing in uneven light ----------------------------------------------------------------
+    // One brightness for the whole map fails when the light is uneven: dark picture corners, one side
+    // brighter, a bright spot. Here the split level is found at the part's own edges instead and filled
+    // in between them (Yanowitz and Bruckstein's method): at every real edge the level sits halfway between
+    // the two sides, wherever that is, and outlines that do not run along real edges are dropped.
+    // A smoothed copy of a map (Gaussian, sigma in cells); NaN cells stay NaN and are left out of the mean.
+    function blurMap(v, gw, gh, sigma) {
+      var r = Math.max(1, Math.ceil(sigma * 2.5)), k = [], i, x, y, t;
+      for (i = -r; i <= r; i++) k.push(Math.exp(-i * i / (2 * sigma * sigma)));
+      var tmp = new Float32Array(gw * gh), out = new Float32Array(gw * gh);
+      for (y = 0; y < gh; y++) for (x = 0; x < gw; x++) {
+        var s = 0, w = 0, o = y * gw;
+        for (t = -r; t <= r; t++) { var xx = x + t; if (xx < 0 || xx >= gw) continue; var q = v[o + xx]; if (q === q) { s += q * k[t + r]; w += k[t + r]; } }
+        tmp[o + x] = w ? s / w : NaN;
+      }
+      for (y = 0; y < gh; y++) for (x = 0; x < gw; x++) {
+        if (v[y * gw + x] !== v[y * gw + x]) { out[y * gw + x] = NaN; continue; }
+        var s2 = 0, w2 = 0;
+        for (t = -r; t <= r; t++) { var yy = y + t; if (yy < 0 || yy >= gh) continue; var q2 = tmp[yy * gw + x]; if (q2 === q2) { s2 += q2 * k[t + r]; w2 += k[t + r]; } }
+        out[y * gw + x] = w2 ? s2 / w2 : NaN;
+      }
+      return out;
+    }
+    // How steep the brightness is at each cell (Sobel), 0 where a neighbour was not seen.
+    function slopeMap(S, gw, gh) {
+      var G = new Float32Array(gw * gh), x, y;
+      for (y = 1; y < gh - 1; y++) for (x = 1; x < gw - 1; x++) {
+        var i = y * gw + x, a = S[i - gw - 1], b = S[i - gw], c = S[i - gw + 1], d = S[i - 1], e = S[i + 1], f = S[i + gw - 1], g = S[i + gw], h = S[i + gw + 1];
+        var gx = (c + 2 * e + h - a - 2 * d - f) / 8, gy = (f + 2 * g + h - a - 2 * b - c) / 8, m = Math.sqrt(gx * gx + gy * gy);
+        G[i] = m === m ? m : 0;
+      }
+      return G;
+    }
+    // The edges in a map and the split level between them:
+    //   { S: smoothed map, G: steepness, T: split level at every cell, edge: steepness that counts as an edge }
+    // or null when nothing in the map is steep enough to be an edge.
+    function edgeLevel(map, opt) {
+      opt = opt || {};
+      var gw = map.gw, gh = map.gh, n = gw * gh, i, x, y;
+      var S = blurMap(map.v, gw, gh, opt.sigma || 1.2), G = slopeMap(S, gw, gh);
+      // What counts as an edge: a good part of the steepest edges in the map, and well above the noise.
+      var hist = new Float64Array(1024), cnt = 0, top = 0;
+      for (i = 0; i < n; i++) if (G[i] > top) top = G[i];
+      if (!(top > 0)) return null;
+      var bin = 1023 / top;
+      for (i = 0; i < n; i++) if (S[i] === S[i]) { hist[Math.min(1023, Math.floor(G[i] * bin))]++; cnt++; }
+      function pct(p) { var want = cnt * p, acc = 0; for (var b = 0; b < 1024; b++) { acc += hist[b]; if (acc >= want) return (b + 0.5) / bin; } return top; }
+      var strong = pct(0.998), noise = pct(0.5);
+      var edge = Math.max(strong * 0.3, noise * 4, 1.5);
+      if (strong < 3) return null;
+      // Edge cells: the steepest across the edge (thin lines), above the edge steepness.
+      var lvlSum = new Float64Array(0), F = 4, cw = Math.ceil(gw / F), ch = Math.ceil(gh / F);
+      var cs = new Float64Array(cw * ch), cn = new Float64Array(cw * ch), edges = 0;
+      for (y = 1; y < gh - 1; y++) for (x = 1; x < gw - 1; x++) {
+        var k = y * gw + x, m = G[k];
+        if (m < edge) continue;
+        var gx = S[k + 1] - S[k - 1], gy = S[k + gw] - S[k - gw];
+        var ax = Math.abs(gx), ay = Math.abs(gy), n1, n2;
+        if (ax > 2.414 * ay) { n1 = G[k - 1]; n2 = G[k + 1]; }
+        else if (ay > 2.414 * ax) { n1 = G[k - gw]; n2 = G[k + gw]; }
+        else if (gx * gy > 0) { n1 = G[k - gw - 1]; n2 = G[k + gw + 1]; }
+        else { n1 = G[k - gw + 1]; n2 = G[k + gw - 1]; }
+        if (m < n1 || m < n2) continue;
+        var c = Math.floor(y / F) * cw + Math.floor(x / F);
+        cs[c] += S[k] * m; cn[c] += m; edges++;
+      }
+      if (edges < 8) return null;
+      // The level between the edges: smooth (Laplace), fixed at the edges, solved coarse to fine.
+      var fix = new Uint8Array(cw * ch), T = new Float32Array(cw * ch), mean = 0, mc = 0;
+      for (i = 0; i < cw * ch; i++) if (cn[i] > 0) { fix[i] = 1; T[i] = cs[i] / cn[i]; mean += T[i]; mc++; }
+      mean /= mc;
+      function solve(T, fix, w, h, iters, init) {
+        if (init) for (var q = 0; q < w * h; q++) if (!fix[q]) T[q] = init[q];
+        for (var it = 0; it < iters; it++) {
+          for (var yy = 0; yy < h; yy++) for (var xx = 0; xx < w; xx++) {
+            var j = yy * w + xx; if (fix[j]) continue;
+            var s = 0, c2 = 0;
+            if (xx > 0) { s += T[j - 1]; c2++; } if (xx < w - 1) { s += T[j + 1]; c2++; }
+            if (yy > 0) { s += T[j - w]; c2++; } if (yy < h - 1) { s += T[j + w]; c2++; }
+            T[j] += 1.85 * (s / c2 - T[j]);
+          }
+        }
+      }
+      // A pyramid: halve until small, solve there, and carry each answer up as the next start.
+      var levels = [{ T: T, fix: fix, w: cw, h: ch }];
+      while (levels[levels.length - 1].w > 24 || levels[levels.length - 1].h > 24) {
+        var L = levels[levels.length - 1], w2 = Math.ceil(L.w / 2), h2 = Math.ceil(L.h / 2), T2 = new Float32Array(w2 * h2), f2 = new Uint8Array(w2 * h2), s2 = new Float64Array(w2 * h2), c3 = new Float64Array(w2 * h2);
+        for (y = 0; y < L.h; y++) for (x = 0; x < L.w; x++) { var j0 = y * L.w + x; if (L.fix[j0]) { var j2 = (y >> 1) * w2 + (x >> 1); s2[j2] += L.T[j0]; c3[j2]++; } }
+        for (i = 0; i < w2 * h2; i++) if (c3[i]) { f2[i] = 1; T2[i] = s2[i] / c3[i]; } else T2[i] = mean;
+        levels.push({ T: T2, fix: f2, w: w2, h: h2 });
+      }
+      for (var lv = levels.length - 1; lv >= 0; lv--) {
+        var Lv = levels[lv], init = null;
+        if (lv < levels.length - 1) {
+          var up = levels[lv + 1]; init = new Float32Array(Lv.w * Lv.h);
+          for (y = 0; y < Lv.h; y++) for (x = 0; x < Lv.w; x++) init[y * Lv.w + x] = up.T[Math.min(up.h - 1, y >> 1) * up.w + Math.min(up.w - 1, x >> 1)];
+        } else { init = new Float32Array(Lv.w * Lv.h); for (i = 0; i < init.length; i++) init[i] = mean; }
+        solve(Lv.T, Lv.fix, Lv.w, Lv.h, lv === levels.length - 1 ? 400 : 60, init);
+      }
+      // Back to one level per cell (bilinear between the coarse cells' centres).
+      var full = new Float32Array(n);
+      for (y = 0; y < gh; y++) {
+        var fy = Math.max(0, Math.min(ch - 1.001, (y + 0.5) / F - 0.5)), y0 = Math.floor(fy), ty = fy - y0, y1 = Math.min(ch - 1, y0 + 1);
+        for (x = 0; x < gw; x++) {
+          var fx = Math.max(0, Math.min(cw - 1.001, (x + 0.5) / F - 0.5)), x0 = Math.floor(fx), tx = fx - x0, x1 = Math.min(cw - 1, x0 + 1);
+          var a0 = T[y0 * cw + x0] + (T[y0 * cw + x1] - T[y0 * cw + x0]) * tx, b0 = T[y1 * cw + x0] + (T[y1 * cw + x1] - T[y1 * cw + x0]) * tx;
+          full[y * gw + x] = a0 + (b0 - a0) * ty;
+        }
+      }
+      return { S: S, G: G, T: full, edge: edge, strong: strong };
+    }
+    // Which way round the part is. Along the biggest closed outline that runs on real edges: is the
+    // brighter side inside the loop or outside it? A loop that the edge of the picture cuts off does not
+    // count. Without such a loop, what lies round the outside of what was seen is taken as the background.
+    // True when the part is darker than what is round it.
+    function partIsDark(E, gw, gh) {
+      var n = gw * gh, f = new Float32Array(n), i, x, y;
+      for (i = 0; i < n; i++) f[i] = E.S[i] - E.T[i];
+      var loops = contours(f, gw, gh), best = null, bestA = 0;
+      for (i = 0; i < loops.length; i++) {
+        var L = loops[i];
+        if (!L.closed || L.cut || L.pts.length < 12) continue;
+        var A = Math.abs(area(L.pts));
+        if (A > bestA && edgeSupport(L.pts, E, gw, gh) >= E.edge * 0.5) { bestA = A; best = L; }
+      }
+      if (best) {
+        var inLight = 0, outLight = 0;
+        for (i = 0; i < best.pts.length; i += 2) {
+          x = Math.round(best.pts[i][0]); y = Math.round(best.pts[i][1]);
+          if (x < 1 || y < 1 || x >= gw - 1 || y >= gh - 1) continue;
+          var j = y * gw + x, gx = E.S[j + 1] - E.S[j - 1], gy = E.S[j + gw] - E.S[j - gw], gl = Math.sqrt(gx * gx + gy * gy);
+          if (!(gl > 0)) continue;
+          // Two cells uphill (towards the bright side): inside the loop or not?
+          if (inside(best.pts, best.pts[i][0] + 2 * gx / gl, best.pts[i][1] + 2 * gy / gl)) inLight++; else outLight++;
+        }
+        if (inLight + outLight >= 6) return outLight >= inLight;
+      }
+      var light = 0, dark = 0;
+      for (y = 0; y < gh; y++) for (x = 0; x < gw; x++) {
+        var k = y * gw + x; if (E.S[k] !== E.S[k]) continue;
+        var rim = x < 3 || y < 3 || x >= gw - 3 || y >= gh - 3 || E.S[k - 3] !== E.S[k - 3] || E.S[k + 3] !== E.S[k + 3] || E.S[k - 3 * gw] !== E.S[k - 3 * gw] || E.S[k + 3 * gw] !== E.S[k + 3 * gw];
+        if (rim) { if (f[k] > 0) light++; else if (f[k] < 0) dark++; }
+      }
+      return light >= dark;
+    }
+
+    // The outlines in a map: { paths: [{ pts (mm), closed, cut, area (mm2), depth }], level, dark, auto }.
+    //   opt.level: one brightness split for the whole map (a number). Without it the split is found at the
+    //     part's own edges, so uneven light does not matter (auto).
+    //   opt.dark: the part is darker than its background (true), lighter (false), or found from what lies
+    //     round the outside of the map (anything else).
     //   opt.minArea: smaller loops are dropped (mm2). opt.tol: how far a simplified line may stray (mm).
     function trace(map, opt) {
       opt = opt || {};
@@ -3957,10 +4110,28 @@
       var lo = Infinity, hi = -Infinity;
       for (var q = 0; q < map.v.length; q++) { var mv = map.v[q]; if (mv < lo) lo = mv; if (mv > hi) hi = mv; }
       if (!(hi - lo >= 12)) return { paths: [], level: null, flat: true };
-      var level = typeof opt.level === 'number' ? opt.level : otsu(map), sign = opt.dark === false ? 1 : -1, n = map.v.length, f = new Float32Array(n), i;
-      for (i = 0; i < n; i++) f[i] = isNaN(map.v[i]) ? NaN : sign * (map.v[i] - level);
+      var n = map.v.length, f = new Float32Array(n), i, manual = typeof opt.level === 'number' && isFinite(opt.level), level = null, E = null, dark, sign;
+      // The edges are found once per map; changing a setting traces again from them.
+      function edges() { if (map.edgeCache === undefined) map.edgeCache = edgeLevel(map); return map.edgeCache; }
+      if (manual) {
+        level = opt.level;
+        if (opt.dark === true || opt.dark === false) dark = opt.dark;
+        else { var E0 = edges(); dark = E0 ? partIsDark(E0, map.gw, map.gh) : true; }
+        sign = dark ? -1 : 1;
+        for (i = 0; i < n; i++) f[i] = isNaN(map.v[i]) ? NaN : sign * (map.v[i] - level);
+      } else {
+        E = edges();
+        if (!E) return { paths: [], level: null, flat: true };
+        dark = opt.dark === true || opt.dark === false ? opt.dark : partIsDark(E, map.gw, map.gh);
+        sign = dark ? -1 : 1;
+        for (i = 0; i < n; i++) f[i] = isNaN(E.S[i]) ? NaN : sign * (E.S[i] - E.T[i]);
+        level = otsu(map);
+      }
       var raw = contours(f, map.gw, map.gh), paths = [], minArea = opt.minArea === undefined ? 1 : opt.minArea, tol = opt.tol || Math.max(0.01, map.cell * 0.4);
       for (i = 0; i < raw.length; i++) {
+        // An outline the light made (a dark picture corner, the edge of a bright spot) has no real edge
+        // under it: how steep the picture is along the line tells them apart.
+        if (E && edgeSupport(raw[i].pts, E, map.gw, map.gh) < E.edge * 0.5) continue;
         var pts = raw[i].pts.map(function (p) { return [map.x0 + p[0] * map.cell, map.y0 + p[1] * map.cell]; });
         pts = simplify(opt.smooth === 0 ? pts : smoothLine(pts, raw[i].closed, opt.smooth || 1), tol, raw[i].closed);
         var A = raw[i].closed ? Math.abs(area(pts)) : 0;
@@ -3974,7 +4145,19 @@
         for (var j = 0; j < paths.length; j++) if (j !== i && paths[j].closed && paths[j].area > paths[i].area && inside(paths[j].pts, p0[0], p0[1])) dpt++;
         paths[i].depth = dpt;
       }
-      return { paths: paths, level: level };
+      return { paths: paths, level: level, dark: dark, auto: !manual };
+    }
+    // The mean steepness under a line (cells), leaving out the stretches along what was not seen.
+    function edgeSupport(pts, E, gw, gh) {
+      var s = 0, c = 0;
+      for (var k = 0; k < pts.length; k++) {
+        var x = Math.round(pts[k][0]), y = Math.round(pts[k][1]);
+        if (x < 2 || y < 2 || x >= gw - 2 || y >= gh - 2) continue;
+        var j = y * gw + x;
+        if (E.S[j - 2] !== E.S[j - 2] || E.S[j + 2] !== E.S[j + 2] || E.S[j - 2 * gw] !== E.S[j - 2 * gw] || E.S[j + 2 * gw] !== E.S[j + 2 * gw]) continue;
+        s += E.G[j]; c++;
+      }
+      return c ? s / c : Infinity;
     }
   
     // ---- toolpaths ------------------------------------------------------------------------------
@@ -4440,7 +4623,7 @@
       for (var k = 0; k < corners.length && out.length < max; k++) out.push(corners[k]);
       return out.slice(0, max);
     }
-    return {otherOffsets: otherOffsets, programMarks: programMarks, flipCorner: flipCorner, tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
+    return {otherOffsets: otherOffsets, programMarks: programMarks, flipCorner: flipCorner, tagSheet: tagSheet, TARGET_RINGS_MM: TARGET_RINGS_MM, solve: solve, lsq: lsq, levmar: levmar, sumsq: sumsq, grey: grey, at: at, homography: homography, applyH: applyH, fitLine: fitLine, lineDist: lineDist, intersect: intersect, pop32: pop32, tagGrid: tagGrid, findTags: findTags, regionQuad: regionQuad, sq: sq, cross3: cross3, convexHull: convexHull, refineQuad: refineQuad, edgeAlong: edgeAlong, decodeQuad: decodeQuad, lensFix: lensFix, plane: plane, idealPx: idealPx, pixToMm: pixToMm, mmToPix: mmToPix, heightScale: heightScale, mmPerPixel: mmPerPixel, pictureAngle: pictureAngle, mirrored: mirrored, fitPicture: fitPicture, tagSide: tagSide, rng: rng, circle3: circle3, fitCircle: fitCircle, findCircle: findCircle, firstStep: firstStep, edgePoints: edgePoints, bestLine: bestLine, lineAngle: lineAngle, findEdge: findEdge, findCorner: findCorner, mosaic: mosaic, mosaicAdd: mosaicAdd, mosaicDone: mosaicDone, otsu: otsu, blurMap: blurMap, slopeMap: slopeMap, edgeLevel: edgeLevel, partIsDark: partIsDark, edgeSupport: edgeSupport, contours: contours, simplify: simplify, area: area, inside: inside, pathLength: pathLength, smoothLine: smoothLine, trace: trace, dt1: dt1, distance: distance, toolLoops: toolLoops, fillPolys: fillPolys, inShapes: inShapes, orient: orient, profileGcode: profileGcode, dxf: dxf, num: num, svg: svg, alignTwo: alignTwo, alignOne: alignOne, normDeg: normDeg, turnPoint: turnPoint, gwords: gwords, fmtN: fmtN, moveProgram: moveProgram, box: box, rewrite: rewrite, programLines: programLines};
   })();
   /* ---- vision end ---- */
 
@@ -5026,7 +5209,7 @@
     while ((box[2] - box[0]) / cell * (box[3] - box[1]) / cell > 20e6) cell *= 1.25;
     mos = SCV.mosaic(box[0], box[1], box[2], box[3], cell);
     if (!mos) { say('That area is too large.', 'err'); return; }
-    t.busy = true; t.many = points.length > 1; t.stop = false; t.map = null; t.paths = []; t.loops = null; t.show = false; bar('sv-trace-bar', 0); renderVision();
+    t.busy = true; t.many = points.length > 1; t.stop = false; t.map = null; t.paths = []; t.loops = null; t.show = false; t.tagBoxes = []; bar('sv-trace-bar', 0); renderVision();
     var multi = points.length > 1;
     (function next() {
       if (gone()) return Promise.reject(new Error('The window was closed.'));
@@ -5037,6 +5220,7 @@
       var go = multi ? goTo(P, 'trace') : Promise.resolve();
       return go.then(grab).then(function (shot) {
         SCV.mosaicAdd(mos, shot.g, L, [shot.m.x, shot.m.y], sc, multi ? 0.03 : 0);
+        tagBoxesFrom(shot, L, sc, t.tagBoxes);
         bar('sv-trace-bar', i / points.length);
         return next();
       });
@@ -5044,11 +5228,11 @@
       return multi ? goTo([start.x, start.y], 'back') : null;
     }).then(function () {
       t.map = SCV.mosaicDone(mos); t.mapAt = Date.now();
-      t.level = SCV.otsu(t.map);
+      t.level = null;                    // found at the part's own edges
       t.busy = false; bar('sv-trace-bar', null);
       retrace();
       t.step = 2;
-      say('Traced: ' + t.paths.length + ' outline' + (t.paths.length === 1 ? '' : 's') + '. Click one on the picture or in the preview to leave it out.', 'good');
+      say(t.flat ? 'Nothing to trace: everything seen is about one brightness.' : 'Traced. ' + traceSummary() + ' Click an outline on the picture or in the preview to keep it or leave it out.', t.flat ? 'err' : 'good');
       renderVision();
     }).catch(function (e) {
       t.busy = false; bar('sv-trace-bar', null);
@@ -5057,20 +5241,45 @@
       else { say(msg, 'err'); renderVision(); }
     });
   }
+  // Printed tags on the bed are markers, not parts: where each one lies (with its white border), so their
+  // outlines can start left out.
+  function tagBoxesFrom(shot, L, sc, boxes) {
+    var found = [];
+    try { found = SCV.findTags(shot.g, { cal: L }); } catch (e) { found = []; }
+    found.forEach(function (tg) {
+      var c = tg.corners.map(function (p) { var d = SCV.pixToMm(L, p[0], p[1], sc); return [shot.m.x + d[0], shot.m.y + d[1]]; });
+      var cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
+      // The black square is 8 cells across; the white border adds one cell all round, and a little more.
+      boxes.push(c.map(function (p) { return [cx + (p[0] - cx) * 1.4, cy + (p[1] - cy) * 1.4]; }));
+    });
+  }
+  function onTag(p) {
+    var boxes = vis.trace.tagBoxes || [];
+    for (var b = 0; b < boxes.length; b++) {
+      var all = true;
+      for (var i = 0; i < p.pts.length && all; i++) if (!SCV.inside(boxes[b], p.pts[i][0], p.pts[i][1])) all = false;
+      if (all) return true;
+    }
+    return false;
+  }
   function retrace() {
     var t = vis.trace;
     if (!t.map) return;
     var r = SCV.trace(t.map, { level: t.level, dark: cfg.vision.dark, minArea: cfg.vision.minArea });
-    t.paths = r.paths.map(function (p) { p.keep = true; return p; });
+    // Kept at first: the closed outlines. A line the edge of the picture cut off would make the tool follow
+    // the edge of the picture, so those start left out (a click keeps one).
+    t.paths = r.paths.map(function (p) { p.tag = onTag(p); p.keep = p.closed && !p.cut && !p.tag; return p; });
+    t.dark = r.dark; t.auto = r.auto !== false; t.autoLevel = r.level;
     t.loops = null;
     t.flat = !!r.flat;
   }
   var retraceTimer = null;
   function retraceSoon() { if (retraceTimer) clearTimeout(retraceTimer); retraceTimer = setTimeout(function () { retraceTimer = null; retrace(); renderVision(); }, 180); }
-  segClick('sv-dark', 'data-dark', function (d) { cfg.vision.dark = d === '1'; saveSoon(); retrace(); renderVision(); });
+  segClick('sv-dark', 'data-dark', function (d) { cfg.vision.dark = d === 'auto' ? 'auto' : d === '1'; saveSoon(); retrace(); renderVision(); });
+  // Moving the slider sets one level for the whole picture; Auto level goes back to finding it at the edges.
   $('sv-level').addEventListener('input', function () { vis.trace.level = parseInt(this.value, 10) + 0.5; $('sv-level-text').textContent = this.value; retraceSoon(); });
   $('sv-min').addEventListener('change', function () { var v = parseFloat(this.value); cfg.vision.minArea = isFinite(v) && v >= 0 ? Math.min(10000, v) : 2; saveSoon(); retrace(); renderVision(); });
-  $('sv-auto').addEventListener('click', function () { if (vis.trace.map) { vis.trace.level = SCV.otsu(vis.trace.map); retrace(); renderVision(); } });
+  $('sv-auto').addEventListener('click', function () { if (vis.trace.map) { vis.trace.level = null; retrace(); renderVision(); } });
   $('sv-keep-all').addEventListener('click', function () { vis.trace.paths.forEach(function (p) { p.keep = true; }); vis.trace.loops = null; renderVision(); });
   $('sv-keep-big').addEventListener('click', function () {
     var big = null;
@@ -5205,6 +5414,14 @@
       say('Loaded into ncSender as "' + name + '". Check it in the preview before you run it.', 'good');
     }).catch(function (e) { say(e && e.message ? e.message : 'Could not load it into ncSender.', 'err'); });
   }
+  // "A dark part, 1 outline and 1 hole kept" and the like.
+  function traceSummary() {
+    var t = vis.trace, k = kept(), parts = k.filter(function (p) { return p.closed && p.depth % 2 === 0; }).length, holes = k.filter(function (p) { return p.closed && p.depth % 2 === 1; }).length;
+    var what = t.dark === false ? 'A light part' : 'A dark part';
+    if (!t.paths.length) return 'No outline found.';
+    var tags = t.paths.filter(function (p) { return p.tag && !p.keep; }).length;
+    return what + (cfg.vision.dark === 'auto' ? ' (found by itself)' : '') + ': ' + parts + ' outline' + (parts === 1 ? '' : 's') + (holes ? ' and ' + holes + ' hole' + (holes === 1 ? '' : 's') : '') + ' kept' + (tags ? '; ' + tags + ' on printed tags left out' : '') + '.';
+  }
   function renderTrace() {
     var t = vis.trace, c = cfg.vision.cut;
     segPick('sv-trace-steps', 'data-tstep', t.step);
@@ -5226,11 +5443,17 @@
     $('sv-trace-go').disabled = t.busy || vis.cal.busy || !cfg.lens || !s.ok || (t.mode === 'area' && !tracePlan());
     $('sv-trace-stop').hidden = !t.busy || t.many !== true;
     $('sv-corner1').disabled = $('sv-corner2').disabled = !mpos() || t.busy;
-    segPick('sv-dark', 'data-dark', cfg.vision.dark ? '1' : '0');
-    if (t.level !== null && document.activeElement !== $('sv-level')) { $('sv-level').value = String(Math.round(t.level - 0.5)); $('sv-level-text').textContent = String(Math.round(t.level - 0.5)); }
+    segPick('sv-dark', 'data-dark', cfg.vision.dark === 'auto' ? 'auto' : cfg.vision.dark ? '1' : '0');
+    if (document.activeElement !== $('sv-level')) {
+      var lv = typeof t.level === 'number' ? t.level : t.autoLevel;
+      if (typeof lv === 'number') $('sv-level').value = String(Math.round(lv - 0.5));
+      $('sv-level-text').textContent = typeof t.level === 'number' ? String(Math.round(t.level - 0.5)) : 'auto';
+    }
+    $('sv-auto').disabled = typeof t.level !== 'number';
+    $('sv-level-note').textContent = !t.map ? '' : typeof t.level === 'number' ? 'One level for the whole picture. Auto level finds it at the edges instead, which copes with uneven light.' : 'Found at the edges of the part, so uneven light, a bright spot or dark picture corners do not matter. Move the slider only if an outline is wrong.';
     if (document.activeElement !== $('sv-min')) $('sv-min').value = String(cfg.vision.minArea);
     var k = kept(), open = t.paths.filter(function (p) { return !p.closed || p.cut; }).length;
-    $('sv-paths-note').textContent = t.map && t.flat ? 'Everything seen is one colour, so there is no outline. Put the part on a background that differs from it.' : t.map ? t.paths.length + ' outline' + (t.paths.length === 1 ? '' : 's') + ' found, ' + k.length + ' kept' + (open ? '; ' + open + ' run' + (open === 1 ? 's' : '') + ' off the edge of what was seen' : '') + '. Click an outline to keep it or leave it out.' : '';
+    $('sv-paths-note').textContent = t.map && t.flat ? 'Everything seen is one colour, so there is no outline. Put the part on a background that differs from it.' : t.map ? t.paths.length + ' outline' + (t.paths.length === 1 ? '' : 's') + ' found. ' + traceSummary() + (open ? ' ' + open + ' run' + (open === 1 ? 's' : '') + ' off the edge of what was seen and ' + (open === 1 ? 'is' : 'are') + ' left out at first.' : '') + ' Click an outline to keep it or leave it out: green is kept, red dashed is left out.' : '';
     segPick('sv-side', 'data-side', c.side);
     Object.keys(CUT_FIELDS).forEach(function (f) { var el = $('sv-c-' + f); if (document.activeElement !== el) el.value = String(c[f]); });
     $('sv-c-climb').checked = c.climb;

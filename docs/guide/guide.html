@@ -200,12 +200,12 @@
 <h3>Trace</h3>
 <ol>
 <li><b>Pictures:</b> use this view, or a bigger area between two corners you jog to. The machine takes the pictures and comes back. <b class="k">Stop</b>, or closing the window, ends it.</li>
-<li><b>Outline:</b> say if the part is darker or lighter than its background and set the split level. Click an outline to keep it or leave it out.</li>
+<li><b>Outline:</b> the part is found by itself: the edge level is found at the part's own edges, so dark picture corners, one brighter side or a bright spot do not matter, and the window works out whether the part is darker or lighter than what is round it. Closed outlines start kept; lines cut off by the edge of the picture and outlines on printed tags start left out. Click an outline to keep it or leave it out. If an outline is wrong, choose <b class="k">Darker part</b> or <b class="k">Lighter part</b>, or move the <b>Edge level</b> slider (one level for the whole picture); <b class="k">Auto level</b> goes back.</li>
 <li><b>Save or cut:</b> <b class="k">Save DXF</b> or <b class="k">Save SVG</b> (millimetres, work coordinates), or set up a profile cut (outside, inside or on the line; tool, depth, passes, feeds, spindle, tabs) and press <b class="k">Load into ncSender</b>. Loading needs the machine connected, because the cut is placed from the work zero.</li>
 </ol>
 <figure class="small"><img src="img/vision-cut.jpg"><figcaption>Trace: the outlines found, the cut path drawn round them, and Load into ncSender.</figcaption></figure>
 <ul>
-<li>Even light and a background that differs from the part help most.</li>
+<li>A background that differs from the part helps most. Uneven light, wood grain and a shadow beside the part are fine.</li>
 <li>Sharp inside corners come out slightly rounded. <b>Leave on</b> keeps a little material for a finishing pass.</li>
 <li><b>Climb cut</b> on: a part is cut round clockwise and a hole anticlockwise. Off: the other way round.</li>
 <li>A short path gets as many tabs as fit on it. Before loading, the window says when a path gets fewer or none, and when an outline runs off the edge of the picture.</li>

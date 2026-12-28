@@ -248,6 +248,8 @@ check('Trace: finishes', /Traced/.test(tMsg), tMsg);
 check('Trace: the machine is back at the second corner and only X/Y jogs were sent', near(sim.state.mpos.x, 182, 1e-6) && near(sim.state.mpos.y, 140, 1e-6) && sim.sent.slice(lb).every((l) => /^\$J=G91 G21 X-?\d+\.\d{3} Y-?\d+\.\d{3} F1500$/.test(l.line)));
 const pathsNote = await page.$eval('#sv-paths-note', (e) => e.textContent);
 check('Trace: outlines found', /outlines? found/.test(pathsNote), pathsNote);
+check('Trace: the plate is found as a dark part by itself, and the edge level follows the edges', /A dark part \(found by itself\)/.test(pathsNote) && (await page.$eval('#sv-level-text', (e) => e.textContent)) === 'auto', pathsNote);
+await page.screenshot({ path: 'tests/shots/vision-trace.png' });
 await page.click('#sv-keep-big'); await sleep(400);
 await page.click('#sv-trace-steps button[data-tstep="3"]'); await sleep(300);
 await page.evaluate(() => { const set = (k, v) => { const el = document.getElementById('sv-c-' + k); el.value = v; el.dispatchEvent(new Event('change')); }; set('tool', 3); set('depth', 3); set('step', 1.5); set('tabs', 4); set('rpm', 16000); });

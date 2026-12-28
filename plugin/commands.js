@@ -29,7 +29,7 @@
  * block machine commands.
  */
 
-var SC_VERSION = '0.8.1';
+var SC_VERSION = '0.9.0';
 var SC_MAX_POINTS = 12;
 // ncSender's job states in which no job is active ('' = no job loaded or no state).
 var SC_JOB_OVER = ['', 'stopped', 'completed', 'error'];
@@ -183,7 +183,9 @@ function scVision(raw) {
   return {
     tagSize: SC_TAG_SIZES.indexOf(tag) >= 0 ? tag : 20,
     surface: Math.round(scNum(raw.surface, 0, -50, 200) * 1000) / 1000,    // how far the work surface is above the calibration surface, mm
-    dark: raw.dark !== false,                                              // trace: the part is darker than what is round it
+    // trace: the part is darker than what is round it (true), lighter (false), or found by itself ('auto').
+    // Settings saved before 0.9.0 keep the true or false they had.
+    dark: raw.dark === true || raw.dark === false ? raw.dark : 'auto',
     minArea: Math.round(scNum(raw.minArea, 2, 0, 10000) * 100) / 100,      // mm2: smaller outlines are left out
     cut: {
       side: SC_SIDES.indexOf(c.side) >= 0 ? c.side : 'outside',

@@ -71,6 +71,24 @@ const lens = Object.assign(truthLens(), { z0: -30, d0: null });
   const r3 = lst(safe(() => SCV.trace(sq, { dark: true, minArea: 0.1 })).v);
   const A = r3.length ? Math.abs(SCV.area(r3[0].pts)) : 0, xs = r3.length ? r3[0].pts.map((p) => p[0]) : [0];
   check(r3.length === 1 && r3[0].closed && Math.abs(A - 100) < 0.5 && Math.abs(Math.max(...xs) - Math.min(...xs) - 10) < 0.02, 'trace: a 10 x 10 mm square comes back as one closed outline, 10 mm wide and within 0.5 % of 100 mm2', [r3.length, A]);
+  // The same square found by itself (no darker/lighter given), and a light square on a dark field.
+  const r4 = safe(() => SCV.trace(sq, { minArea: 0.1 }));
+  const inv = { x0: 0, y0: 0, cell: 0.05, gw: 300, gh: 300, v: sq.v.map((x) => 250 - x) };
+  const r5 = safe(() => SCV.trace(inv, { minArea: 0.1 }));
+  check(!r4.err && r4.v.dark === true && r4.v.paths.length === 1 && !r5.err && r5.v.dark === false && r5.v.paths.length === 1 && Math.abs(Math.abs(SCV.area(r5.v.paths[0].pts)) - 100) < 0.5,
+    'trace, part found by itself: a dark square on light and a light square on dark each come back as one 100 mm2 outline, the right way round', [r4.err || [r4.v.dark, r4.v.paths.length], r5.err || [r5.v.dark, r5.v.paths.length]]);
+  // Light falling from one side to a third of its strength: one level fails, the level at the edges does not.
+  const ramp = { x0: 0, y0: 0, cell: 0.05, gw: 300, gh: 300, v: sq.v.map((x, i) => x * (1 - 0.66 * (i % 300) / 299)) };
+  const r6 = safe(() => SCV.trace(ramp, { minArea: 0.1 }));
+  const A6 = !r6.err && r6.v.paths.length === 1 ? Math.abs(SCV.area(r6.v.paths[0].pts)) : -1;
+  check(!r6.err && r6.v.paths.length === 1 && Math.abs(A6 - 100) < 0.6, 'trace, uneven light: the square under light falling to a third across the map is still one 100 mm2 outline', r6.err || [r6.v.paths.length, A6]);
+  // Odd maps: one row, one column, NaN holes, a map of noise, huge and tiny values. Nothing throws, nothing made up.
+  const rr = SCV.rng(7), mk = (gw, gh, f) => ({ x0: 0, y0: 0, cell: 0.1, gw, gh, v: Float32Array.from({ length: gw * gh }, (_, i) => f(i % gw, (i / gw) | 0)) });
+  const odd = [mk(1, 1, () => 50), mk(200, 1, (x) => (x > 100 ? 250 : 0)), mk(1, 200, (x, y) => (y > 100 ? 250 : 0)), mk(60, 60, (x, y) => ((x + y) % 7 ? NaN : 255)),
+    mk(120, 120, () => rr() * 255), mk(80, 80, (x) => (x > 40 ? 1e9 : -1e9)), mk(80, 80, (x, y) => (x > 40 ? 200 : y > 40 ? NaN : 10))];
+  const ro = odd.map((m) => safe(() => SCV.trace(m, { minArea: 0.1 })));
+  check(ro.every((x) => !x.err && finite(x.v)), 'trace: odd maps (one row, one column, full of holes, noise, huge values) do not throw or give made-up numbers', ro.map((x) => x.err || x.v.paths.length));
+  check(!ro[4].err && ro[4].v.paths.filter((p) => p.closed && p.area > 2).length === 0, 'trace: a map of pure noise gives no outline bigger than 2 mm2', !ro[4].err && ro[4].v.paths.length);
 }
 
 // ---- toolpaths ----------------------------------------------------------------------------------
