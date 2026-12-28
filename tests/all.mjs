@@ -20,6 +20,7 @@ const runs = [
   ['camera power', 'node', ['tests/power.test.mjs']],   // ncSender on port 8116
   ['fixes of 0.8.0', 'node', ['tests/fixes.test.mjs']], // ncSender on port 8118
   ['vision maths', 'node', ['tests/vision-unit.test.mjs']],
+  ['trace in hard light', 'node', ['tests/trace-bench.mjs']],
   ['vision', 'node', ['tests/vision.test.mjs']],   // ncSender on port 8102
   ['vision fit', 'node', ['tests/vision-fit.test.mjs']] // ncSender on port 8104
 ];

@@ -356,8 +356,15 @@ test('floating window: it gives way while the camera window is open, and comes b
   assert.strictEqual(h.ask({ action: 'status', from: 'float' }).windowOpen, false);
 });
 
+test('trace polarity: a saved darker or lighter stays, "auto" and anything else find it by itself', () => {
+  for (const [saved, want] of [[true, true], [false, false], ['auto', 'auto'], [undefined, 'auto'], ['yes', 'auto'], [1, 'auto'], [null, 'auto']]) {
+    const h = boot({ vision: { dark: saved } });
+    assert.strictEqual(h.cfg.vision.dark, want, JSON.stringify(saved));
+  }
+});
+
 // What 0.7.0 adds to the settings, at their defaults: no picture calibration, the Vision page's defaults.
-const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: true, minArea: 2,
+const VISION_DEFAULT = { tagSize: 20, surface: 0, dark: 'auto', minArea: 2,
   cut: { side: 'outside', tool: 3.175, depth: 3, step: 1, feed: 800, plunge: 200, safe: 5, rpm: 18000, leave: 0, tabs: 0, tabW: 4, tabH: 1, climb: true } };
 const NEW_07 = { lens: null, vision: VISION_DEFAULT, powerOut: null, powerXio: null };
 
