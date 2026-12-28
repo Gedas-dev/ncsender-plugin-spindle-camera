@@ -1,9 +1,12 @@
 ## What's Changed
 
-### Bug Fixes
-- **Align, inch and mm in one program**: a program that changes between inch and mm could be turned to the wrong place. It is now turned right.
-- **Align, machine positions**: after a move to a machine position (G53, G28 or G30) a turned program could go on from the wrong place. Such a program is now turned right, or refused with the line that needs both X and Y.
-- **Align, codes that cannot be turned**: programs with splines, polar coordinates, scaling or macro calls (G5, G16, G51, G65, G66) are now refused with the line number.
-- **Zero right after a move**: zero can no longer be set in the moment after a move was sent, when the position shown is still the old one.
+### New Features
+- **Straight lines and true arcs**: traced outlines come out as straight lines and arcs that meet in sharp corners, and the DXF has real lines, arcs and circles. On the test scenes the corners land within 0.01 mm of the true corners. Untick it to get the outline as traced.
+- **Click the part you want**: a click inside a part keeps only that part and its holes, and leaves everything else out.
+- **Colour tracing**: Trace by Clearest uses brightness or colour, whichever shows the part best, so a part as bright as the bed but of another colour is found. Colour and Brightness can also be chosen.
+- **Even out the light**: under Trace, a picture of plain white paper measures the light across the picture, and Trace evens out its pictures with it.
 
-![The Spindle Camera window in version 0.9.1](https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-spindle-camera/v0.9.1/docs/demo.gif)
+### Improvements
+- **Sharper edges**: the edge level is now found between pixels, so outlines no longer sit half a pixel inside the part.
+
+![The Spindle Camera window in version 0.10.0](https://raw.githubusercontent.com/Gedas-dev/ncsender-plugin-spindle-camera/v0.10.0/docs/demo.gif)
